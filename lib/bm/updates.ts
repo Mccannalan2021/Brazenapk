@@ -1,0 +1,99 @@
+/**
+ * What's new (Preferences → What's new). One entry per day that changed what either of you sees
+ * or does, newest first, in plain words. Every change that affects the app experience adds a line
+ * here in the same change, so it ships with the next Publish. Behind-the-scenes work (speed,
+ * reliability) gets one plain line only when you'd notice it.
+ */
+export type Update = { date: string; items: string[] };
+
+export const UPDATES: Update[] = [
+  {
+    date: "2026-12-11",
+    items: [
+      "Discover now ranks 10,000 real names from U.S. birth records covering 1976–2025.",
+      "Baby names now suggests handpicked names familiar in English, including Diane, Claire, James and Henry.",
+      "Baby names is easier to use on small screens. Try Diane and other classics, open a name’s history from its card, and tap Heart, Pass or Undo.",
+      "Family planning uses the same menu for both partners. Contraception keeps the shared plan and today’s quick log. The 14-day rhythm card is gone.",
+    ],
+  },
+  {
+    date: "2026-12-02",
+    items: [
+      "Supabase now lets assistants begin connection setup; Scott.AI still asks you to approve each assistant for your own account.",
+      "AI connections now shows the copyable server address and Supabase project ID together, and explains that approval opens automatically.",
+      "AI connections now walks you through the setup and includes a ready-to-copy prompt, with clear feedback if copying or opening a guide fails.",
+    ],
+  },
+  {
+    date: "2026-12-01",
+    items: [
+      "AI connections now checks that Supabase allows new assistants to register before showing the server address.",
+      "AI connections now points to Supabase’s setup instructions when secure sign-in needs to be switched on.",
+      "Preferences now has AI connection guides and a place to review or disconnect approved assistants.",
+      "The name duel now follows the same match on both phones. Either of you can pick the winner; the first tap locks that round, and your original name lists stay put.",
+      "The baby-name duel is a proper little tournament now: head-to-head rounds, a progress bar and a ribbon-and-heart burst for the champion.",
+      "Brazen Malice has its own game link under Us → Together, ready to open when you want to play together.",
+      "Baby names are now reached through Family planning, so the Together list is simpler.",
+    ],
+  },
+  {
+    date: "2026-11-29",
+    items: ["Choosing Baby names in Family Planning now opens the full-screen name picker game."],
+  },
+  {
+    date: "2026-11-22",
+    items: [
+      "Baby names now has a private Discover shelf with over 20,000 girl and boy names, searchable by name and roots. Heart or pass ideas privately; only names you both heart appear in Our catalog.",
+      "Baby names now has search and Girl/Boy filters for the swipe deck and your shared matches. Search names, origins or meanings; every swipe is still private until you both heart the same name.",
+    ],
+  },
+  {
+    date: "2026-11-05",
+    items: [
+      "Family planning is back in Us → Together, right where it was. Take a break stays too, as its own row just under it.",
+      "When the app can’t reach its server (for example while it’s waking up), it now says so in plain words and keeps trying on its own, instead of sitting on a loading screen or showing a jumble of code.",
+    ],
+  },
+  {
+    date: "2026-11-03",
+    items: [
+      "Us → Together: Family planning is now Take a break. Tap it and Notify partner opens on “I need a little space” (change it or add your own words before you send), and the break is noted in the Diary for whoever tapped it — the Diary note switches on with the next backend update.",
+    ],
+  },
+  {
+    date: "2026-10-26",
+    items: [
+      "Initiate moved on Rewards: it’s now on each reward of yours in Pending Rewards (claimed and waiting to be enjoyed), and gone from rewards you haven’t claimed yet.",
+      "Tasks and Good Girl demands with a deadline now expire at midnight on the day they’re due, and today’s show a live countdown (“5h 12m left”, down to the seconds in the last hour). Nothing is overdue before midnight anymore. Switch Deadline off and it never runs out.",
+      "New: Initiate. Can’t find the words? Tap Initiate on any open task, Good Girl demand, penance or reward (or a reward you’ve claimed) and your partner instantly hears you’re about to do it now. They answer Yes or Not now right from their Inbox, and their answer shows on your card.",
+      "New under Us → Together: Chat with a stranger. Each of you picks a nickname and you chat like you’ve never met. The first time you open it, a short note explains the game. Nothing leaves the chat: your partner’s Inbox only says a stranger messaged, never what was said. Long-press one of your own messages to delete it. Every message disappears at midnight.",
+    ],
+  },
+  {
+    date: "2026-10-25",
+    items: [
+      "The Inbox is just your inbox now: no Send button, no conversations, no extra headings and no overdue nagging under “Don’t forget”. Overdue things still show on Good Girl and Tasks.",
+      "Notify partner (Lair → In the moment) is where you send updates, ask permission and read every conversation, with All, Waiting on me and Waiting on them. Its tile shows a number when one is waiting for you.",
+    ],
+  },
+  {
+    date: "2026-10-24",
+    items: [
+      "New in the Diary’s Entries, next to Questions: Permissions — every permission ask, newest first. Tap one for its whole story (the ask, the answer and note, the spot, the report back, photos and replies), and answer it right there if it’s still waiting. Each ask also shows what happened around it: the private updates (photos included) and live sessions from when it was sent until 12 hours after its last step.",
+      "Focus moved to the Lair: both focus cards are gone from Good Girl and sit at the top of the Lair instead — his focus for her, and hers for him (she can set or change hers right there). Focus in In the moment works as before.",
+      "Pick your AI: the chat now asks who you want to talk to — Scott or Isabel bot, the AI version of how she texts (short texts, lots of 😭; with him she flirts hard while joking her husband can never find out, with her she’s your bot twin). Switch any time from the top of the chat or in Preferences → Your AI. Each keeps its own chat. Isabel’s voice switches on with the next backend update; until then Scott answers for her.",
+      "The Inbox is tidier: the Updates and Permission chips are gone from Conversations. Your updates and permission asks are all still there under All, Waiting on me and Waiting on them, and you still send them with Send.",
+      "The Diary’s Entries filters now go in this order: Good Girl, Penance, Tasks, Rewards, Points — and each one reads its own whole history instead of only the newest few events, so Penance and Points finally fill up. Tasks is new and keeps little tasks apart from Good Girl demands; Points lists every points change.",
+      "Two new Diary logs in Entries: Notify (every Notify either of you sent, with answers and replies — tap one to open it) and Questions (every question either of you asked, with the answers).",
+      "When Scott’s action card can’t go through (for example, something the server keeps to your partner), the card now says why right under it instead of seeming to do nothing.",
+      "Date night and Spontaneous positions now come from the BDSM library — all of its positions, with the ones you’ve both favourited coming up most often (then ones either of you favourited). Tap Choose in Spontaneous to browse them, favourites first.",
+      "Date night has many more parts: choose what’s in tonight — position, scene, toy, foreplay, setting, outfits, dinner, drinks, dessert, music, movie, game, aftercare and a task each — then one spin for each.",
+      "Spontaneous, in Date night: build a whole scene you want right now (where, position, scene, toy, what they wear, a note — spin or choose each) and send it. Your partner gets an alert and answers On my way, Give me 10 or Rain check, and you see their answer.",
+      "Date night, a new game under Us → Together: spin each part of the night once — a position, a scene, something extra and a movie, all from what you both love — plus a task for each of you. You each get one veto to re-spin one part. When you both say I’m in, your tasks land on each other’s lists.",
+      "Claim a reward and it asks right away how you want it — your partner sees your instructions the moment you send them. Already-pending rewards ask when you tap Mark it done.",
+      "Redeem your rewards: a claimed reward now sits in Pending completion until you tap Redeem and tell your partner exactly how you want it — when, where, how. They get your instructions right away and see them on the reward; send new ones any time, and mark it done once you’ve had it. Scott can redeem for you too.",
+      "Pillow talk, a new chat in the Circle: tap Pillow talk under the wheel (or Talk it over on any position) and talk your positions over together. Pick which position you mean above the box; tap a position’s name in the chat to open it.",
+      "Post-sex recaps are gone from the Fantasy journal. The ones you already wrote aren’t deleted — they’re still in the Diary’s Raw entries.",
+    ],
+  },
+];

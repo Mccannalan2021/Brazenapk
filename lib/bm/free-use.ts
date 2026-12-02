@@ -1,0 +1,25 @@
+import { checkInKey } from "./check-in";
+import { patchDesireAnswers } from "./desire";
+
+/**
+ * The Wife's free use status lives on HER partner-readable desire_map.answers under the
+ * relationship-scoped check-in prefix, so desire saves preserve it and a new partner never
+ * sees a status set in a previous relationship. Stored as "on" / "off" (never empty).
+ */
+export type FreeUse = { on: boolean; updated: string };
+export function parseFreeUse(answers: Record<string, string> | undefined, rid: string): FreeUse {
+  const key = checkInKey(rid);
+  const updated = answers?.[key + "/free_use_updated"];
+  return {
+    on: !!rid && answers?.[key + "/free_use"] === "on",
+    updated: typeof updated === "string" ? updated : "",
+  };
+}
+export async function saveFreeUse(me: string, rid: string, on: boolean) {
+  if (!me || !rid) throw new Error("Sign in again to change your free use status.");
+  const key = checkInKey(rid);
+  await patchDesireAnswers(me, {
+    [key + "/free_use"]: on ? "on" : "off",
+    [key + "/free_use_updated"]: new Date().toISOString(),
+  });
+}

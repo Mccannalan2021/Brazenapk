@@ -1,0 +1,5 @@
+{
+  "name": "@draftbit/babel-plugin-inject-jsx-source",
+  "version": "0.0.0",
+  "main": "index.js"
+}

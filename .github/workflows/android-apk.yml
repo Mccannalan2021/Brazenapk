@@ -1,0 +1,73 @@
+name: Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - brazenmallice-FR
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build installable debug APK
+    runs-on: ubuntu-latest
+    env:
+      DRAFTBIT_GITHUB_APK_BUILD: '1'
+      EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL }}
+      EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
+
+    steps:
+      - name: Check out the app
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Enable the project Yarn version
+        run: corepack enable && yarn --version
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Check required Supabase settings
+        shell: bash
+        run: |
+          if [[ -z "$EXPO_PUBLIC_SUPABASE_URL" || -z "$EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY" ]]; then
+            echo "Add EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY as GitHub Actions secrets before building."
+            exit 1
+          fi
+
+      - name: Prepare Draftbit dependencies for GitHub
+        run: |
+          mkdir -p "$HOME/.yarn"
+          if [[ ! -e "$HOME/.yarn/patches" ]]; then
+            ln -s "$GITHUB_WORKSPACE/.yarn/patches" "$HOME/.yarn/patches"
+          fi
+          node .github/scripts/prepare-apk-build.mjs
+
+      - name: Install dependencies
+        run: yarn install --no-immutable
+
+      - name: Generate Android project
+        run: yarn expo prebuild --platform android --no-install
+        env:
+          CI: '1'
+
+      - name: Build APK
+        run: ./gradlew --no-daemon assembleDebug
+        working-directory: android
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: scott-ai-android-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14

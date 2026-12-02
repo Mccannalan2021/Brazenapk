@@ -1,0 +1,69 @@
+# Product decisions
+
+- 2026-10-17 The Circle: positions are unlocked only by spinning the wheel (random draw from the still-hidden built-ins). A drawn position is unlocked for both partners for good. Marks made before the wheel existed are kept and reappear when that position is drawn.
+- 2026-10-20: His rewards (Wifely favours) gained Pending → Completed archive; fixed bugs now leave the Bug Log; all 16 logged bugs verified/fixed and marked fixed.
+- 2026-10-20: Full both-role check (43 routes × 2, 14 core flows) — fixed ~20 wording/consistency issues; favours renamed His rewards in UI; dev 'known issues' button removed.
+- Oct 21 2026: app renamed BrazenMalice → Scott.AI (display text only; schemes, domain and bm_* names unchanged).
+- Oct 21 2026: owner pasted the Scott.AI Reset password and Change email templates into Supabase Auth → Email Templates — owner confirmed the reset email arrives branded Scott.AI.
+- 2026-10-21: Pet wardrobe (outfits, smokes, rides) bought with paw coins converted from her points; kink idea library + glossary in the editor.
+- 2026-10-21: Body media made a duty — pop-up on open + every 10 min until complete, 24-hour promise; consent opt-out kept. Idea library extended to his tasks/rewards.
+- 2026-10-21: Paw-coin conversion live in DEVELOPMENT (backend migration 20261021120000); verified end to end.
+- 2026-10-22: Her task menu (Tasks/Rewards like His rewards) added to the pet sheet and /task-menu, linked from the Good Girl tab.
+- 2026-10-22: Rebuild Part A Phase 1 — removed 93 unused template files (Quizzo data/images, unused components, 29 unused ui primitives; ~2.2 MB). No behaviour change.
+- 2026-10-22: Rebuild Part A Phase 2 — one route registry (lib/bm/routes.ts), one PrivateGate with modes (setup now shows load errors instead of create/join), monolith screens split; no visible change intended.
+- 2026-10-22: Rebuild Part A Phase 3 — Tonight retired into the Lair, one Inbox with Send (Alerts/Notify merged), Diary sections (Experiences/Fantasies/Calendar), Needs you queue with item links, single free-use switch / spin control, reminder duplicates merged.
+- 2026-10-22: Rebuild Part A Phase 4 — every record type is read from its own table; writes follow each couple's engine; the Husband's "Move us over" switch exists for test couples only.
+- 2026-10-22: Rebuild Part A Phase 5 — one task/reward engine in both directions (switched couples: she approves his tasks and delivers his rewards on His rewards), balances from bm_balances, Needs you from bm_needs_approval, and per-screen loading with React Query instead of one app-wide snapshot.
+- 2026-10-22: Rebuild Part A Phase 6 self-test (records, switch, real-couple read-only check, every route both roles, published app) passed except the lifecycle reruns, blocked by a development-database outage; Part B Phases 1–5 built for switched couples, browser tests pending.
+- 2026-10-22: Rebuild Part B Phases 6–8 built (Us page, Inbox threads, BDSM library); browser tests wait for the development database to recover. The library is for every couple, and the editors' "Need ideas?" now reads it (the bundled lib/bm/ideas.ts is gone).
+- 2026-10-23: Owner approved moving his couple to the new version (engine 2) straight away; switch opened for him after the Part B browser checks and the member_tz speed-up.
+- 2026-10-23: Owner moved his couple to the new version (engine 2) himself; the switch was closed again for every other couple.
+- 2026-10-23: Family planning menu locked (visible, not openable) until both say yes in Get Pregnant; her Check In asks about her period.
+- 2026-10-23: After the second development-database outage, the app polls only for the screen in front, backs off up to 2 min while the server fails, and shares one 30 s "last active" read, so open phones put far less load on a struggling database.
+- 2026-10-23: Old-engine (engine 1) support removed from the app: the owner's couple is the only real one and already runs engine 2; new couples start on engine 2 (backend task 2d7bb3280b). Gone: the old Lair, old task cards, device pet maths, paw-coin conversion, the old permission screen and diary-entry form, "Move us over" and the move-over placeholders.
+- 2026-10-23: Trimmed 27 unused packages (template UI-kit add-ons, zustand, the drawer navigator, the all-fonts bundle) and two unused images.
+- 2026-10-23: The full re-read of every record table (safety net for missed live updates) runs every 10 minutes instead of every 2.
+- 2026-10-23: Linked reminders can be claimed by hand ("I did it", two taps) when they don't turn green on their own; reverses the earlier no-hand-ticks rule at the owner's request.
+- 2026-10-23: Removed the Lair's separate Permission tile; permission asks are sent from Notify partner. Reminder claims pay Pet Tokens at once; everything else she reports waits for his verdict.
+- 2026-10-23: Diary entries open their card on tap (tasks, rewards, penance via `?item=<id>&from=diary`; other events open their screen); saving a task no longer waits for the list to re-read.
+- 2026-10-23: Reminders and settings say "Notify", not "alert" (linked task "Notify {him}"; older "Send … an alert" titles are shown as "Notify …" without editing the saved reminder).
+- 2026-10-23: The points ledger lives only inside System log (Points category); the standalone /points page is gone and every shortcut opens System log → Points.
+- 2026-10-23: Removed the in-app Safeword button and its "pause everything" (never used). Profile safewords and Live's session-ending safeword stay; a Live safeword no longer pauses deadlines.
+- 2026-10-23: A Refresh button in the Lair's header (beside the bell) re-reads everything from the server on demand.
+- 2026-10-23: Preferences → What's new lists every user-facing update by day (lib/bm/updates.ts, kept up to date with each change).
+- 2026-10-23: Scott gets "extraordinary powers" for both partners (own switch, on by default, Preferences → Scott): confirm-card actions scoped to each role; nothing runs without a tap. Scott's developer menu logs bugs and requests through him.
+- 2026-10-23: Good Girl = demands (penance attached), Tasks tab = little point-earning tasks (no penance), reminders = Pet Tokens; a demand is a habit with a penance, nothing else changes in the data.
+- 2026-10-23: Developer mode for Scott — both partners are app developers: no role limits on his powers and no privacy walls between them (partner profile/settings edits via the backend's bm_partner_patch, Scott sees Get Pregnant choices too).
+- 2026-10-23: Finished items leave every default list (DoneFold / Completed filter), so menus only show what's left to do.
+- 2026-10-23: Focus goes both ways — she pins his focus for tonight from the Lair's Focus circle (backend 5022810a47 opens the RPCs to her).
+- 2026-10-24: Baby names game in Family planning: secret hearts/passes on swipe cards, matches into a shared catalog with Scott's name page, name stone and baby's stones, notes, secret crowns (both = decided). Built-in ideas stay hidden until asked for; a hearted idea reaches the partner only when shared.
+- 2026-11-22: Added a private, paged discovery catalog of 21,000+ baby names with search and country/origin filters; individual votes remain secret and only mutual hearts enter the shared catalog.
+- 2026-10-24: Family planning no longer locked: it always opens, with a warning (enter if you want to) until both have said yes in Get Pregnant. Reverses the 2026-10-23 lock.
+- 2026-10-24: Rewards finish in three steps, both ways: claim, the claimer marks it done (optional note), the giver leaves feedback and marks it complete; a reward is claimable again only once complete. Needs backend task 3fb9429e33; until then claims keep the old "giver marks delivered" step.
+- 2026-10-24: Rewards are requested first and the giver approves (points come off at approval) or declines; added to backend task 3fb9429e33.
+- 2026-10-24: Reward request/approve/done/feedback steps went live on development (backend migration 20261024060000) and passed a real end-to-end check on a disposable couple.
+- 2026-10-24: The per-reward Request button is gone (claims are one tap again); instead either partner requests a NEW reward that the other approves, changes or declines; once approved it is a normal reward to claim (backend task c8b2ca273c makes approval stop auto-claiming).
+- 2026-10-24: What's new was cleared at the owner's request; new entries start from the next change.
+- 2026-10-24: Post-sex recaps removed from the Fantasy journal (data kept, readable in Raw entries); Pillow talk chat added to the Circle, built on shared position notes.
+- 2026-10-24: Claimed rewards sit in Pending completion until the claimer redeems them with instructions for the giver.
+- 2026-10-24: Claiming a reward opens the instructions prompt straight away (claim, then tell the giver how you want it; it shows up on their screen at once). A pending claim that has no instructions yet shows "Mark it done", which asks for them first.
+- 2026-10-24: Date night game under Us → Together — one spin per piece, one veto each, both say I'm in to add each other's tasks; movie from a stand-in list until the owner's movie app (in another project) is connected.
+- 2026-10-24: Date night grew to 16 choosable pieces with built-in option lists; Spontaneous added — send a full scene for right now, delivered as an alert, answered On my way / Give me 10 / Rain check.
+- 2026-10-24: Date night and Spontaneous positions come from the BDSM library (favourites weighted), replacing What I crave/Circle positions.
+- 2026-10-24: Added Isabel bot as a second AI persona in the profile chat; everyone is asked once and the pick lives in Preferences (with the Wife she is a bot twin, not a flirt).
+- 2026-10-25: The Inbox became notifications only (her request via Scott); Send, permission asks and every conversation moved to Notify partner (/alerts) — Permission keeps no menu of its own.
+- 2026-10-26: Added Chat with a stranger under Us → Together (owner's request): a role-play chat between the two partners under nicknames, with a once-per-person warning (pick your nickname, nothing leaves this chat); the inbox never quotes it.
+- 2026-10-26: Added Initiate (her request via the owner): one tap on an open task, demand, penance or reward tells the partner "I'm doing this now"; they answer Yes or Not now from the Inbox.
+- 2026-10-26: Task deadlines became "expires at midnight of the due day" with a live countdown on today's; the picked time no longer makes a task overdue (owner request).
+- 2026-10-26: Chat with a stranger's daily wipe moved from 6am to midnight (owner's request).
+- 2026-11-03: Us → Together's Family planning row became "Take a break" (opens Notify partner on "I need a little space" and logs the tap in the Diary); Family planning stays reachable only from its inbox links (owner request).
+- 2026-11-05: Family planning returned to Us → Together; Take a break stays as its own row under it (owner request).
+- 2026-11-23: The Baby name picker opens on the paged Discover catalog, with the private Heart names deck still available.
+- 2026-12-01: Baby-name duels now sync across both phones; a round is settled by the first pick, and losing names remain in their source lists.
+- 2026-12-01: External AI assistants use per-partner OAuth consent and the signed-in partner's existing app permissions.
+- 2026-12-02: The development MCP connection now supports OAuth dynamic client registration with ES256 signing; each partner approves an assistant separately.
+- 2026-12-02: AI Connections puts the copyable MCP address and Supabase project ID beside clear instructions for the automatic consent step.
+- 2026-12-02: AI Connections adds a copyable setup prompt, three connection steps and visible recovery messages for failed button actions.
+- 2026-12-11: Family planning is the entry point to Baby names, with sourced name histories and a shared dashboard that omits the 14-day contraception strip.
+- 2026-12-11: Baby name suggestions use a handpicked list of names familiar in English.
+- 2026-12-11: Discover ranks 10,000 spellings using U.S. Social Security name records for 1976–2025.

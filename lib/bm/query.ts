@@ -1,0 +1,119 @@
+import { AppState, Platform } from "react-native";
+import { QueryClient, focusManager } from "@tanstack/react-query";
+import { type RecordCache, loadRecords, recordNotes } from "./records";
+import { pollDelay, serverStruggling } from "./poll";
+
+/**
+ * Server state lives in React Query, one query per data set and account (see lib/bm/data.ts).
+ * Only queries a mounted screen uses are fetched; they poll every 30 s while the app and their
+ * screen are in front, slower while the server struggles (lib/bm/poll.ts).
+ */
+export const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      staleTime: 10_000,
+      refetchInterval: () => pollDelay(30_000),
+      refetchIntervalInBackground: false,
+      // App activation re-reads everything through the provider (records in full), so focus doesn't.
+      refetchOnWindowFocus: false,
+      // A struggling server isn't asked again at once; the next poll retries.
+      retry: (failures) => failures < 2 && !serverStruggling(),
+      retryDelay: (attempt) => (attempt ? 2500 : 800),
+    },
+  },
+});
+
+// Native: polling pauses while the app is in the background.
+if (Platform.OS !== "web")
+  focusManager.setEventListener((setFocused) => {
+    const sub = AppState.addEventListener("change", (s) => setFocused(s === "active"));
+    return () => sub.remove();
+  });
+
+/** Every data query of one signed-in account starts with this. */
+export const accountKey = (uid: string) => ["bm", uid] as const;
+export const dataKey = (uid: string, rid: string, set: string) => ["bm", uid, rid, set] as const;
+
+/**
+ * Structured records are read incrementally: realtime marks the tables that changed and the next
+ * read fetches only those (everything when asked for in full, after the channel (re)connects, or
+ * every ten minutes as a safety net). Without a confirmed channel the full re-read runs at most once a minute, not
+ * on every poll. The first read waits briefly for the channel so a cold start reads every table
+ * once, not twice. Reads run one at a time per account.
+ */
+const FIRST_READ_WAIT = 2500;
+const LIVE_FULL_EVERY = 10 * 60_000;
+const OFFLINE_FULL_EVERY = 60_000;
+const store = {
+  key: "",
+  cache: null as RecordCache | null,
+  chain: Promise.resolve() as Promise<unknown>,
+  live: false,
+  full: false,
+  fullAt: 0,
+  generation: 0,
+  /** Settles once the channel reports any status (or the wait runs out). */
+  channel: gate(),
+};
+function gate() {
+  let open = () => {};
+  const promise = new Promise<void>((resolve) => {
+    open = resolve;
+  });
+  return { promise, open };
+}
+
+/** Forget everything read for the previous account. */
+export function resetRecords() {
+  store.generation++;
+  store.key = "";
+  store.cache = null;
+  store.chain = Promise.resolve();
+  store.live = false;
+  store.full = false;
+  store.fullAt = 0;
+  store.channel = gate();
+}
+/** Realtime confirmed (or lost) for record tables. */
+export function setRecordsLive(live: boolean) {
+  // Anything written while the channel was down is caught by re-reading everything once.
+  if (live && !store.live && store.cache) store.full = true;
+  store.live = live;
+  store.channel.open();
+}
+/** The next records read re-reads every table. */
+export function wantFullRecords() {
+  store.full = true;
+}
+
+export async function readRecordsFor(uid: string, rid: string) {
+  const key = uid + ":" + rid;
+  if (store.key !== key) {
+    store.key = key;
+    store.cache = null;
+  }
+  const ticket = store.generation;
+  const next = store.chain.then(async () => {
+    let prev = store.key === key ? store.cache : null;
+    if (!prev) {
+      await Promise.race([
+        store.channel.promise,
+        new Promise((resolve) => setTimeout(resolve, FIRST_READ_WAIT)),
+      ]);
+      prev = store.key === key ? store.cache : null;
+    }
+    const since = Date.now() - store.fullAt;
+    const all =
+      store.full || !prev || since > LIVE_FULL_EVERY || (!store.live && since > OFFLINE_FULL_EVERY);
+    store.full = false;
+    const cache = await loadRecords(rid, prev, all);
+    if (ticket === store.generation && store.key === key) {
+      store.cache = cache;
+      if (all) store.fullAt = Date.now();
+    }
+    return cache;
+  });
+  store.chain = next.catch(() => undefined);
+  const cache = await next;
+  return { notes: recordNotes(cache), loveNotes: cache.loveNotes };
+}

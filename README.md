@@ -1,0 +1,45 @@
+# Scott.AI
+
+Private relationship app for exactly one Husband and one Wife per relationship. Expo / React Native / TypeScript / NativeWind; Android-first, with web and iOS.
+
+## What it does
+
+- **Accounts and pairing:** Supabase email accounts, 18+ attestation, single-use partner codes (Husband creates, Wife joins), fixed roles, titles the Wife chooses for both of you. Either partner can leave, which closes the shared space and logs both out.
+- **Tasks, rewards, penance:** Good Girl tasks with His review and points, rewards that are requested, approved by the giver, marked done by the claimer and completed with the giver's feedback, penance with His verdict, a points history, archive/delete that keeps history, and a "Needs you" queue.
+- **Daily life:** daily reminders He approves and locks, linked tasks that tick themselves, His rewards (tasks She sets Him and rewards She offers; for couples moved over, She approves his tasks and his points live in the same ledger), her pet with a wardrobe, Check in, free use, the Good Girl level and partner last active.
+- **Story and intimacy:** The diary (activity, experiences, fantasy journal, calendar days), love notes, one Inbox with partner alerts, permission asks, desire and body profiles, private body media, Get Pregnant, and Family planning for cycle, contraception, pregnancy and the Baby name picker. Baby names has a searchable ranking of 10,000 names from U.S. birth records for 1976–2025, sourced histories for selected names, private hearts, shared matches, notes, crowns, and a live two-phone duel for personal picks or shared matches. The Circle hosts positions and questions support long-press quotes.
+- **The BDSM library:** toys, positions won in the Circle, scenes, acts, rituals, aftercare and safety, plus every task, reward and penance idea, each with steps, safety notes and softer or harder variants; favourites, a shared toy box, dice, kink terms, their own ideas, and one tap to turn an idea into a task, reward, penance or fantasy or send it to the partner.
+- **Scott:** an AI host (Claude through the `bm-host` Edge Function) who builds each partner's profile with confirm-before-save edits, and a synthesis report for the Husband.
+- **AI connections:** Preferences shows the copyable `bm-mcp` server address and Supabase project ID, three setup steps, an optional copyable prompt, provider setup guides, and OAuth grant controls for compatible external AI apps. The approval page opens during connection; each partner connects with their own account and can revoke an assistant's grant. ChatGPT and Claude support compatible remote MCP setup; Gemini API and Meta Muse Code require their developer tools.
+- **Live:** live sessions with chat, heat, commands, photos/videos, STOP, Intiface Bluetooth toys and Android-only Love Spouse control.
+- **Support:** Log a Bug with device diagnostics, phone push (native) and discreet email through Resend.
+
+There is no demo data, subscription, advertising or payment.
+
+## Backend and environments
+
+- Data, auth, storage and Edge Functions belong to the project's **Supabase Backend** app. App features use relationship-scoped tables with row-level security and backend functions; the live name-duel contract is in `docs/backend/contract-name-duels.md`.
+- Structured records (diary days, alerts, reminders and more) live in their own tables. Each couple has an engine version: couples on the current app still save them as notes (the backend copies them), and couples moved over with "Move us over" save straight to the tables and use one task/reward engine in both directions. The move is offered only to test couples until the owner opens it after the rebuild review.
+- Each screen loads only the data it shows (React Query) and shows a loading state until it arrives; balances always come from the server's ledger sums.
+- `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` point DEVELOPMENT, STAGING and PRODUCTION at the persistent development project. Never put a service-role key in the app.
+- Web production: https://brazenmalice.quest. Staging: https://7e696bdd7e.draftbit.dev. Store builds and web publishes come from Draftbit **Publishing**; a new Publish is needed to ship changes. The GitHub Actions workflow can also build an installable Android debug APK and keep it as a downloadable artifact.
+
+## Build an Android APK on GitHub
+
+The **Android APK** workflow runs on pushes to the exported `brazenmallice-FR` branch or when started manually in GitHub Actions. Before the first build, add `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` under the repository's **Settings → Secrets and variables → Actions**. The workflow uploads `scott-ai-android-apk`; download it from the successful workflow run's **Artifacts** section. It is a debug APK for testing, not a Play Store release.
+
+## Test as a couple
+
+1. Create the Husband account, then create the relationship and copy the code.
+2. In a separate browser or device, create the Wife account and enter the code.
+3. As Husband, set a Good Girl task, a reward and a penance. As Wife, complete the task, then claim the reward once you have the points and mark it done.
+4. As Husband, approve the task with feedback, then leave feedback on the reward and mark it complete (until backend task 3fb9429e33 lands: mark it delivered); check Points history on both sides.
+5. Write a love note and a diary day from each account, and check both partners see them.
+6. Use disposable accounts only. Leaving closes the space for both partners.
+
+## More documentation
+
+- `CLAUDE.md` / `AGENTS.md`: stack, conventions, data rules.
+- `docs/features.md`: how each feature works.
+- `docs/backend/`: backend contracts and Scott's function.
+- `docs/HISTORY.md`: product decisions.

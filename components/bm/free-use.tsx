@@ -1,0 +1,127 @@
+import React from "react";
+import { View } from "react-native";
+import { ErrorBox, Eyebrow, Text, Toggle, useAction } from "./ui";
+import { useBM } from "~/lib/bm/provider";
+import { useDesire } from "~/lib/bm/desire";
+import { parseFreeUse, saveFreeUse } from "~/lib/bm/free-use";
+import { husbandTitle, wifeTitle } from "~/lib/bm/titles";
+import LucideIcon from "~/lib/icons/LucideIcon";
+
+/**
+ * Free use: only the Wife can switch it on or off (it's saved on her own profile row, which
+ * RLS keeps partner-readable but not partner-writable). The Husband sees her current status.
+ */
+/**
+ * Her free-use status. The switch lives only on the Lair (her copy); everywhere else passes
+ * `readOnly` and shows the state.
+ */
+export function FreeUseCard({
+  desire,
+  readOnly = false,
+}: {
+  desire: ReturnType<typeof useDesire>;
+  readOnly?: boolean;
+}) {
+  const bm = useBM(),
+    a = useAction();
+  const rid = bm.relationship?.relationship_id ?? "";
+  const wife = bm.relationship?.role === "wife";
+  const joined = !!bm.relationship?.partner_joined;
+  const status = parseFreeUse((wife ? desire.mine : desire.theirs)?.answers, rid);
+  const her = wifeTitle(bm.relationship),
+    him = husbandTitle(bm.relationship);
+  const on = joined && status.on;
+  const disabled =
+    !wife || !joined || a.busy || desire.loading || desire.unavailable || !!desire.error;
+  const toggle = () =>
+    void a.run(async () => {
+      if (!desire.me || !rid) throw new Error("Sign in again to change your free use status.");
+      await saveFreeUse(desire.me, rid, !status.on);
+      await desire.reload();
+      a.setMessage(
+        !status.on
+          ? him + " can now see you’re open for free use."
+          : "Free use is off. " + him + " can see that too.",
+      );
+    });
+  const canSwitch = wife && !readOnly;
+  const hint = !joined
+    ? "Once you’re linked, " +
+      (wife ? him + " sees whenever you switch this on." : "you’ll see when she switches this on.")
+    : wife && readOnly
+      ? "Switch it on or off from the Lair, any time."
+      : wife
+        ? on
+          ? "Only you can switch this off — any time, no reason needed. Your hard nos and ask-first limits still stand."
+          : "Switch it on to let " + him + " know you’re open for free use. Only you control it."
+        : on
+          ? "Only she controls this and can switch it off any time. Her hard nos and ask-first limits still stand — check in if you’re unsure."
+          : "Only she can switch this on. Until she does, ask first.";
+  // Until her saved status has loaded, hold the space instead of flashing "off".
+  if (!desire.ready) return <View className="h-20 rounded-2xl border border-border bg-card" />;
+  return (
+    <View
+      className={
+        "gap-2 rounded-3xl border px-4 py-3 " +
+        (on ? "border-primary/50 bg-secondary" : "border-border bg-card")
+      }
+    >
+      <View className="flex-row items-center gap-3">
+        <View
+          className={
+            "h-10 w-10 items-center justify-center rounded-full " + (on ? "bg-primary" : "bg-muted")
+          }
+        >
+          <LucideIcon
+            name="Flame"
+            className={on ? "h-5 w-5 text-primary-foreground" : "h-5 w-5 text-muted-foreground"}
+          />
+        </View>
+        <View className="flex-1 gap-0.5">
+          <Eyebrow>Free use</Eyebrow>
+          <Text className="text-h5">
+            {wife
+              ? on
+                ? "You’re his for the taking"
+                : "Free use is off"
+              : on
+                ? "Your " + her + " is open for free use"
+                : "Your " + her + " hasn’t switched it on"}
+          </Text>
+        </View>
+        {canSwitch && (
+          <Toggle label="Free use" value={status.on} disabled={disabled} onPress={toggle} />
+        )}
+      </View>
+      <Text className="text-caption leading-5 text-muted-foreground">
+        {hint}
+        {joined && !!status.updated && (
+          <Text className="text-caption leading-5 text-secondary-foreground">
+            {(status.on ? " Switched on " : " Switched off ") + shortDate(status.updated) + "."}
+          </Text>
+        )}
+      </Text>
+      {canSwitch && desire.unavailable && (
+        <Text className="text-caption leading-5 text-muted-foreground">
+          Free use is being connected. Saving is unavailable for now.
+        </Text>
+      )}
+      <ErrorBox message={a.error} />
+      {!!a.message && (
+        <Text className="text-caption leading-5 text-secondary-foreground">{a.message}</Text>
+      )}
+    </View>
+  );
+}
+
+/** "Oct 9, 9:41 PM" — short enough for the eyebrow line. */
+function shortDate(value: string) {
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return "";
+  return d.toLocaleString(undefined, {
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}

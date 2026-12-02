@@ -1,0 +1,114 @@
+module.exports = {
+  android: {
+    adaptiveIcon: {
+      foregroundImage: "./assets/images/adaptive-icon.png",
+      backgroundColor: "#0D0507"
+    },
+    package: "com.draftbitbuildservices.quizzoexpo",
+    versionCode: 127,
+    allowBackup: undefined,
+    permissions: [
+    "android.permission.BLUETOOTH",
+    "android.permission.BLUETOOTH_ADMIN",
+    "android.permission.BLUETOOTH_ADVERTISE",
+    "android.permission.ACCESS_BACKGROUND_LOCATION",
+    "android.permission.ACCESS_COARSE_LOCATION",
+    "android.permission.ACCESS_FINE_LOCATION",
+    "android.permission.BLUETOOTH_CONNECT",
+    "android.permission.BLUETOOTH_SCAN"],
+
+
+    blockedPermissions: undefined
+  },
+  assetBundlePatterns: ["**/*"],
+  experiments: { typedRoutes: true, tsconfigPaths: true },
+  icon: "https://v2-assets.draftbit.media/a461e2d45e/icon-2026-10-08T06:49:01.693Z.png",
+  ios: {
+    supportsTablet: true,
+    bundleIdentifier: "com.draftbit.newapp",
+    buildNumber: "127",
+    usesAppleSignIn: false,
+    requireFullScreen: false,
+    associatedDomains: undefined,
+    appStoreUrl: undefined,
+    isTabletOnly: undefined,
+    infoPlist: {
+      NSCameraUsageDescription: undefined,
+      NSMicrophoneUsageDescription: undefined,
+      NSPhotoLibraryUsageDescription: undefined,
+      NSPhotoLibraryAddUsageDescription: undefined,
+      NSLocationWhenInUseUsageDescription: undefined,
+      NSLocationAlwaysUsageDescription: undefined,
+      NSContactsUsageDescription: undefined,
+      NSCalendarsUsageDescription: undefined,
+      NSRemindersUsageDescription: undefined,
+      NSMotionUsageDescription: undefined,
+      NSFaceIDUsageDescription: undefined,
+      NSSpeechRecognitionUsageDescription: undefined,
+      NSBluetoothAlwaysUsageDescription: "This app uses Bluetooth to control my device.",
+      NSBluetoothPeripheralUsageDescription: "This app uses Bluetooth to control my device.",
+      NSAppleMusicUsageDescription: undefined,
+      NSUserTrackingUsageDescription: undefined
+    },
+    privacyManifests: undefined,
+    bitcode: undefined
+  },
+  name: "Scott.AI",
+  orientation: "portrait",
+  plugins: [
+  "expo-font",
+  "expo-secure-store",
+  "expo-asset",
+  // Phone push for the inbox (lib/bm/push.ts); adds the iOS push entitlement to native builds.
+  "expo-notifications",
+  "expo-video",
+  "expo-web-browser",
+  "expo-image",
+  [
+  "expo-image-picker",
+  {
+    photosPermission:
+    "Allow $(PRODUCT_NAME) to share your photos and videos privately with your partner.",
+    cameraPermission:
+    "Allow $(PRODUCT_NAME) to take photos and videos to share privately with your partner.",
+    microphonePermission: "Allow $(PRODUCT_NAME) to record sound with the videos you share."
+  }],
+
+
+  // Lets Android builds reach Intiface Central on ws://127.0.0.1 for Bluetooth toy control.
+  ["expo-build-properties", { android: { usesCleartextTraffic: true } }],
+
+  [
+  "expo-router",
+  {
+
+
+  }]],
+
+
+
+
+  scheme: ["brazenmalice", "brazenmallice"],
+  slug: "quizzo-expo",
+  splash: { image: "./assets/images/splash.png", resizeMode: "cover", backgroundColor: "#0D0507" },
+  userInterfaceStyle: "automatic",
+  version: "6.0.51",
+  web: {
+    bundler: "metro",
+    output: "single",
+    favicon: "./assets/images/favicon.png",
+    themeColor: undefined,
+    name: "Scott.AI",
+    shortName: "Scott.AI",
+    lang: undefined,
+    backgroundColor: undefined,
+    description: undefined,
+    orientation: undefined,
+    startUrl: undefined
+  },
+  platforms: ["ios", "android", "web"],
+  description: undefined,
+  locales: undefined,
+  extra: undefined,
+  jsEngine: undefined
+};
