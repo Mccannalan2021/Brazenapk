@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "996315264932",
+    "project_id": "brazen-c1bbb",
+    "storage_bucket": "brazen-c1bbb.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:996315264932:android:163ba240bc58d56317f331",
+        "android_client_info": {
+          "package_name": "brazen.scott"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCLISotk5hmCGx5MpNWSEL6_7_er_okl-o"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
