@@ -4,6 +4,7 @@ module.exports = {
       foregroundImage: "./assets/images/adaptive-icon.png",
       backgroundColor: "#0D0507"
     },
+    googleServicesFile: "./google-services.json",
     package: "brazen.scott",
     versionCode: 129,
     allowBackup: undefined,
