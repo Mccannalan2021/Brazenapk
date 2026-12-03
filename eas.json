@@ -6,6 +6,7 @@
   "build": {
     "preview": {
       "distribution": "internal",
+      "corepack": true,
       "android": {
         "buildType": "apk"
       }
@@ -13,6 +14,7 @@
     "production": {
       "distribution": "store",
       "channel": "production",
+      "corepack": true,
       "android": {
         "buildType": "app-bundle"
       }
