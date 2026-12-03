@@ -7,12 +7,11 @@ module.exports = {
     googleServicesFile: "./google-services.json",
     package: "brazen.scott",
     versionCode: 129,
-    allowBackup: undefined,
+    allowBackup: false,
     permissions: [
       "android.permission.BLUETOOTH",
       "android.permission.BLUETOOTH_ADMIN",
       "android.permission.BLUETOOTH_ADVERTISE",
-      "android.permission.ACCESS_BACKGROUND_LOCATION",
       "android.permission.ACCESS_COARSE_LOCATION",
       "android.permission.ACCESS_FINE_LOCATION",
       "android.permission.BLUETOOTH_CONNECT",
@@ -71,7 +70,7 @@ module.exports = {
         microphonePermission: "Allow $(PRODUCT_NAME) to record sound with the videos you share."
       }
     ],
-    ["expo-build-properties", { android: { usesCleartextTraffic: true } }],
+    ["expo-build-properties", { android: { usesCleartextTraffic: false } }],
     ["expo-router", {}]
   ],
   scheme: ["brazenmalice", "brazenmallice"],

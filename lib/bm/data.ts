@@ -186,17 +186,20 @@ type TableName = keyof Database["public"]["Tables"];
 /** A whole relationship collection, read in bounded pages. */
 async function allRows<N extends TableName>(table: N, rid: string, order = "id") {
   const all: Tables<N>[] = [];
-  for (let offset = 0; ; offset += 500) {
+  // PostgREST's default maximum is 1,000 rows. Fetching the largest safe page halves
+  // round trips for larger collections such as habit occurrences and inbox notifications.
+  const pageSize = 1000;
+  for (let offset = 0; ; offset += pageSize) {
     const page = assertResult(
       await supabase
         .from(table)
         .select("*")
         .filter("relationship_id", "eq", rid)
         .order(order)
-        .range(offset, offset + 499),
+        .range(offset, offset + pageSize - 1),
     ) as unknown as Tables<N>[];
     all.push(...page);
-    if (page.length < 500) return all;
+    if (page.length < pageSize) return all;
   }
 }
 
