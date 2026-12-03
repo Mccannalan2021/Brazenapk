@@ -1,0 +1,20 @@
+{
+  "id": "/",
+  "name": "Brazen.Scott",
+  "short_name": "Brazen.Scott",
+  "description": "Your private shared space.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0D0507",
+  "theme_color": "#0D0507",
+  "icons": [
+    {
+      "src": "https://v2-assets.draftbit.media/a461e2d45e/icon-2026-10-08T06:49:01.693Z.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
