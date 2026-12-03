@@ -89,7 +89,8 @@ module.exports = {
 
 
   scheme: ["brazenmalice", "brazenmallice"],
-  slug: "brazen-scott",
+  owner: "almc00039s-team",
+  slug: "alan-man",
   splash: { image: "./assets/images/splash.png", resizeMode: "cover", backgroundColor: "#0D0507" },
   userInterfaceStyle: "automatic",
   version: "6.0.52",
@@ -109,6 +110,10 @@ module.exports = {
   platforms: ["ios", "android", "web"],
   description: undefined,
   locales: undefined,
-  extra: undefined,
+  extra: {
+    eas: {
+      projectId: "5f85ad4f-0842-4cb5-8f81-248a4c0fcab6"
+    }
+  },
   jsEngine: undefined
 };
