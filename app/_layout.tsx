@@ -107,12 +107,19 @@ function RootContent() {
     }
 
     if (Platform.OS === "web" && typeof document !== "undefined") {
-      // Adds the background color to the html element to prevent white background on overscroll.
-      // eslint-disable-next-line no-undef
       document.documentElement.classList.add("bg-background");
     }
     setIsColorSchemeLoaded(true);
     hasMounted.current = true;
+  }, []);
+
+  React.useEffect(() => {
+    if (Platform.OS !== "web" || typeof navigator === "undefined" || !("serviceWorker" in navigator)) {
+      return;
+    }
+    void navigator.serviceWorker.register("/service-worker.js", { scope: "/" }).catch((error) => {
+      console.warn("PWA service worker registration failed", error);
+    });
   }, []);
 
   React.useEffect(() => {
