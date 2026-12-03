@@ -1,18 +1,24 @@
+
 name: Android APK
 
 on:
   workflow_dispatch:
   push:
     branches:
-      - brazenmallice-FR
+      - App
 
 permissions:
   contents: read
+
+concurrency:
+  group: android-apk-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
     name: Build installable debug APK
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     env:
       DRAFTBIT_GITHUB_APK_BUILD: '1'
       EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL }}
@@ -27,7 +33,7 @@ jobs:
         with:
           node-version: 22
 
-      - name: Enable the project Yarn version
+      - name: Enable Yarn
         run: corepack enable && yarn --version
 
       - name: Set up Java
@@ -36,15 +42,15 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Check required Supabase settings
+      - name: Check Supabase settings
         shell: bash
         run: |
           if [[ -z "$EXPO_PUBLIC_SUPABASE_URL" || -z "$EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY" ]]; then
-            echo "Add EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY as GitHub Actions secrets before building."
+            echo "Required Supabase Actions secrets are missing."
             exit 1
           fi
 
-      - name: Prepare Draftbit dependencies for GitHub
+      - name: Prepare Draftbit dependencies
         run: |
           mkdir -p "$HOME/.yarn"
           if [[ ! -e "$HOME/.yarn/patches" ]]; then
@@ -67,12 +73,7 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: scott-ai-android-apk
+          name: brazenmalice-android-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
-on:
-  workflow_dispatch:
-  push:
-    branches:
-      - App
