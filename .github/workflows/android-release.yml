@@ -8,6 +8,7 @@ on:
       - 'package.json'
       - 'yarn.lock'
       - 'app.config.js'
+      - 'eas.json'
       - '.github/workflows/android-release.yml'
   workflow_dispatch:
     inputs:
@@ -77,6 +78,12 @@ jobs:
 
       - name: Verify EAS project configuration
         run: eas project:info --non-interactive
+
+      - name: Sync Supabase client settings to EAS preview environment
+        shell: bash
+        run: |
+          eas env:set --name EXPO_PUBLIC_SUPABASE_URL --value "$EXPO_PUBLIC_SUPABASE_URL" --environment preview --visibility plaintext
+          eas env:set --name EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY --value "$EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY" --environment preview --visibility plaintext
 
       - name: Build Android artifact
         run: eas build --platform android --profile "$BUILD_PROFILE" --non-interactive --wait
