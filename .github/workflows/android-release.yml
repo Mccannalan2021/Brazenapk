@@ -1,6 +1,14 @@
 name: Android Release (EAS)
 
 on:
+  push:
+    branches:
+      - App
+    paths:
+      - 'package.json'
+      - 'yarn.lock'
+      - 'app.config.js'
+      - '.github/workflows/android-release.yml'
   workflow_dispatch:
     inputs:
       profile:
@@ -25,6 +33,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
+      BUILD_PROFILE: ${{ inputs.profile || 'preview' }}
       EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
       EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL }}
       EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
@@ -70,4 +79,4 @@ jobs:
         run: eas project:info --non-interactive
 
       - name: Build Android artifact
-        run: eas build --platform android --profile "${{ inputs.profile }}" --non-interactive --wait
+        run: eas build --platform android --profile "$BUILD_PROFILE" --non-interactive --wait
