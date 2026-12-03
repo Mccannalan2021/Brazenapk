@@ -34,6 +34,8 @@ jobs:
     timeout-minutes: 45
     env:
       EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+      EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL }}
+      EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
       OTA_CHANNEL: ${{ inputs.channel || 'preview' }}
       OTA_MESSAGE: ${{ inputs.message || 'Brazen.Scott update' }}
     steps:
@@ -71,5 +73,21 @@ jobs:
       - name: Install EAS CLI
         run: npm install --global eas-cli
 
+      - name: Check required Supabase settings
+        shell: bash
+        run: |
+          for name in EXPO_PUBLIC_SUPABASE_URL EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY; do
+            if [[ -z "${!name}" ]]; then
+              echo "::error::Missing GitHub Actions secret: $name"
+              exit 1
+            fi
+          done
+
+      - name: Sync Supabase client settings to EAS environment
+        shell: bash
+        run: |
+          eas env:set --name EXPO_PUBLIC_SUPABASE_URL --value "$EXPO_PUBLIC_SUPABASE_URL" --environment "$OTA_CHANNEL" --visibility plaintext
+          eas env:set --name EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY --value "$EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY" --environment "$OTA_CHANNEL" --visibility plaintext
+
       - name: Publish OTA update
-        run: eas update --channel "$OTA_CHANNEL" --message "$OTA_MESSAGE" --non-interactive
+        run: eas update --channel "$OTA_CHANNEL" --environment "$OTA_CHANNEL" --message "$OTA_MESSAGE" --non-interactive
