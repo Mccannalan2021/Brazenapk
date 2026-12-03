@@ -5,7 +5,7 @@ module.exports = {
       backgroundColor: "#0D0507"
     },
     package: "brazen.scott",
-    versionCode: 128,
+    versionCode: 129,
     allowBackup: undefined,
     permissions: [
       "android.permission.BLUETOOTH",
@@ -25,7 +25,7 @@ module.exports = {
   ios: {
     supportsTablet: true,
     bundleIdentifier: "brazen.scott",
-    buildNumber: "128",
+    buildNumber: "129",
     usesAppleSignIn: false,
     requireFullScreen: false,
     associatedDomains: undefined,
@@ -78,7 +78,7 @@ module.exports = {
   slug: "alan-man",
   splash: { image: "./assets/images/splash.png", resizeMode: "cover", backgroundColor: "#0D0507" },
   userInterfaceStyle: "automatic",
-  version: "6.0.52",
+  version: "6.0.53",
   updates: {
     url: "https://u.expo.dev/5f85ad4f-0842-4cb5-8f81-248a4c0fcab6",
     checkAutomatically: "ON_LOAD",
