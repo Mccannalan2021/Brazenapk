@@ -79,11 +79,11 @@ jobs:
       - name: Verify EAS project configuration
         run: eas project:info --non-interactive
 
-      - name: Sync Supabase client settings to EAS preview environment
+      - name: Sync Supabase client settings to selected EAS environment
         shell: bash
         run: |
-          eas env:set --name EXPO_PUBLIC_SUPABASE_URL --value "$EXPO_PUBLIC_SUPABASE_URL" --environment preview --visibility plaintext
-          eas env:set --name EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY --value "$EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY" --environment preview --visibility plaintext
+          eas env:set --name EXPO_PUBLIC_SUPABASE_URL --value "$EXPO_PUBLIC_SUPABASE_URL" --environment "$BUILD_PROFILE" --visibility plaintext --non-interactive
+          eas env:set --name EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY --value "$EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY" --environment "$BUILD_PROFILE" --visibility plaintext --non-interactive
 
       - name: Build Android artifact
         run: eas build --platform android --profile "$BUILD_PROFILE" --non-interactive --wait
