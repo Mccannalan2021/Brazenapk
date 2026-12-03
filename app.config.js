@@ -4,8 +4,8 @@ module.exports = {
       foregroundImage: "./assets/images/adaptive-icon.png",
       backgroundColor: "#0D0507"
     },
-    package: "com.draftbitbuildservices.quizzoexpo",
-    versionCode: 127,
+    package: "brazen.scott",
+    versionCode: 128,
     allowBackup: undefined,
     permissions: [
     "android.permission.BLUETOOTH",
@@ -25,8 +25,8 @@ module.exports = {
   icon: "https://v2-assets.draftbit.media/a461e2d45e/icon-2026-10-08T06:49:01.693Z.png",
   ios: {
     supportsTablet: true,
-    bundleIdentifier: "com.draftbit.newapp",
-    buildNumber: "127",
+    bundleIdentifier: "brazen.scott",
+    buildNumber: "128",
     usesAppleSignIn: false,
     requireFullScreen: false,
     associatedDomains: undefined,
@@ -53,7 +53,7 @@ module.exports = {
     privacyManifests: undefined,
     bitcode: undefined
   },
-  name: "Scott.AI",
+  name: "Brazen.Scott",
   orientation: "portrait",
   plugins: [
   "expo-font",
@@ -89,17 +89,17 @@ module.exports = {
 
 
   scheme: ["brazenmalice", "brazenmallice"],
-  slug: "quizzo-expo",
+  slug: "brazen-scott",
   splash: { image: "./assets/images/splash.png", resizeMode: "cover", backgroundColor: "#0D0507" },
   userInterfaceStyle: "automatic",
-  version: "6.0.51",
+  version: "6.0.52",
   web: {
     bundler: "metro",
     output: "single",
     favicon: "./assets/images/favicon.png",
     themeColor: undefined,
     name: "Scott.AI",
-    shortName: "Scott.AI",
+    shortName: "Brazen.Scott",
     lang: undefined,
     backgroundColor: undefined,
     description: undefined,
