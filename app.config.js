@@ -8,16 +8,15 @@ module.exports = {
     versionCode: 128,
     allowBackup: undefined,
     permissions: [
-    "android.permission.BLUETOOTH",
-    "android.permission.BLUETOOTH_ADMIN",
-    "android.permission.BLUETOOTH_ADVERTISE",
-    "android.permission.ACCESS_BACKGROUND_LOCATION",
-    "android.permission.ACCESS_COARSE_LOCATION",
-    "android.permission.ACCESS_FINE_LOCATION",
-    "android.permission.BLUETOOTH_CONNECT",
-    "android.permission.BLUETOOTH_SCAN"],
-
-
+      "android.permission.BLUETOOTH",
+      "android.permission.BLUETOOTH_ADMIN",
+      "android.permission.BLUETOOTH_ADVERTISE",
+      "android.permission.ACCESS_BACKGROUND_LOCATION",
+      "android.permission.ACCESS_COARSE_LOCATION",
+      "android.permission.ACCESS_FINE_LOCATION",
+      "android.permission.BLUETOOTH_CONNECT",
+      "android.permission.BLUETOOTH_SCAN"
+    ],
     blockedPermissions: undefined
   },
   assetBundlePatterns: ["**/*"],
@@ -56,44 +55,36 @@ module.exports = {
   name: "Brazen.Scott",
   orientation: "portrait",
   plugins: [
-  "expo-font",
-  "expo-secure-store",
-  "expo-asset",
-  // Phone push for the inbox (lib/bm/push.ts); adds the iOS push entitlement to native builds.
-  "expo-notifications",
-  "expo-video",
-  "expo-web-browser",
-  "expo-image",
-  [
-  "expo-image-picker",
-  {
-    photosPermission:
-    "Allow $(PRODUCT_NAME) to share your photos and videos privately with your partner.",
-    cameraPermission:
-    "Allow $(PRODUCT_NAME) to take photos and videos to share privately with your partner.",
-    microphonePermission: "Allow $(PRODUCT_NAME) to record sound with the videos you share."
-  }],
-
-
-  // Lets Android builds reach Intiface Central on ws://127.0.0.1 for Bluetooth toy control.
-  ["expo-build-properties", { android: { usesCleartextTraffic: true } }],
-
-  [
-  "expo-router",
-  {
-
-
-  }]],
-
-
-
-
+    "expo-font",
+    "expo-secure-store",
+    "expo-asset",
+    "expo-notifications",
+    "expo-video",
+    "expo-web-browser",
+    "expo-image",
+    [
+      "expo-image-picker",
+      {
+        photosPermission: "Allow $(PRODUCT_NAME) to share your photos and videos privately with your partner.",
+        cameraPermission: "Allow $(PRODUCT_NAME) to take photos and videos to share privately with your partner.",
+        microphonePermission: "Allow $(PRODUCT_NAME) to record sound with the videos you share."
+      }
+    ],
+    ["expo-build-properties", { android: { usesCleartextTraffic: true } }],
+    ["expo-router", {}]
+  ],
   scheme: ["brazenmalice", "brazenmallice"],
   owner: "almc00039s-team",
   slug: "alan-man",
   splash: { image: "./assets/images/splash.png", resizeMode: "cover", backgroundColor: "#0D0507" },
   userInterfaceStyle: "automatic",
   version: "6.0.52",
+  updates: {
+    url: "https://u.expo.dev/5f85ad4f-0842-4cb5-8f81-248a4c0fcab6",
+    checkAutomatically: "ON_LOAD",
+    fallbackToCacheTimeout: 0
+  },
+  runtimeVersion: { policy: "appVersion" },
   web: {
     bundler: "metro",
     output: "single",
