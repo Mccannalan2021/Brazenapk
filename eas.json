@@ -13,6 +13,15 @@
       "channel": "preview",
       "environment": "preview"
     },
+    "ios-private": {
+      "distribution": "internal",
+      "channel": "preview",
+      "environment": "preview",
+      "corepack": true,
+      "ios": {
+        "simulator": false
+      }
+    },
     "production": {
       "distribution": "store",
       "channel": "production",
