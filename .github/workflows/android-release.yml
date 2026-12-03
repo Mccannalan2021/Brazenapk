@@ -79,6 +79,15 @@ jobs:
       - name: Verify EAS project configuration
         run: eas project:info --non-interactive
 
+      - name: Verify Supabase URL and publishable key
+        shell: bash
+        run: |
+          curl --fail --silent --show-error \
+            -H "apikey: $EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY" \
+            "$EXPO_PUBLIC_SUPABASE_URL/auth/v1/settings" \
+            -o /dev/null
+          echo "Supabase URL and publishable key accepted by Auth."
+
       - name: Sync Supabase client settings to selected EAS environment
         shell: bash
         run: |
