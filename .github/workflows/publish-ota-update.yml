@@ -1,0 +1,70 @@
+name: Publish Private APK Update
+
+on:
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: Which installed APK group should receive the update
+        required: true
+        type: choice
+        options:
+          - preview
+          - production
+        default: preview
+      message:
+        description: Short description of this update
+        required: true
+        type: string
+        default: Brazen.Scott update
+
+permissions:
+  contents: read
+
+concurrency:
+  group: brazen-scott-ota-${{ inputs.channel }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Publish compatible Brazen.Scott update
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+    steps:
+      - name: Check out App branch
+        uses: actions/checkout@v4
+        with:
+          ref: App
+
+      - name: Check Expo token
+        run: |
+          if [[ -z "$EXPO_TOKEN" ]]; then
+            echo "::error::Missing GitHub Actions secret: EXPO_TOKEN"
+            exit 1
+          fi
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Enable Corepack
+        run: corepack enable
+
+      - name: Prepare Draftbit dependencies
+        run: |
+          mkdir -p "$HOME/.yarn"
+          if [[ ! -e "$HOME/.yarn/patches" ]]; then
+            ln -s "$GITHUB_WORKSPACE/.yarn/patches" "$HOME/.yarn/patches"
+          fi
+          node .github/scripts/prepare-apk-build.mjs
+
+      - name: Install dependencies
+        run: yarn install --no-immutable
+
+      - name: Install EAS CLI
+        run: npm install --global eas-cli
+
+      - name: Publish OTA update
+        run: eas update --channel "${{ inputs.channel }}" --message "${{ inputs.message }}" --non-interactive
