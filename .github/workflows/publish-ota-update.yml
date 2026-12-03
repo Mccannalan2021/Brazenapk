@@ -1,6 +1,9 @@
 name: Publish Private APK Update
 
 on:
+  push:
+    branches:
+      - App
   workflow_dispatch:
     inputs:
       channel:
@@ -21,7 +24,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: brazen-scott-ota-${{ inputs.channel }}
+  group: brazen-scott-ota-${{ inputs.channel || 'preview' }}
   cancel-in-progress: false
 
 jobs:
@@ -31,6 +34,8 @@ jobs:
     timeout-minutes: 45
     env:
       EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+      OTA_CHANNEL: ${{ inputs.channel || 'preview' }}
+      OTA_MESSAGE: ${{ inputs.message || 'Brazen.Scott update' }}
     steps:
       - name: Check out App branch
         uses: actions/checkout@v4
@@ -67,4 +72,4 @@ jobs:
         run: npm install --global eas-cli
 
       - name: Publish OTA update
-        run: eas update --channel "${{ inputs.channel }}" --message "${{ inputs.message }}" --non-interactive
+        run: eas update --channel "$OTA_CHANNEL" --message "$OTA_MESSAGE" --non-interactive
