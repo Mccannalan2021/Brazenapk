@@ -57,10 +57,10 @@ Deno.serve(async (req) => {
 
   const folder = `${rid}/${user.id}`;
   const { data: oldFiles } = await admin.storage.from("bm-voice-greetings").list(folder, { limit: 1000 });
-  const stale = oldFiles?.filter((file) => file.name.startsWith("preview-")) ?? [];
+  const stale = oldFiles?.filter((file) => file.name.startsWith("saved-preview-")) ?? [];
   if (stale.length) await admin.storage.from("bm-voice-greetings").remove(stale.map((file) => `${folder}/${file.name}`));
 
-  const path = `${folder}/preview-character-${crypto.randomUUID()}.mp3`;
+  const path = `${folder}/saved-preview-${crypto.randomUUID()}.mp3`;
   const { error: uploadError } = await admin.storage.from("bm-voice-greetings").upload(path, await speech.arrayBuffer(), {
     contentType: "audio/mpeg",
     upsert: false,
