@@ -15,6 +15,8 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Image } from "expo-image";
 import { VideoView, useVideoPlayer } from "expo-video";
+import { CastButton } from "react-native-google-cast";
+import { selectCastMedia } from "~/lib/bm/cast";
 import { router, useFocusEffect } from "expo-router";
 import { Input } from "~/components/ui/input";
 import { useTheme } from "~/theming/ThemeProvider";
@@ -266,13 +268,43 @@ function LiveVideo({ uri }: { uri: string }) {
     p.loop = false;
   });
   return (
-    <VideoView
-      player={player}
-      nativeControls
-      contentFit="contain"
-      style={styles.video}
-      accessibilityLabel="Private video"
-    />
+    <View style={styles.video}>
+      <VideoView
+        player={player}
+        nativeControls
+        contentFit="contain"
+        style={StyleSheet.absoluteFill}
+        accessibilityLabel="Private video"
+      />
+      {Platform.OS !== "web" ? (
+        <View
+          onTouchStart={() =>
+            selectCastMedia({
+              url: uri,
+              title: "Brazen Live video",
+              contentType: "video/mp4",
+            })
+          }
+          style={{
+            position: "absolute",
+            top: 10,
+            right: 10,
+            width: 44,
+            height: 44,
+            borderRadius: 22,
+            backgroundColor: "rgba(0,0,0,0.72)",
+            alignItems: "center",
+            justifyContent: "center",
+          }}
+          accessibilityLabel="Cast this Live video to a TV"
+        >
+          <CastButton
+            style={{ width: 44, height: 44, tintColor: "#FFFFFF" }}
+            accessibilityLabel="Cast this Live video to a TV"
+          />
+        </View>
+      ) : null}
+    </View>
   );
 }
 
