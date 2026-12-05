@@ -31,7 +31,10 @@ Deno.serve(async(req)=>{
   });
   if(!speech.ok) return Response.json({error:"Voice greeting could not be generated."},{status:502,headers:cors});
   const audio=await speech.arrayBuffer();
-  const path=`${member.relationship_id}/${data.user.id}/${crypto.randomUUID()}.mp3`;
+  const folder=`${member.relationship_id}/${data.user.id}`;
+  const {data:oldFiles}=await admin.storage.from("bm-voice-greetings").list(folder,{limit:100});
+  if(oldFiles?.length) await admin.storage.from("bm-voice-greetings").remove(oldFiles.map((f)=>`${folder}/${f.name}`));
+  const path=`${folder}/${crypto.randomUUID()}.mp3`;
   const {error:uploadError}=await admin.storage.from("bm-voice-greetings").upload(path,audio,{contentType:"audio/mpeg",upsert:false});
   if(uploadError) return Response.json({error:"Generated greeting could not be stored."},{status:500,headers:cors});
   const {data:signed,error:signedError}=await admin.storage.from("bm-voice-greetings").createSignedUrl(path,60);
