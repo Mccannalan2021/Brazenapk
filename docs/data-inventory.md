@@ -25,11 +25,15 @@
 
 ## Verified environment observations
 
-- The inspected development Supabase project is in the United States.
-- Seven inspected storage buckets were private.
-- Row-level security was enabled on the inspected app tables.
-- Supabase security scan reported no critical findings at the time of inspection.
-- The scan reported 179 SECURITY DEFINER function warnings and disabled leaked-password protection.
+- The current App backend is **BrazenMalice BE** in US East (`us-east-1`); a separate `Brazen malice` Supabase project was not changed.
+- 103 of 103 public tables have row-level security enabled.
+- All 9 storage buckets are private, including the new voice-sample and voice-greeting buckets.
+- 13 Edge Functions are active; the six new voice functions have JWT verification enabled.
+- The seven new position/deadline RPCs deny anonymous EXECUTE and allow authenticated EXECUTE. The deadline-code table has RLS enabled with no client policies or table privileges, intentionally server-only.
+- The `bm_gui_copy` table has RLS enabled and three husband/ownership policies; anonymous access is denied.
+- Supabase security advisor currently reports no anonymous-callable SECURITY DEFINER warning, 186 authenticated-callable SECURITY DEFINER warnings, 17 informational RLS-enabled/no-policy tables (16 internal tables and the server-only deadline-code table), and the existing leaked-password-protection warning.
+- Performance advisor reports no unindexed foreign keys after seven new FK indexes were added; it still reports 140 unused-index notices and one no-primary-key notice for internal `bm_backup.snapshot_rows`.
+- The `ELEVENLABS_API_KEY` Edge Function secret is required by voice generation; secret presence could not be verified from the connected Supabase tools.
 - The repository README states development, staging, and production configurations point to the persistent development Supabase project.
 - The Expo configuration enables OTA updates and checks on app load.
 - Android configuration declares Bluetooth and location permissions. The actual runtime use and necessity of location access have not been established.
@@ -39,7 +43,7 @@
 
 These items must be verified before the public policy is finalized:
 
-1. Production Supabase project identity, active status, region, and environment isolation.
+1. Production Supabase project identity, active status, region, and environment isolation. The current App backend is BrazenMalice BE in US East, but production isolation is not established.
 2. Whether production uses separate Supabase URL and publishable key.
 3. Actual Expo push credential and downstream FCM/APNs routing configuration.
 4. Whether push payloads ever contain anything beyond generic/discreet notification text.
