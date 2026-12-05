@@ -1,9 +1,22 @@
 const isDevApk = process.env.APP_VARIANT === "devapk";
-// The production Firebase registration is not valid for brazen.scott.dev.
+const devAndroidPackage = "brazen.scott.dev";
+// The production Firebase registration is not valid for the dev package.
 // Use a separately registered Firebase file if supplied by EAS; otherwise
 // build the isolated development APK without remote Android push.
-const devGoogleServices = process.env.BRAZEN_DEV_GOOGLE_SERVICES;
-const googleServicesFile = isDevApk ? devGoogleServices || undefined : "./google-services.json";
+const devGoogleServicesFile = isDevApk
+  ? process.env.BRAZEN_DEV_GOOGLE_SERVICES_FILE?.trim()
+  : undefined;
+if (devGoogleServicesFile) {
+  const fs = require("node:fs");
+  const path = require("node:path");
+  const config = JSON.parse(fs.readFileSync(path.resolve(__dirname, devGoogleServicesFile), "utf8"));
+  if (!config.client?.some(
+    client => client.client_info?.android_client_info?.package_name === devAndroidPackage
+  )) {
+    throw new Error("BRAZEN_DEV_GOOGLE_SERVICES_FILE must include a Firebase client for " + devAndroidPackage);
+  }
+}
+const googleServicesFile = isDevApk ? devGoogleServicesFile : "./google-services.json";
 
 module.exports = {
   android: {
@@ -12,7 +25,7 @@ module.exports = {
       backgroundColor: "#0D0507"
     },
     ...(googleServicesFile ? { googleServicesFile } : {}),
-    package: isDevApk ? "brazen.scott.dev" : "brazen.scott",
+    package: isDevApk ? devAndroidPackage : "brazen.scott",
     versionCode: 130,
     allowBackup: false,
     permissions: [
@@ -113,6 +126,7 @@ module.exports = {
   locales: undefined,
   extra: {
     androidRemotePushEnabled: !!googleServicesFile,
+    ...(isDevApk && !devGoogleServicesFile ? { androidRemotePushDisabled: true } : {}),
     eas: {
       projectId: "5f85ad4f-0842-4cb5-8f81-248a4c0fcab6"
     }
