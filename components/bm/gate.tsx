@@ -4,6 +4,7 @@ import { useBM } from "~/lib/bm/provider";
 import { R } from "~/lib/bm/routes";
 import { Page, ErrorBox, Action, Busy, Skeleton } from "./ui";
 import { appInFront, pollDelay } from "~/lib/bm/poll";
+import { ModePicker } from "./mode-picker";
 
 /**
  * The one gate in front of every signed-in screen.
@@ -47,5 +48,6 @@ export function PrivateGate({
   if (mode === "entry") return <Redirect href={bm.relationship ? R.home : R.setup} />;
   if (mode === "setup") return bm.relationship ? <Redirect href={R.home} /> : <>{children}</>;
   if (!bm.relationship) return <Redirect href={R.setup} />;
+  if (!bm.profile?.ui_mode) return <ModePicker firstRun />;
   return <>{children}</>;
 }
