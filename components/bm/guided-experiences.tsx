@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { AppState, Linking, Pressable, TextInput, View } from "react-native";
+import { AppState, Linking, Platform, Pressable, TextInput, View } from "react-native";
 import { Action, Card, Eyebrow, Hint, Text } from "./ui";
 
 const experiences = [
@@ -127,8 +127,20 @@ export function GuidedExperiences() {
   }
   async function openMusic() {
     setError("");
+    setReady(false);
     try { await Linking.openURL(music[musicChoice].url); }
     catch { setError("Could not open the music service."); }
+  }
+  async function openBluetoothSettings() {
+    setError("");
+    setReady(false);
+    if (Platform.OS !== "android") return;
+    try {
+      await Linking.sendIntent("android.settings.BLUETOOTH_SETTINGS");
+    } catch {
+      try { await Linking.sendIntent("android.settings.SETTINGS"); }
+      catch { setError("Open your phone Settings and select Bluetooth manually."); }
+    }
   }
   function chip(label: string, on: boolean, press: () => void) {
     return <Pressable key={label} accessibilityRole="button" accessibilityState={{ selected: on }} onPress={press}
@@ -192,6 +204,15 @@ export function GuidedExperiences() {
           <Text style={{ color: "#FFF0F3" }}>Text guide style</Text>
           <View className="flex-row flex-wrap gap-2">{styles.map(s => chip(s, guide === s, () => { setGuide(s); setReady(false); }))}</View>
           <Hint>Voice-agent playback is not connected in this version.</Hint>
+          <View className="gap-2 rounded-2xl border p-3" style={{ borderColor: "#654054", backgroundColor: "#291A25" }}>
+            <Text className="text-h5" style={{ color: "#FFF0F3" }}>🔊 Audio output</Text>
+            <Text style={{ color: "#DEB9C7" }}>Use your phone speaker, Bluetooth speaker or headphones. Your device manages the actual audio route.</Text>
+            {Platform.OS === "android" ? <>
+              <Action secondary label="Pair or connect Bluetooth speaker" onPress={() => void openBluetoothSettings()} />
+              <Hint>Pair your speaker in Bluetooth settings and enable Media audio if available. To switch output while music plays, use Media output in Quick Settings or your music app's media notification.</Hint>
+            </> : Platform.OS === "ios" ? <Hint>Pair your speaker in Settings → Bluetooth, then choose it using the audio output picker in Control Center.</Hint> : <Hint>Choose your speaker using your computer or browser's sound settings.</Hint>}
+            <Hint>Play a short piece of music to confirm your chosen output before beginning. Live Play cannot currently detect which speaker is connected. Check who can hear the audio before sharing private content.</Hint>
+          </View>
           <Text style={{ color: "#FFF0F3" }}>Music</Text>
           <View className="flex-row flex-wrap gap-2">{music.map((m, i) => chip(m.name, musicChoice === i, () => setMusicChoice(i)))}</View>
           <Action secondary label="Open music service" onPress={() => void openMusic()} />
@@ -216,6 +237,11 @@ export function GuidedExperiences() {
             <Action label="Resume" disabled={!ready} onPress={resume} />
           </>}
           <Action danger label="Stop experience" onPress={stop} />
+          {phase === "paused" && <>
+            {Platform.OS === "android" && <Action secondary label="Bluetooth speaker settings" onPress={() => void openBluetoothSettings()} />}
+            <Hint>If the speaker disconnects, keep the experience paused and check your device's audio output before resuming.</Hint>
+            {error ? <Text style={{ color: "#F4B9CC" }}>{error}</Text> : null}
+          </>}
         </>}
         {phase === "ended" && <>
           <Text className="text-h3" style={{ color: "#FFF0F3" }}>Session complete</Text>
