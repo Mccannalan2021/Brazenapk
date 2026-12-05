@@ -403,6 +403,31 @@ export function HomeScreen() {
       )}
     </Section>
   );
+  // The same three relationship actions are available to both partners. Each shortcut opens
+  // the existing consent/request flow with the right role-specific destination.
+  const workflowBlock = (
+    <Section title="Start something together">
+      <TileGrid
+        tiles={[
+          {
+            icon: "Gift",
+            label: "Request a reward",
+            href: husband ? R.favours : R.rewards,
+          },
+          {
+            icon: "HandHeart",
+            label: "Ask permission",
+            href: to(R.alerts, { compose: "permission" }),
+          },
+          {
+            icon: "Send",
+            label: "Send an update",
+            href: to(R.alerts, { compose: "1" }),
+          },
+        ]}
+      />
+    </Section>
+  );
   const setMoodBlock = (
     <Section title="Set the mood">
       <View className="flex-row gap-3">
@@ -445,6 +470,7 @@ export function HomeScreen() {
       {joined && <HerFocusPin compact />}
       {joined && <TodayDemands />}
       {momentBlock}
+      {joined && workflowBlock}
       {joined && remindersBlock}
     </>
   ) : (
@@ -462,6 +488,7 @@ export function HomeScreen() {
       {joined && <TodayDemands />}
       {remindersBlock}
       {momentBlock}
+      {joined && workflowBlock}
       {joined && (
         <Section title="Your asks & to-dos" action={{ label: "See all", onPress: () => router.push(R.approvals) }}>
           {herAsks.length || herRest.length ? (
