@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { router } from "expo-router";
 import { Alert, Pressable, ScrollView, Switch, TextInput, View } from "react-native";
 import * as DocumentPicker from "expo-document-picker";
 import * as Notifications from "expo-notifications";
@@ -18,22 +19,10 @@ const STAGES = [
   { id: "intimate_suggestions", label: "Intimate activity suggestions", group: "Play" },
   { id: "relaxation_aftercare", label: "Relaxation and aftercare", group: "Wind-down" },
 ] as const;
-const TOPICS = [
-  ["deadlines", "Deadline warnings"],
-  ["tasks", "Task updates"],
-  ["partner", "Partner updates"],
-  ["stranger_chat", "Private role-play messages"],
-  ["live_play", "Live Play invitations and cues"],
-  ["journal", "Journal and activity"],
-  ["family", "Family planning"],
-] as const;
 type Settings = {
   stages: string[];
   stageOrder: "manual" | "random";
   sessionMinutes: number;
-  notifications: Record<string, boolean>;
-  quietStart: string;
-  quietEnd: string;
   deadlineWarnings: number[];
   deadlineLockEnabled: boolean;
   voiceGreetingEnabled: boolean;
@@ -43,9 +32,6 @@ const DEFAULTS: Settings = {
   stages: STAGES.map((s) => s.id),
   stageOrder: "manual",
   sessionMinutes: 30,
-  notifications: Object.fromEntries(TOPICS.map(([k]) => [k, true])),
-  quietStart: "22:00",
-  quietEnd: "07:00",
   deadlineWarnings: [180, 120, 60, 0],
   deadlineLockEnabled: false,
   voiceGreetingEnabled: false,
@@ -91,7 +77,6 @@ export function CoupleExperienceScreen() {
           setSettings({
             ...DEFAULTS, ...x,
             stages: Array.isArray(x.stages) ? x.stages.filter((v): v is string => typeof v === "string" && STAGES.some(s => s.id === v)) : DEFAULTS.stages,
-            notifications: { ...DEFAULTS.notifications, ...(x.notifications ?? {}) },
           });
         }
       }).catch((e) => { if (live) setError(e instanceof Error ? e.message : "Could not load your preferences."); }).finally(() => { if (live) setLoading(false); });
@@ -215,12 +200,9 @@ export function CoupleExperienceScreen() {
           </Section>
           <Section title="Notifications">
             <Card>
-              {TOPICS.map(([key, label]) => <ToggleRow key={key} label={label} value={settings.notifications[key] !== false} onChange={(v) => update("notifications", { ...settings.notifications, [key]: v })} />)}
-              <Text className="text-caption text-muted-foreground">Quiet hours (24-hour local time)</Text>
-              <View className="flex-row gap-3">
-                <TextInput value={settings.quietStart} onChangeText={(v) => update("quietStart", v)} placeholder="22:00" className="flex-1 rounded-xl border border-border bg-background px-3 py-2 text-foreground" />
-                <TextInput value={settings.quietEnd} onChangeText={(v) => update("quietEnd", v)} placeholder="07:00" className="flex-1 rounded-xl border border-border bg-background px-3 py-2 text-foreground" />
-              </View>
+              <Text className="text-body">Notification categories are managed in Preferences, where each switch is connected to the existing backend delivery rules.</Text>
+              <Text className="text-caption text-muted-foreground">Tasks also covers private role-play messages. Partner updates, Live Play, journals and family-planning notifications have their own existing category controls. Deadline warnings are configured separately below.</Text>
+              <Action label="Open notification preferences" icon="Bell" secondary onPress={() => router.push("/preferences")} />
               <Action label="Send a test notification" icon="BellRing" secondary onPress={() => void scheduleTest()} />
             </Card>
           </Section>
