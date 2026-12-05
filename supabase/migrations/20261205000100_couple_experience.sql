@@ -246,3 +246,147 @@ using (bucket_id='bm-voice-samples' and (storage.foldername(name))[2]=(select au
 drop policy if exists "voice sample owner delete" on storage.objects;
 create policy "voice sample owner delete" on storage.objects for delete to authenticated
 using (bucket_id='bm-voice-samples' and (storage.foldername(name))[2]=(select auth.uid())::text);
+
+
+-- App-only deadline lock sessions. A session is created only for an overdue, enabled deadline
+-- assigned to the signed-in wife, and only when both partners opted in.
+create table if not exists public.bm_deadline_lock_sessions (
+  id uuid primary key default gen_random_uuid(),
+  relationship_id uuid not null references public.bm_relationships(id) on delete cascade,
+  locked_user_id uuid not null references auth.users(id) on delete cascade,
+  occurrence_id uuid not null references public.bm_habit_occurrences(id) on delete cascade,
+  task_title text not null,
+  deadline_at timestamptz not null,
+  locked_at timestamptz not null default now(),
+  unlocked_at timestamptz,
+  unlock_reason text check (unlock_reason in ('code','emergency'))
+);
+create unique index if not exists bm_deadline_one_active_lock_per_user
+  on public.bm_deadline_lock_sessions(relationship_id,locked_user_id)
+  where unlocked_at is null;
+alter table public.bm_deadline_lock_sessions enable row level security;
+drop policy if exists "deadline lock owner can read own lock" on public.bm_deadline_lock_sessions;
+create policy "deadline lock owner can read own lock" on public.bm_deadline_lock_sessions
+  for select to authenticated using (locked_user_id=(select auth.uid()));
+revoke all on public.bm_deadline_lock_sessions from anon, authenticated;
+grant select on public.bm_deadline_lock_sessions to authenticated;
+alter table public.bm_deadline_lock_codes
+  add column if not exists lock_session_id uuid references public.bm_deadline_lock_sessions(id) on delete cascade;
+
+create or replace function public.bm_deadline_lock_sync()
+returns jsonb language plpgsql security definer set search_path = public
+as $$
+declare v_rid uuid; v_role text; v_partner uuid; v_own_opt boolean; v_partner_opt boolean;
+        v_session bm_deadline_lock_sessions; v_task record;
+begin
+  if auth.uid() is null then raise exception 'Sign in required'; end if;
+  select m.relationship_id,m.role into v_rid,v_role
+  from bm_members m join bm_relationships r on r.id=m.relationship_id
+  where m.user_id=auth.uid() and r.closed_at is null limit 1;
+  if v_rid is null or v_role <> 'wife' then return null; end if;
+  select user_id into v_partner from bm_members where relationship_id=v_rid and role='husband' limit 1;
+  select coalesce((settings->>'deadlineLockEnabled')::boolean,false) into v_own_opt
+    from bm_couple_preferences where relationship_id=v_rid and user_id=auth.uid();
+  select coalesce((settings->>'deadlineLockEnabled')::boolean,false) into v_partner_opt
+    from bm_couple_preferences where relationship_id=v_rid and user_id=v_partner;
+  if not coalesce(v_own_opt,false) or not coalesce(v_partner_opt,false) then return null; end if;
+  select * into v_session from bm_deadline_lock_sessions
+  where relationship_id=v_rid and locked_user_id=auth.uid() and unlocked_at is null
+  order by locked_at desc limit 1;
+  if found then
+    return jsonb_build_object('id',v_session.id,'task_title',v_session.task_title,'deadline_at',v_session.deadline_at,'locked_at',v_session.locked_at);
+  end if;
+  select o.id as occurrence_id,h.title,o.due_at
+    into v_task
+  from bm_habit_occurrences o
+  join bm_habits h on h.id=o.habit_id and h.relationship_id=o.relationship_id
+  where o.relationship_id=v_rid
+    and o.assigned_to=auth.uid()
+    and h.deadline_enabled=true
+    and o.completed_at is null
+    and o.due_at <= now()
+  order by o.due_at asc limit 1;
+  if not found then return null; end if;
+  insert into bm_deadline_lock_sessions(relationship_id,locked_user_id,occurrence_id,task_title,deadline_at)
+  values(v_rid,auth.uid(),v_task.occurrence_id,v_task.title,v_task.due_at)
+  returning * into v_session;
+  return jsonb_build_object('id',v_session.id,'task_title',v_session.task_title,'deadline_at',v_session.deadline_at,'locked_at',v_session.locked_at);
+end;
+$$;
+
+create or replace function public.bm_deadline_code_generate()
+returns text language plpgsql security definer set search_path = public, extensions
+as $$
+declare v_rid uuid; v_wife uuid; v_code text; v_husband_opt boolean; v_wife_opt boolean; v_session uuid;
+begin
+  if auth.uid() is null then raise exception 'Sign in required'; end if;
+  select m.relationship_id into v_rid from bm_members m join bm_relationships r on r.id=m.relationship_id
+  where m.user_id=auth.uid() and m.role='husband' and r.closed_at is null limit 1;
+  if v_rid is null then raise exception 'Only the husband account can generate this code'; end if;
+  select user_id into v_wife from bm_members where relationship_id=v_rid and role='wife' limit 1;
+  if v_wife is null then raise exception 'Partner has not joined'; end if;
+  select coalesce((settings->>'deadlineLockEnabled')::boolean,false) into v_husband_opt
+    from bm_couple_preferences where relationship_id=v_rid and user_id=auth.uid();
+  select coalesce((settings->>'deadlineLockEnabled')::boolean,false) into v_wife_opt
+    from bm_couple_preferences where relationship_id=v_rid and user_id=v_wife;
+  if not coalesce(v_husband_opt,false) or not coalesce(v_wife_opt,false) then
+    raise exception 'Both partners must opt in before deadline lock can be used';
+  end if;
+  select id into v_session from bm_deadline_lock_sessions
+    where relationship_id=v_rid and locked_user_id=v_wife and unlocked_at is null
+    order by locked_at desc limit 1;
+  if v_session is null then raise exception 'There is no active deadline lock'; end if;
+  v_code := lpad((mod(get_byte(extensions.gen_random_bytes(4),0)::bigint*16777216 +
+    get_byte(extensions.gen_random_bytes(4),1)::bigint*65536 +
+    get_byte(extensions.gen_random_bytes(4),2)::bigint*256 +
+    get_byte(extensions.gen_random_bytes(4),3)::bigint,1000000))::text,6,'0');
+  update bm_deadline_lock_codes set used_at=coalesce(used_at,now())
+    where relationship_id=v_rid and locked_user_id=v_wife and used_at is null;
+  insert into bm_deadline_lock_codes(relationship_id,locked_user_id,lock_session_id,code_hash,expires_at)
+  values(v_rid,v_wife,v_session,encode(extensions.digest(v_code,'sha256'),'hex'),now()+interval '5 minutes');
+  return v_code;
+end;
+$$;
+
+create or replace function public.bm_deadline_code_verify(p_code text)
+returns boolean language plpgsql security definer set search_path = public, extensions
+as $$
+declare v_rid uuid; v_row bm_deadline_lock_codes;
+begin
+  if auth.uid() is null then raise exception 'Sign in required'; end if;
+  select m.relationship_id into v_rid from bm_members m join bm_relationships r on r.id=m.relationship_id
+  where m.user_id=auth.uid() and m.role='wife' and r.closed_at is null limit 1;
+  if v_rid is null then return false; end if;
+  select * into v_row from bm_deadline_lock_codes
+  where relationship_id=v_rid and locked_user_id=auth.uid() and used_at is null and expires_at>now()
+  order by created_at desc limit 1 for update;
+  if not found or v_row.attempts >= 5 then return false; end if;
+  if v_row.code_hash=encode(extensions.digest(coalesce(p_code,''),'sha256'),'hex') then
+    update bm_deadline_lock_codes set used_at=now() where id=v_row.id;
+    update bm_deadline_lock_sessions set unlocked_at=now(),unlock_reason='code' where id=v_row.lock_session_id and unlocked_at is null;
+    return true;
+  end if;
+  update bm_deadline_lock_codes set attempts=attempts+1 where id=v_row.id;
+  return false;
+end;
+$$;
+
+create or replace function public.bm_deadline_lock_emergency_exit()
+returns boolean language plpgsql security definer set search_path = public
+as $$
+declare v_rid uuid;
+begin
+  if auth.uid() is null then raise exception 'Sign in required'; end if;
+  select m.relationship_id into v_rid from bm_members m join bm_relationships r on r.id=m.relationship_id
+  where m.user_id=auth.uid() and r.closed_at is null limit 1;
+  if v_rid is null then return false; end if;
+  update bm_deadline_lock_sessions set unlocked_at=now(),unlock_reason='emergency'
+  where relationship_id=v_rid and locked_user_id=auth.uid() and unlocked_at is null;
+  return true;
+end;
+$$;
+
+revoke all on function public.bm_deadline_lock_sync() from public, anon;
+revoke all on function public.bm_deadline_lock_emergency_exit() from public, anon;
+grant execute on function public.bm_deadline_lock_sync() to authenticated;
+grant execute on function public.bm_deadline_lock_emergency_exit() to authenticated;
