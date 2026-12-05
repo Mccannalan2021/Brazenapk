@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Alert, Pressable, ScrollView, Switch, TextInput, View } from "react-native";
 import * as DocumentPicker from "expo-document-picker";
 import * as Notifications from "expo-notifications";
@@ -6,7 +6,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { randomUUID } from "expo-crypto";
 import { Page, Heading, Text, Card, Section, Hint, ErrorBox, Action, Eyebrow } from "./ui";
 import { useBM } from "~/lib/bm/provider";
-import { assertResult, supabase } from "~/lib/bm/client";
+import { loadCoupleSettings, saveCoupleSettings, uploadVoiceSample } from "~/lib/bm/couple-experience";
 import LucideIcon from "~/lib/icons/LucideIcon";
 
 const STAGES = [
@@ -79,12 +79,11 @@ export function CoupleExperienceScreen() {
   useEffect(() => {
     if (!uid || !rid) return;
     let live = true;
-    void supabase.from("bm_couple_preferences").select("settings").eq("relationship_id", rid).eq("user_id", uid).maybeSingle()
-      .then(({ data, error: e }) => {
+    void loadCoupleSettings(rid, uid)
+      .then((settingsData) => {
         if (!live) return;
-        if (e) { setError(e.message); return; }
-        if (data?.settings && typeof data.settings === "object") {
-          const x = data.settings as Partial<Settings>;
+        if (settingsData && typeof settingsData === "object") {
+          const x = settingsData as Partial<Settings>;
           setSettings({
             ...DEFAULTS, ...x,
             stages: Array.isArray(x.stages) ? x.stages.filter((v): v is string => typeof v === "string" && STAGES.some(s => s.id === v)) : DEFAULTS.stages,
@@ -107,10 +106,7 @@ export function CoupleExperienceScreen() {
     if (!uid || !rid) return;
     setSaving(true); setError(""); setSaved(false);
     try {
-      const { error: e } = await supabase.from("bm_couple_preferences").upsert({
-        relationship_id: rid, user_id: uid, settings: settings as unknown as import("~/lib/bm-database").Json, updated_at: new Date().toISOString(),
-      }, { onConflict: "relationship_id,user_id" });
-      if (e) throw e;
+      await saveCoupleSettings(rid, uid, settings as unknown as import("~/lib/bm-database").Json);
       setSaved(true);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not save preferences.");
@@ -132,10 +128,7 @@ export function CoupleExperienceScreen() {
       const bytes = await response.arrayBuffer();
       const ext = (asset.name.split(".").pop() || "m4a").replace(/[^a-z0-9]/gi, "").toLowerCase() || "m4a";
       const path = `${rid}/${uid}/${randomUUID()}.${ext}`;
-      const { error: uploadError } = await supabase.storage.from("bm-voice-samples").upload(path, bytes, {
-        contentType: asset.mimeType || "audio/mp4", upsert: false,
-      });
-      if (uploadError) throw uploadError;
+      await uploadVoiceSample(rid, uid, path, bytes, asset.mimeType || "audio/mp4");
       update("voiceSamplePath", path);
       Alert.alert("Voice sample uploaded", "The sample is stored privately. Voice cloning stays inactive until the voice owner explicitly approves its use and the voice service is configured.");
     } catch (e) {
