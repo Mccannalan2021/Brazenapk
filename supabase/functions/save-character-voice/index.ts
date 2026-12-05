@@ -21,16 +21,25 @@ Deno.serve(async (req) => {
   const {data:member}=await admin.from("bm_members").select("user_id").eq("relationship_id",rid).eq("user_id",user.id).maybeSingle();
   const {data:relationship}=await admin.from("bm_relationships").select("closed_at").eq("id",rid).maybeSingle();
   if(!member||relationship?.closed_at) return Response.json({error:"An active relationship is required."},{status:403,headers:cors});
+  const {data:existing,error:settingsError}=await admin.from("bm_couple_preferences")
+    .select("settings").eq("relationship_id",rid).eq("user_id",user.id).maybeSingle();
+  if(settingsError) return Response.json({error:"Private Voice Labs settings could not be loaded."},{status:500,headers:cors});
+  const current=existing?.settings&&typeof existing.settings==="object"?existing.settings:{};
+  const pending=Array.isArray((current as Record<string,unknown>).voiceLabPendingPreviews)
+    ?(current as Record<string,unknown>).voiceLabPendingPreviews as Record<string,unknown>:[];
+  const selected=pending.find((item)=>item.generatedVoiceId===generatedVoiceId&&typeof item.expiresAt==="string"&&Date.parse(item.expiresAt)>Date.now());
+  if(!selected||typeof selected.description!=="string"||typeof selected.language!=="string")
+    return Response.json({error:"This voice preview has expired or does not belong to your account. Generate a fresh preview."},{status:403,headers:cors});
+
   const created=await fetch("https://api.elevenlabs.io/v1/text-to-voice/create",{
     method:"POST",headers:{"xi-api-key":key,"Content-Type":"application/json"},
-    body:JSON.stringify({voice_name:name,voice_description:description,generated_voice_id:generatedVoiceId,labels:{language,source:"brazen_voice_labs"}}),
+    body:JSON.stringify({voice_name:name,voice_description:selected.description,generated_voice_id:generatedVoiceId,labels:{language:selected.language,source:"brazen_voice_labs"}}),
   });
   const result=await created.json().catch(()=>({}));
   if(!created.ok||typeof result.voice_id!=="string") return Response.json({error:result?.detail?.message??result?.detail??"ElevenLabs could not save the selected voice."},{status:created.status||502,headers:cors});
-  const {data:existing}=await admin.from("bm_couple_preferences").select("settings").eq("relationship_id",rid).eq("user_id",user.id).maybeSingle();
-  const current=existing?.settings&&typeof existing.settings==="object"?existing.settings:{};
   const voices=Array.isArray((current as Record<string,unknown>).voiceLabCharacters)?(current as Record<string,unknown>).voiceLabCharacters as unknown[]:[];
-  const next={...current,voiceLabCharacters:[...voices,{voiceId:result.voice_id,name,description,language,createdAt:new Date().toISOString(),createdBy:user.id}]};
+  const remainingPending=pending.filter((item)=>item.generatedVoiceId!==generatedVoiceId);
+  const next={...current,voiceLabPendingPreviews:remainingPending,voiceLabCharacters:[...voices,{voiceId:result.voice_id,name,description:selected.description,language:selected.language,createdAt:new Date().toISOString(),createdBy:user.id}]};
   const {error}=await admin.from("bm_couple_preferences").upsert({relationship_id:rid,user_id:user.id,settings:next,updated_at:new Date().toISOString()},{onConflict:"relationship_id,user_id"});
   if(error) return Response.json({error:"Voice saved by ElevenLabs but could not be linked to Brazen. Contact support before retrying."},{status:500,headers:cors});
   return Response.json({savedVoiceId:result.voice_id,name},{headers:cors});
