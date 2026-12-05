@@ -1,3 +1,5 @@
+const isDevApk = process.env.APP_VARIANT === "devapk";
+
 module.exports = {
   android: {
     adaptiveIcon: {
@@ -5,7 +7,7 @@ module.exports = {
       backgroundColor: "#0D0507"
     },
     googleServicesFile: "./google-services.json",
-    package: "brazen.scott",
+    package: isDevApk ? "brazen.scott.dev" : "brazen.scott",
     versionCode: 129,
     allowBackup: false,
     permissions: [
@@ -24,7 +26,7 @@ module.exports = {
   icon: "https://v2-assets.draftbit.media/a461e2d45e/icon-2026-10-08T06:49:01.693Z.png",
   ios: {
     supportsTablet: true,
-    bundleIdentifier: "brazen.scott",
+    bundleIdentifier: isDevApk ? "brazen.scott.dev" : "brazen.scott",
     buildNumber: "129",
     usesAppleSignIn: false,
     requireFullScreen: false,
@@ -52,7 +54,7 @@ module.exports = {
     privacyManifests: undefined,
     bitcode: undefined
   },
-  name: "Brazen.Scott",
+  name: isDevApk ? "Brazen Dev APK" : "Brazen.Scott",
   orientation: "portrait",
   plugins: [
     "expo-font",
@@ -73,7 +75,7 @@ module.exports = {
     ["expo-build-properties", { android: { usesCleartextTraffic: false } }],
     ["expo-router", {}]
   ],
-  scheme: ["brazenmalice", "brazenmallice"],
+  scheme: isDevApk ? ["brazenmalice-dev", "brazenmalice", "brazenmallice"] : ["brazenmalice", "brazenmallice"],
   owner: "almc00039s-team",
   slug: "alan-man",
   splash: { image: "./assets/images/splash.png", resizeMode: "cover", backgroundColor: "#0D0507" },

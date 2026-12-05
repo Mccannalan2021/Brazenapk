@@ -51,6 +51,7 @@ import {
   liveArchive,
   liveCatalog,
   liveEvents,
+  liveEventsAfter,
   liveMediaUrl,
   menuFor,
   openSession,
@@ -117,6 +118,68 @@ function GroupTitle({ title, color }: { title: string; color?: string }) {
       />
       <Text className="text-h4">{title}</Text>
     </View>
+  );
+}
+
+function RhythmChallenge({ disabled }: { disabled: boolean }) {
+  const [cueIndex, setCueIndex] = useState(0);
+  const [endsAt, setEndsAt] = useState<number | null>(null);
+  const [clock, setClock] = useState(Date.now());
+  const cues = [
+    "Choose a position from The Circle together, then both give it a green light.",
+    "Change to a comfortable position and take a moment to check in.",
+    "Pause for a kiss and each share one thing you are enjoying.",
+    "Try a slower rhythm and match each other's breathing.",
+    "Take a water break, stretch, and decide together what comes next.",
+    "Let the follower choose the next position or ask for a different pace.",
+    "Take two quiet minutes for closeness — no goals, just connection.",
+  ];
+  useEffect(() => {
+    if (endsAt === null) return;
+    const timer = setInterval(() => setClock(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [endsAt]);
+  const remaining = endsAt === null ? 0 : Math.max(0, Math.ceil((endsAt - clock) / 1000));
+  useEffect(() => {
+    if (endsAt !== null && remaining === 0) setEndsAt(null);
+  }, [endsAt, remaining]);
+  return (
+    <Card>
+      <View className="flex-row items-center justify-between gap-2">
+        <View className="flex-1 gap-1">
+          <Eyebrow>THE TWO-OF-US CHALLENGE</Eyebrow>
+          <Text className="text-h4">Shared rhythm</Text>
+        </View>
+        <View className="rounded-full bg-tertiary/15 px-3 py-1">
+          <Text className="text-caption text-tertiary">
+            {endsAt === null
+              ? "YOUR PACE"
+              : Math.floor(remaining / 60) + ":" + String(remaining % 60).padStart(2, "0")}
+          </Text>
+        </View>
+      </View>
+      <Text className="text-body leading-6">{cues[cueIndex]}</Text>
+      <View className="flex-row gap-2">
+        <View className="flex-1">
+          <Action
+            secondary
+            icon="Dices"
+            label="Next cue"
+            disabled={disabled}
+            onPress={() => setCueIndex((i) => (i + 1) % cues.length)}
+          />
+        </View>
+        <View className="flex-1">
+          <Action
+            icon={endsAt === null ? "Timer" : "Pause"}
+            label={endsAt === null ? "Start 2-min round" : "Stop timer"}
+            disabled={disabled}
+            onPress={() => setEndsAt((end) => end === null ? Date.now() + 120000 : null)}
+          />
+        </View>
+      </View>
+      <Hint>Prompts are invitations, not instructions. Either of you can skip, change pace, or stop.</Hint>
+    </Card>
   );
 }
 
@@ -1027,6 +1090,7 @@ export function LiveScreen() {
   const [catalog, setCatalog] = useState<LiveCatalog | null>(null);
   const [session, setSession] = useState<LiveSession | null>(null);
   const [events, setEvents] = useState<LiveEvent[]>([]);
+  const eventsRef = useRef<LiveEvent[]>([]);
   const [archive, setArchive] = useState<LiveSession[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
@@ -1037,6 +1101,12 @@ export function LiveScreen() {
   const [archiveOpen, setArchiveOpen] = useState(false);
   const [toyOpen, setToyOpen] = useState(false);
   const [now, setNow] = useState(Date.now());
+  // Keep the last server snapshot so the 10-second safety poll doesn't reload static data.
+  const liveCache = useRef<{ rid: string; catalogLoaded: boolean; session: LiveSession | null }>({
+    rid: "",
+    catalogLoaded: false,
+    session: null,
+  });
   const ticket = useRef(0);
   const sid = session?.id ?? null;
   // Toy link only while the session is live; leaving or ending it stops the wearer's toy.
@@ -1055,17 +1125,56 @@ export function LiveScreen() {
     }
     const t = ++ticket.current;
     try {
-      const [cat, open, past] = await Promise.all([
-        liveCatalog(),
-        openSession(rid),
-        liveArchive(rid),
-      ]);
-      const ev = open ? await liveEvents(open.id) : [];
-      if (t !== ticket.current) return;
-      setCatalog(cat);
-      setSession(open);
-      setEvents(ev);
-      setArchive(past);
+      const cache = liveCache.current;
+      const needsInitialLoad = cache.rid !== rid || !cache.catalogLoaded;
+      if (needsInitialLoad) {
+        const [cat, open, past] = await Promise.all([
+          liveCatalog(),
+          openSession(rid),
+          liveArchive(rid),
+        ]);
+        const ev = open?.status === "active" ? await liveEvents(open.id) : [];
+        if (t !== ticket.current) return;
+        liveCache.current = { rid, catalogLoaded: true, session: open };
+        eventsRef.current = ev;
+        setCatalog(cat);
+        setSession(open);
+        setEvents(ev);
+        setArchive(past);
+      } else {
+        // Realtime carries partner actions. This light poll only verifies the open session and
+        // fetches its event tail; catalog and archive are static until the session changes.
+        const previous = cache.session;
+        const open = await openSession(rid);
+        const sessionChanged =
+          previous?.id !== open?.id || previous?.status !== open?.status;
+        const shouldRefreshArchive =
+          !!previous && (!open || previous.id !== open.id ||
+            (previous.status === "active" && open.status !== "active"));
+        const eventRead =
+          open?.status !== "active"
+            ? Promise.resolve([] as LiveEvent[])
+            : previous?.id === open.id && previous.status === "active"
+              ? liveEventsAfter(open.id, eventsRef.current[eventsRef.current.length - 1]?.id ?? 0)
+              : liveEvents(open.id);
+        const [newEvents, past] = await Promise.all([
+          eventRead,
+          shouldRefreshArchive ? liveArchive(rid) : Promise.resolve(null),
+        ]);
+        if (t !== ticket.current) return;
+        const ev =
+          open?.status === "active" && previous?.id === open.id && previous.status === "active"
+            ? [...eventsRef.current, ...newEvents].slice(-200)
+            : newEvents;
+        liveCache.current.session = open;
+        eventsRef.current = ev;
+        setSession(open);
+        if (newEvents.length || previous?.id !== open?.id || open?.status !== "active")
+          setEvents(ev);
+        if (past) setArchive(past);
+        // A waiting invite becoming active is picked up above without reloading the catalog.
+        if (sessionChanged) setLoadError("");
+      }
       setLoadError("");
     } catch {
       if (t === ticket.current)
@@ -1078,7 +1187,9 @@ export function LiveScreen() {
   useFocusEffect(
     useCallback(() => {
       void reload();
-      const timer = setInterval(() => void reload(), 10000);
+      const timer = setInterval(() => {
+        if (AppState.currentState === "active") void reload();
+      }, 15000);
       const sub = AppState.addEventListener("change", (s) => {
         if (s === "active") void reload();
       });
@@ -1094,7 +1205,7 @@ export function LiveScreen() {
     if (!rid || !joined) return;
     return watchLive(rid, sid, () => void reload());
   }, [rid, joined, sid, reload]);
-  // Session clock in the header.
+  // Coarse session clock; the one-second round timer lives in its own memoized subtree.
   useEffect(() => {
     if (session?.status !== "active") return;
     const t = setInterval(() => setNow(Date.now()), 30000);
@@ -1190,6 +1301,7 @@ export function LiveScreen() {
               title={inControl ? partnerName + "’s heat" : "My heat"}
               onPick={(level) => send("level", { level })}
             />
+            <RhythmChallenge disabled={busy} />
             <ToyBar
               partnerName={partnerName}
               partnerToy={toyLink.partnerToy}

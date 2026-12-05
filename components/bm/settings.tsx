@@ -409,6 +409,7 @@ export function PreferencesScreen() {
   const [push, setPush] = useState(false);
   const [pushBusy, setPushBusy] = useState(false);
   const [error, setError] = useState("");
+  const [modeBusy, setModeBusy] = useState(false);
   const pushOn = !!bm.profile?.push_notifications;
 
   // The switch shows push as on only when the account wants it and this phone allows it.
@@ -440,6 +441,20 @@ export function PreferencesScreen() {
     }
   }
 
+  async function flipMode() {
+    if (!uid || modeBusy) return;
+    setModeBusy(true);
+    setError("");
+    try {
+      await saveOwnProfile(uid, { ui_mode: bm.profile?.ui_mode === "arcade" ? "original" : "arcade" });
+      await bm.refresh();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not change your interface.");
+    } finally {
+      setModeBusy(false);
+    }
+  }
+
   async function flipPush() {
     if (!uid || pushBusy) return;
     const next = !push;
@@ -465,6 +480,20 @@ export function PreferencesScreen() {
     <Page>
       <Heading title="Preferences" subtitle="Turn-ons & turn-offs. For the app, anyway." />
       <ErrorBox message={error} />
+
+      <Section title="Interface">
+        <MenuGroup>
+          <SwitchRow
+            icon="Gamepad2"
+            title="Arcade interface"
+            subtitle={modeBusy ? "Saving your choice…" : bm.profile?.ui_mode === "arcade" ? "Arcade is active. Turn off for Original." : "Original is active. Turn on for Arcade."}
+            value={bm.profile?.ui_mode === "arcade"}
+            onChange={() => void flipMode()}
+            disabled={modeBusy}
+          />
+        </MenuGroup>
+        <Hint>This preference is saved to your account. Your partner chooses independently. All relationship data remains shared.</Hint>
+      </Section>
 
       <Section title="How we reach you">
         <MenuGroup>

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
-import { View } from "react-native";
-import { SmallButton, Text, formatWhen, useAction } from "./ui";
+import { Pressable, View } from "react-native";
+import { Action, Field, Hint, Sheet, SmallButton, Text, formatWhen, useAction } from "./ui";
 import LucideIcon from "~/lib/icons/LucideIcon";
 import { useBM } from "~/lib/bm/provider";
 import { useData, useInvalidate } from "~/lib/bm/data";
@@ -13,6 +13,7 @@ import {
   answerInitiation,
   initiate,
   latestFor,
+  createOpenInitiation,
 } from "~/lib/bm/initiate";
 import type { Tables } from "~/lib/bm-database";
 
@@ -123,7 +124,7 @@ export function InitiateAnswerPanel({
   const invalidate = useInvalidate();
   const a = useAction();
   const n = initiations.find((x) => x.id === notice.item_id);
-  if (notice.kind !== "initiate" || !n || n.author_id === bm.session?.user.id) return null;
+  if (!["initiate", "initiate_deadline"].includes(notice.kind) || !n || n.author_id === bm.session?.user.id) return null;
   const answer = (value: InitiateAnswer) =>
     void a.run(async () => {
       await answerInitiation(n.id, value);
@@ -132,6 +133,15 @@ export function InitiateAnswerPanel({
     });
   return (
     <View className="gap-2 pl-5">
+      {n.item_type === "custom" && (
+        <View className="gap-1 rounded-xl border border-border bg-card p-3">
+          <Text className="text-body leading-6 text-foreground">{n.item_details || n.item_title}</Text>
+          {!!n.planned_at && (
+            <Text className="text-caption text-muted-foreground">Suggested time: {formatWhen(n.planned_at)}</Text>
+          )}
+          <Text className="text-caption text-muted-foreground">A Yes means you are interested in the idea, not blanket consent. Check in again when the time comes.</Text>
+        </View>
+      )}
       {n.answer ? (
         <View className="flex-row flex-wrap items-center gap-x-3 gap-y-2">
           <View className="flex-row items-center gap-1.5">
@@ -176,6 +186,94 @@ export function InitiateAnswerPanel({
         </View>
       )}
       {!!a.error && <Text className="text-caption leading-5 text-destructive">{a.error}</Text>}
+    </View>
+  );
+}
+
+
+/** Free-form invitation: say exactly what you'd like to suggest, with an optional rough time. */
+export function OpenInitiationComposer() {
+  const bm = useBM();
+  const invalidate = useInvalidate();
+  const action = useAction();
+  const [open, setOpen] = useState(false);
+  const [details, setDetails] = useState("");
+  const [date, setDate] = useState("");
+  const [time, setTime] = useState("");
+  const [alarm, setAlarm] = useState(true);
+
+  const send = () => void action.run(async () => {
+    const clean = details.trim();
+    if (!clean) throw new Error("Write what you'd like to suggest first.");
+    if (!!date !== !!time) throw new Error("Add both a date and a time, or leave both blank.");
+    let plannedAt: string | null = null;
+    if (date && time) {
+      if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(date) || !/^([01]\\d|2[0-3]):[0-5]\\d$/.test(time))
+        throw new Error("Use a date like 2026-12-04 and a time like 19:30.");
+      const planned = new Date(date + "T" + time + ":00");
+      if (!Number.isFinite(planned.getTime()) || planned.getTime() <= Date.now())
+        throw new Error("Choose an approximate time in the future.");
+      if (planned.getTime() > Date.now() + 90 * 24 * 60 * 60 * 1000)
+        throw new Error("Keep the suggested time within the next 90 days.");
+      plannedAt = planned.toISOString();
+    }
+    await createOpenInitiation(clean, plannedAt, !!plannedAt && alarm);
+    await invalidate("initiations", "notifications", "unread");
+    setOpen(false);
+    setDetails("");
+    setDate("");
+    setTime("");
+
+  });
+
+  if (!bm.relationship?.partner_joined) return null;
+  return (
+    <View className="gap-2">
+      <Action label="Write an open-ended invitation" icon="Send" secondary onPress={() => setOpen(true)} />
+      <Sheet open={open} onClose={() => setOpen(false)} eyebrow="A new idea, together" title="What would you like to suggest?">
+        <View className="gap-4">
+          <Hint>Write it in your own words. Your partner gets the full message and can say Yes or Not now. A suggested time is only a rough plan, never pressure or automatic consent.</Hint>
+          <Field
+            label="Your invitation"
+            value={details}
+            onChange={setDetails}
+            multiline
+            maxLength={2000}
+            placeholder="Tell your partner exactly what you'd like to try or do together…"
+          />
+          <View className="gap-2">
+            <Text className="text-h6 text-foreground">Approximate time (optional)</Text>
+            <View className="flex-row gap-3">
+              <View className="flex-1">
+                <Field label="Date" value={date} onChange={setDate} maxLength={10} placeholder="YYYY-MM-DD" />
+              </View>
+              <View className="flex-1">
+                <Field label="Time" value={time} onChange={setTime} maxLength={5} placeholder="HH:MM" />
+              </View>
+            </View>
+            <Hint>Use your local time. Leave both blank if you'd rather keep it open. The alarm is a reminder, not a deadline anyone can be forced to meet.</Hint>
+          </View>
+          {!!date && !!time && (
+            <Pressable
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: alarm }}
+              onPress={() => setAlarm(!alarm)}
+              className="flex-row items-center gap-3 rounded-2xl border border-border bg-card p-3"
+            >
+              <LucideIcon name={alarm ? "SquareCheck" : "Square"} className="h-5 w-5 text-primary" />
+              <View className="flex-1 gap-0.5">
+                <Text className="text-body text-foreground">Send an alarm to both phones</Text>
+                <Text className="text-caption text-muted-foreground">Only if your partner says Yes. Both phones get a reminder at the planned time; sound depends on their notification settings.</Text>
+              </View>
+            </Pressable>
+          )}
+          {!!action.error && <Text className="text-caption text-destructive">{action.error}</Text>}
+          <View className="flex-row flex-wrap gap-2">
+            <Action label={action.busy ? "Sending…" : "Send to my partner"} icon="Send" disabled={action.busy || !details.trim()} onPress={send} />
+            <Action label="Cancel" secondary disabled={action.busy} onPress={() => setOpen(false)} />
+          </View>
+        </View>
+      </Sheet>
     </View>
   );
 }
