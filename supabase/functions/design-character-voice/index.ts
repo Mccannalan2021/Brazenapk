@@ -48,21 +48,17 @@ Deno.serve(async (req) => {
     if(signedError||!signed?.signedUrl) return Response.json({error:"Voice preview link could not be created."},{status:500,headers:cors});
     previews.push({generated_voice_id:candidate.generated_voice_id,preview_url:signed.signedUrl,media_type:"audio/mpeg"});
   }
-  const {data:existingPreferences,error:preferencesError}=await admin.from("bm_couple_preferences")
-    .select("settings").eq("relationship_id",rid).eq("user_id",user.id).maybeSingle();
-  if(preferencesError) return Response.json({error:"Private Voice Labs settings could not be saved."},{status:500,headers:cors});
-  const currentSettings=existingPreferences?.settings&&typeof existingPreferences.settings==="object"?existingPreferences.settings:{};
   const pendingPreviews=previews.map((preview:any)=>({
     generatedVoiceId:preview.generated_voice_id,
     description:voiceDescription,
     language,
     expiresAt:new Date(Date.now()+10*60*1000).toISOString(),
   }));
-  const {error:pendingError}=await admin.from("bm_couple_preferences").upsert({
-    relationship_id:rid,user_id:user.id,
-    settings:{...currentSettings,voiceLabPendingPreviews:pendingPreviews},
-    updated_at:new Date().toISOString(),
-  },{onConflict:"relationship_id,user_id"});
+  const {error:pendingError}=await admin.rpc("bm_couple_preferences_merge",{
+    p_relationship_id:rid,
+    p_user_id:user.id,
+    p_settings:{voiceLabPendingPreviews:pendingPreviews},
+  });
   if(pendingError) return Response.json({error:"Voice previews were created but could not be linked to your private library."},{status:500,headers:cors});
   return Response.json({previews},{headers:cors});
 });
