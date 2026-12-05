@@ -55,3 +55,11 @@ export async function syncDeadlineLock(): Promise<DeadlineLock | null> {
 export async function emergencyDeadlineExit() {
   return assertResult(await experienceClient.rpc("bm_deadline_lock_emergency_exit"));
 }
+
+export async function createVoiceProfile(relationshipId: string, samplePath: string) {
+  const { data, error } = await experienceClient.functions.invoke("create-voice-profile", {
+    body: { relationshipId, samplePath, ownerConsent: true },
+  });
+  if (error) throw error;
+  return data as { voiceProfileCreated: boolean; requiresVerification: boolean; message: string };
+}
