@@ -4,7 +4,7 @@ const devAndroidPackage = "brazen.scott.dev";
 // Use a separately registered Firebase file if supplied by EAS; otherwise
 // build the isolated development APK without remote Android push.
 const devGoogleServicesFile = isDevApk
-  ? process.env.BRAZEN_DEV_GOOGLE_SERVICES_FILE?.trim()
+  ? (process.env.BRAZEN_DEV_GOOGLE_SERVICES_FILE ?? process.env.BRAZEN_DEV_GOOGLE_SERVICES)?.trim()
   : undefined;
 if (devGoogleServicesFile) {
   const fs = require("node:fs");
