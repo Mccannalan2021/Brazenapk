@@ -35,6 +35,11 @@ jobs:
         with:
           node-version: 22
 
+      - name: Install project dependencies
+        run: |
+          corepack enable
+          yarn install --immutable
+
       - name: Install EAS CLI
         run: npm install --global eas-cli
 
