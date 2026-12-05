@@ -20,6 +20,7 @@ type FeatureDatabase = Omit<Database, "public"> & {
       bm_deadline_code_verify: { Args: { p_code: string }; Returns: boolean };
       bm_deadline_lock_sync: { Args: Record<string, never>; Returns: Json };
       bm_deadline_lock_emergency_exit: { Args: Record<string, never>; Returns: boolean };
+      bm_couple_preferences_merge: { Args: { p_relationship_id: string; p_user_id: string; p_settings: Json }; Returns: Json };
     };
   };
 };
@@ -31,9 +32,11 @@ export async function loadCoupleSettings(relationshipId: string, userId: string)
   return row?.settings ?? null;
 }
 export async function saveCoupleSettings(relationshipId: string, userId: string, settings: Json) {
-  assertResult(await experienceClient.from("bm_couple_preferences").upsert({
-    relationship_id: relationshipId, user_id: userId, settings, updated_at: new Date().toISOString(),
-  }, { onConflict: "relationship_id,user_id" }));
+  assertResult(await experienceClient.rpc("bm_couple_preferences_merge", {
+    p_relationship_id: relationshipId,
+    p_user_id: userId,
+    p_settings: settings,
+  }));
 }
 export async function uploadVoiceSample(relationshipId: string, userId: string, path: string, bytes: ArrayBuffer, mimeType: string) {
   const { error } = await experienceClient.storage.from("bm-voice-samples").upload(path, bytes, {
