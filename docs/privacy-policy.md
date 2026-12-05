@@ -99,9 +99,9 @@ Leaving or closing a relationship may affect both partners' access. The exact be
 
 ## 6. Data storage and international processing
 
-The inspected development Supabase project is hosted in the United States. The repository documentation also indicates that the app's development, staging, and production configuration have previously shared the same Supabase project and credentials.
+The currently inspected App backend, **BrazenMalice BE**, is hosted in the United States (US East, `us-east-1`). A separate Supabase project also exists and was not changed during this review. The repository documentation indicates that development, staging, and production app configuration have previously shared the same backend credentials.
 
-**The production project, hosting region, and environment separation must be verified before launch.** Do not rely on the development region as a statement about the eventual production environment.
+**Production project identity, hosting region, and environment separation must still be verified before launch.** Do not assume the current App backend is an isolated production environment.
 
 Service providers may process information in countries other than the country where you live.
 
