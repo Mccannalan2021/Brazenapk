@@ -21,7 +21,7 @@ export async function createPositionProposal(position: Position): Promise<Positi
 }
 
 export async function currentPositionProposal(): Promise<PositionProposal | null> {
-  return (assertResult(await supabase.rpc("bm_position_proposal_current")) ?? null) as PositionProposal | null;
+  return (assertResult(await experienceClient.rpc("bm_position_proposal_current")) ?? null) as PositionProposal | null;
 }
 
 export async function respondToPositionProposal(id: string, decision: "yes" | "no") {
