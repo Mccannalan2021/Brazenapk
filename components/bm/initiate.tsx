@@ -18,7 +18,6 @@ import {
 } from "~/lib/bm/initiate";
 import type { Tables } from "~/lib/bm-database";
 import { R } from "~/lib/bm/routes";
-import { useInvalidate } from "~/lib/bm/data";
 
 /** A second tap this soon is folded into the first by the server, so the button rests. */
 const RESEND_AFTER_MS = 2 * 60 * 1000;
@@ -136,6 +135,14 @@ export function InitiateAnswerPanel({
     });
   return (
     <View className="gap-2 pl-5">
+      {n.item_type === "custom" && (
+        <View className="gap-1 rounded-xl border border-border bg-card p-3">
+          <Text className="text-body leading-6 text-foreground">{n.item_details || n.item_title}</Text>
+          {!!n.planned_at && (
+            <Text className="text-caption text-muted-foreground">Suggested time: {formatWhen(n.planned_at)}</Text>
+          )}
+        </View>
+      )}
       {n.answer ? (
         <View className="flex-row flex-wrap items-center gap-x-3 gap-y-2">
           <View className="flex-row items-center gap-1.5">
