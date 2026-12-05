@@ -35,10 +35,17 @@ jobs:
         with:
           node-version: 22
 
-      - name: Install project dependencies
+      - name: Enable Yarn and prepare Draftbit dependencies
         run: |
           corepack enable
-          yarn install --immutable
+          mkdir -p "$HOME/.yarn"
+          if [[ ! -e "$HOME/.yarn/patches" ]]; then
+            ln -s "$GITHUB_WORKSPACE/.yarn/patches" "$HOME/.yarn/patches"
+          fi
+          node .github/scripts/prepare-apk-build.mjs
+
+      - name: Install project dependencies
+        run: yarn install --no-immutable
 
       - name: Install EAS CLI
         run: npm install --global eas-cli
