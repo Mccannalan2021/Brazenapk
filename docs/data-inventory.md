@@ -74,6 +74,20 @@ These items must be verified before the public policy is finalized:
 - Define retention schedules and backup deletion expectations.
 - Publish a user-facing privacy policy and data deletion instructions.
 
+## GitHub Actions OTA secret requirements
+
+The OTA workflow in this branch now selects channel-specific Supabase settings and fails closed if a production URL matches the preview URL.
+
+Configure these GitHub Actions repository secrets before running the workflow:
+
+- `EXPO_TOKEN` — existing Expo access token.
+- `PREVIEW_SUPABASE_URL` — preview Supabase project URL.
+- `PREVIEW_SUPABASE_PUBLISHABLE_KEY` — preview publishable key.
+- `PRODUCTION_SUPABASE_URL` — production Supabase project URL.
+- `PRODUCTION_SUPABASE_PUBLISHABLE_KEY` — production publishable key.
+
+The existing unprefixed `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` secrets are no longer read by this OTA workflow. Do not copy the development project's credentials into the production secrets. Production publishing should remain blocked until a separate production project is active and independently verified.
+
 ## Safety boundary for this change
 
 This inventory and draft are documentation only. They do not change app screens, backend data, production secrets, provider settings, user permissions, or notification behavior.
