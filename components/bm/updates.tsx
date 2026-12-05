@@ -39,7 +39,6 @@ export function UpdatesScreen() {
   React.useEffect(() => {
     void checkForUpdate(true);
     // Native Expo Updates also checks on launch; this adds a check when the page is opened.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   async function installUpdate() {
