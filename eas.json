@@ -30,6 +30,18 @@
         "buildType": "app-bundle"
       },
       "environment": "production"
+    },
+    "devapk": {
+      "distribution": "internal",
+      "corepack": true,
+      "android": {
+        "buildType": "apk"
+      },
+      "channel": "devapk",
+      "environment": "preview",
+      "env": {
+        "APP_VARIANT": "devapk"
+      }
     }
   },
   "submit": {

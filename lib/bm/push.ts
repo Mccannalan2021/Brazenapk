@@ -22,9 +22,9 @@ if (Platform.OS !== "web") {
   // While the app is open the inbox refreshes itself: update the list and badge, no banner over the screen.
   Notifications.setNotificationHandler({
     handleNotification: async () => ({
-      shouldShowBanner: false,
+      shouldShowBanner: true,
       shouldShowList: true,
-      shouldPlaySound: false,
+      shouldPlaySound: true,
       shouldSetBadge: true,
     }),
   });

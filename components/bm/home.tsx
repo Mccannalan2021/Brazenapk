@@ -15,7 +15,9 @@ import {
   TodoRow,
   Text,
   MenuGroup,
+  NavigationRow,
   Section,
+  Sheet,
   plural,
   useAction,
 } from "./ui";
@@ -39,12 +41,14 @@ import { isThreadNotice, useThreads } from "~/lib/bm/threads";
 import { R, to } from "~/lib/bm/routes";
 import { HerLatest, TodayDemands } from "./lair-today";
 import { PERSONAS, usePersona } from "~/lib/bm/persona";
+import { OpenInitiationComposer } from "./initiate";
 export function HomeScreen() {
   const bm = useBM();
   // "/home?section=moment" (e.g. the retired /tonight) scrolls to "In the moment".
   const { section } = useLocalSearchParams<{ section?: string }>();
   const scroll = useRef<ScrollView>(null);
   const [momentY, setMomentY] = useState<number | null>(null);
+  const [afterDarkOpen, setAfterDarkOpen] = useState(false);
   useEffect(() => {
     if (section !== "moment" || momentY === null) return;
     scroll.current?.scrollTo({ y: Math.max(0, momentY - 16), animated: true });
@@ -403,6 +407,37 @@ export function HomeScreen() {
       )}
     </Section>
   );
+  // The same three relationship actions are available to both partners. Each shortcut opens
+  // the existing consent/request flow with the right role-specific destination.
+  const workflowBlock = (
+    <Section title="Start something together">
+      <TileGrid
+        tiles={[
+          {
+            icon: "Gift",
+            label: "Request a reward",
+            href: husband ? R.favours : R.rewards,
+          },
+          {
+            icon: "HandHeart",
+            label: "Ask permission",
+            href: to(R.alerts, { compose: "permission" }),
+          },
+          {
+            icon: "Send",
+            label: "Send an update",
+            href: to(R.alerts, { compose: "1" }),
+          },
+          {
+            icon: "ClipboardCheck",
+            label: "Review requests",
+            href: R.approvals,
+          },
+        ]}
+      />
+      <OpenInitiationComposer />
+    </Section>
+  );
   const setMoodBlock = (
     <Section title="Set the mood">
       <View className="flex-row gap-3">
@@ -445,6 +480,7 @@ export function HomeScreen() {
       {joined && <HerFocusPin compact />}
       {joined && <TodayDemands />}
       {momentBlock}
+      {joined && workflowBlock}
       {joined && remindersBlock}
     </>
   ) : (
@@ -462,6 +498,7 @@ export function HomeScreen() {
       {joined && <TodayDemands />}
       {remindersBlock}
       {momentBlock}
+      {joined && workflowBlock}
       {joined && (
         <Section title="Your asks & to-dos" action={{ label: "See all", onPress: () => router.push(R.approvals) }}>
           {herAsks.length || herRest.length ? (
@@ -492,6 +529,15 @@ export function HomeScreen() {
         )}
         <View className="flex-shrink flex-row items-center gap-2">
           {balanceChip}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="After dark secret menu"
+            accessibilityHint="Opens a private collection of intimacy and date-night features."
+            onPress={() => setAfterDarkOpen(true)}
+            className="h-11 w-11 items-center justify-center rounded-full border border-tertiary/50 bg-tertiary/10 active:bg-tertiary/20 web:hover:bg-tertiary/20 web:focus-visible:outline-none web:focus-visible:ring-2 web:focus-visible:ring-ring"
+          >
+            <Text className="text-xl">🧦</Text>
+          </Pressable>
           <RefreshButton />
           <Pressable
             accessibilityRole="button"
@@ -528,6 +574,49 @@ export function HomeScreen() {
       ) : (
         body
       )}
+      <Sheet
+        open={afterDarkOpen}
+        onClose={() => setAfterDarkOpen(false)}
+        eyebrow="A little secret"
+        title="After dark"
+      >
+        <Text className="text-body leading-6 text-muted-foreground">
+          A private shortcut to the things you explore together. Every activity stays optional and
+          either of you can pause or stop a live experience.
+        </Text>
+        <MenuGroup>
+          <NavigationRow
+            icon="Radio"
+            title="Live together"
+            subtitle="Start a shared session, set the pace and use STOP any time"
+            onPress={() => { setAfterDarkOpen(false); router.push(R.live); }}
+          />
+          <NavigationRow
+            icon="Heart"
+            title="The Circle"
+            subtitle="Explore shared preferences and ideas"
+            onPress={() => { setAfterDarkOpen(false); router.push(R.positions); }}
+          />
+          <NavigationRow
+            icon="CalendarHeart"
+            title="Date night"
+            subtitle="Plan something special together"
+            onPress={() => { setAfterDarkOpen(false); router.push(R.dateNight); }}
+          />
+          <NavigationRow
+            icon="ShieldCheck"
+            title="Contraception"
+            subtitle="Keep your safer-sex plan close"
+            onPress={() => { setAfterDarkOpen(false); router.push(R.contraception); }}
+          />
+          <NavigationRow
+            icon="BookHeart"
+            title="Fantasy journal"
+            subtitle="Private ideas and things to explore"
+            onPress={() => { setAfterDarkOpen(false); router.push(R.fantasy); }}
+          />
+        </MenuGroup>
+      </Sheet>
       <View className="flex-row items-center justify-center gap-2 pt-1">
         <LucideIcon name="Hand" className="h-3.5 w-3.5 text-muted-foreground" />
         <Text className="text-caption text-muted-foreground">

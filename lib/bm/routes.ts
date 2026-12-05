@@ -92,10 +92,9 @@ export const ROUTES: RouteInfo[] = [
   { path: R.home, title: "Lair", tab: { icon: "Flame" } },
   { path: R.habits, title: "Good Girl", tab: { icon: "Sparkles" } },
   { path: R.tasks, title: "Tasks", tab: { icon: "ListTodo" } },
-  // Contract B4: the Rewards tab reads "Tasks"; Penance opens under each demand on Good Girl.
-  // Rewards keep their tab route (links and the Needs-you queue point here) without a tab button.
+  // Rewards remain a hidden destination; Penance is promoted to a first-class tab.
   { path: R.rewards, title: "Rewards", parent: R.tasks, tab: { icon: "Gift", hidden: true } },
-  { path: R.punishments, title: "Penance", tab: { icon: "Gavel", hidden: true } },
+  { path: R.punishments, title: "Penance", tab: { icon: "Gavel", label: "Penance" } },
   { path: R.history, title: "Diary", tab: { icon: "BookHeart" } },
   { path: R.settings, title: "Us", tab: { icon: "HeartHandshake" } },
   { path: R.auth, title: "Welcome", entry: true },

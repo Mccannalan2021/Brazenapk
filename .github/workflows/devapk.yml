@@ -1,0 +1,50 @@
+name: Brazen Dev APK
+
+on:
+  push:
+    branches:
+      - feature/couple-workflow-redesign
+    paths:
+      - "app.config.js"
+      - "eas.json"
+      - "app/**"
+      - "components/**"
+      - "lib/**"
+      - "assets/**"
+      - "package.json"
+      - "yarn.lock"
+      - ".github/workflows/devapk.yml"
+  workflow_dispatch:
+
+jobs:
+  build-android:
+    name: Build installable Brazen Dev APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out upgrade branch
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Enable the project Yarn version
+        run: |
+          corepack enable
+          corepack prepare yarn@4.19.0 --activate
+          yarn --version
+
+      - name: Install EAS CLI
+        run: npm install --global eas-cli@latest
+
+      - name: Install dependencies
+        run: yarn install --no-immutable
+
+      - name: TypeScript check
+        run: yarn typecheck
+
+      - name: Build separate Android APK
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: eas build --platform android --profile devapk --non-interactive --wait

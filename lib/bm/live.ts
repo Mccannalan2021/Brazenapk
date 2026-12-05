@@ -198,6 +198,21 @@ export async function liveEvents(sid: string) {
     ) ?? []
   ).reverse();
 }
+
+/** Fetch only new events after the last event already shown in the active Live thread. */
+export async function liveEventsAfter(sid: string, afterId: number) {
+  return (
+    assertResult(
+      await client
+        .from("bm_live_events")
+        .select("*")
+        .eq("session_id", sid)
+        .gt("id", Math.max(0, afterId))
+        .order("id", { ascending: true })
+        .limit(100),
+    ) ?? []
+  );
+}
 export async function startLive(controller: "me" | "partner", title: string) {
   return assertResult(await client.rpc("bm_live_start", { controller, title: title.trim() }));
 }

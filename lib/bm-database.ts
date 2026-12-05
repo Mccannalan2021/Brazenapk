@@ -1736,6 +1736,8 @@ export type Database = {
       };
       bm_initiations: {
         Row: {
+          alarm_requested: boolean;
+          deadline_notified_at: string | null;
           answer: string | null;
           answered_at: string | null;
           answered_by: string | null;
@@ -1745,10 +1747,14 @@ export type Database = {
           id: string;
           item_id: string;
           item_title: string;
+          item_details: string;
+          planned_at: string | null;
           item_type: string;
           relationship_id: string;
         };
         Insert: {
+          alarm_requested?: boolean;
+          deadline_notified_at?: string | null;
           answer?: string | null;
           answered_at?: string | null;
           answered_by?: string | null;
@@ -1758,6 +1764,8 @@ export type Database = {
           id?: string;
           item_id: string;
           item_title: string;
+          item_details?: string;
+          planned_at?: string | null;
           item_type: string;
           relationship_id: string;
         };
@@ -1771,6 +1779,8 @@ export type Database = {
           id?: string;
           item_id?: string;
           item_title?: string;
+          item_details?: string;
+          planned_at?: string | null;
           item_type?: string;
           relationship_id?: string;
         };
@@ -5178,6 +5188,32 @@ export type Database = {
           item_id: string;
           item_title: string;
           item_type: string;
+          relationship_id: string;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "bm_initiations";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
+      bm_initiate_custom: {
+        Args: { alarm_requested?: boolean; details: string; planned_at?: string | null };
+        Returns: {
+          alarm_requested: boolean;
+          deadline_notified_at: string | null;
+          answer: string | null;
+          answered_at: string | null;
+          answered_by: string | null;
+          author_id: string | null;
+          author_role: string;
+          created_at: string;
+          id: string;
+          item_id: string;
+          item_title: string;
+          item_details: string;
+          item_type: string;
+          planned_at: string | null;
           relationship_id: string;
         };
         SetofOptions: {

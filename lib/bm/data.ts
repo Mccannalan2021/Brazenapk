@@ -203,6 +203,34 @@ async function allRows<N extends TableName>(table: N, rid: string, order = "id")
   }
 }
 
+// Occurrence materialisation only needs occasional nudges; running it on every 30-second
+// tasks poll added avoidable database work. Share one in-flight refresh per relationship.
+const HABIT_REFRESH_COOLDOWN = 5 * 60_000;
+const habitRefreshes = new Map<string, { refreshedAt: number; pending?: Promise<void> }>();
+async function refreshHabitSchedule(rid: string) {
+  let state = habitRefreshes.get(rid);
+  if (!state) {
+    state = { refreshedAt: 0 };
+    habitRefreshes.set(rid, state);
+  }
+  if (state.pending) return state.pending;
+  if (Date.now() - state.refreshedAt < HABIT_REFRESH_COOLDOWN) return;
+  const current = state;
+  const pending = (async () => {
+    try {
+      const { error } = await supabase.rpc("bm_refresh_habits");
+      if (error) throw error;
+      current.refreshedAt = Date.now();
+    } catch {
+      // Best effort: the existing task rows still load, and a later fetch can retry.
+    } finally {
+      current.pending = undefined;
+    }
+  })();
+  current.pending = pending;
+  return pending;
+}
+
 const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : Number(v) || 0);
 function parseBalance(v: unknown): Balance | null {
   if (!v || typeof v !== "object") return null;
@@ -294,8 +322,8 @@ function parseNeeds(v: unknown): NeedsRow[] {
 type Who = { uid: string; rid: string };
 const FETCH: { [K in SetName]: (w: Who) => Promise<Pick<Snapshot, FieldOf<K>>> } = {
   tasks: async ({ rid }) => {
-    // Scheduling upcoming days is best effort; the existing rows still load if it fails.
-    await supabase.rpc("bm_refresh_habits");
+    // Schedule refresh is rate-limited; task rows themselves are still polled normally.
+    await refreshHabitSchedule(rid);
     const [habits, occurrences] = await Promise.all([
       allRows("bm_habits", rid),
       allRows("bm_habit_occurrences", rid),
