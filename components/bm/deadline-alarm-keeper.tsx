@@ -31,7 +31,12 @@ export function DeadlineAlarmKeeper() {
         if (!alive) return;
         const notifications = prefs?.notifications && typeof prefs.notifications === "object"
           ? prefs.notifications as Record<string, unknown> : {};
-        if (notifications.deadlines === false) return;
+        const scheduled = await Notifications.getAllScheduledNotificationsAsync();
+        const existingDeadlineNotices = scheduled.filter((n) => (n.content.data as Record<string, unknown> | undefined)?.kind === "deadline_warning");
+        if (notifications.deadlines === false) {
+          await Promise.all(existingDeadlineNotices.map((n) => Notifications.cancelScheduledNotificationAsync(n.identifier)));
+          return;
+        }
         const warnings = Array.isArray(prefs?.deadlineWarnings)
           ? (prefs!.deadlineWarnings as unknown[]).filter((n): n is number => typeof n === "number" && n >= 0 && n <= 1440)
           : [180, 120, 60, 0];
@@ -49,12 +54,12 @@ export function DeadlineAlarmKeeper() {
         }
         const granted = (await Notifications.getPermissionsAsync()).status === "granted";
         if (!granted) return;
-        const scheduled = await Notifications.getAllScheduledNotificationsAsync();
-        const keys = new Set(scheduled.flatMap((n) => {
+        const keys = new Set(existingDeadlineNotices.flatMap((n) => {
           const d = n.content.data as Record<string, unknown> | undefined;
           return d?.kind === "deadline_warning" ? [String(d.key)] : [];
         }));
         const habits = new Map(tasks.habits.map((h) => [h.id, h]));
+        const desiredKeys = new Set<string>();
         for (const occurrence of tasks.occurrences) {
           const habit = habits.get(occurrence.habit_id);
           if (!habit || !habit.deadline_enabled || occurrence.completed_at || (occurrence.assigned_to && occurrence.assigned_to !== uid)) continue;
@@ -65,6 +70,7 @@ export function DeadlineAlarmKeeper() {
             if (fireAt <= Date.now()) continue;
             if (isQuiet(new Date(fireAt), start, end)) continue;
             const key = occurrence.id + ":" + minutes;
+            desiredKeys.add(key);
             if (keys.has(key)) continue;
             await Notifications.scheduleNotificationAsync({
               content: {
@@ -79,6 +85,10 @@ export function DeadlineAlarmKeeper() {
             });
           }
         }
+        await Promise.all(existingDeadlineNotices.filter((n) => {
+          const data = n.content.data as Record<string, unknown> | undefined;
+          return !desiredKeys.has(String(data?.key ?? ""));
+        }).map((n) => Notifications.cancelScheduledNotificationAsync(n.identifier)));
       } catch {
         // Reminders are best-effort; the task list remains available if OS permissions are off.
       }
