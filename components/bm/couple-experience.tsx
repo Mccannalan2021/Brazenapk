@@ -1,0 +1,214 @@
+import React, { useEffect, useMemo, useState } from "react";
+import { Alert, Pressable, ScrollView, Switch, TextInput, View } from "react-native";
+import * as DocumentPicker from "expo-document-picker";
+import * as Notifications from "expo-notifications";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { randomUUID } from "expo-crypto";
+import { Page, Heading, Text, Card, Section, Hint, ErrorBox, Action, Eyebrow } from "./ui";
+import { useBM } from "~/lib/bm/provider";
+import { assertResult, supabase } from "~/lib/bm/client";
+import LucideIcon from "~/lib/icons/LucideIcon";
+
+const STAGES = [
+  { id: "romantic_build_up", label: "Romantic build-up and flirting", group: "Build-up" },
+  { id: "kissing_affection", label: "Kissing and affection", group: "Build-up" },
+  { id: "touch_intimacy", label: "Touch and intimacy", group: "Play" },
+  { id: "position_discovery", label: "Position discovery", group: "Play" },
+  { id: "pacing_speed", label: "Pacing and speed changes", group: "Peak / anticipation" },
+  { id: "edging_anticipation", label: "Edging and anticipation", group: "Peak / anticipation" },
+  { id: "intimate_suggestions", label: "Intimate activity suggestions", group: "Play" },
+  { id: "relaxation_aftercare", label: "Relaxation and aftercare", group: "Wind-down" },
+] as const;
+const TOPICS = [
+  ["deadlines", "Deadline warnings"],
+  ["tasks", "Task updates"],
+  ["partner", "Partner updates"],
+  ["stranger_chat", "Private role-play messages"],
+  ["live_play", "Live Play invitations and cues"],
+  ["journal", "Journal and activity"],
+  ["family", "Family planning"],
+] as const;
+type Settings = {
+  stages: string[];
+  stageOrder: "manual" | "random";
+  sessionMinutes: number;
+  notifications: Record<string, boolean>;
+  quietStart: string;
+  quietEnd: string;
+  deadlineWarnings: number[];
+  deadlineLockEnabled: boolean;
+  voiceGreetingEnabled: boolean;
+  voiceSamplePath: string;
+};
+const DEFAULTS: Settings = {
+  stages: STAGES.map((s) => s.id),
+  stageOrder: "manual",
+  sessionMinutes: 30,
+  notifications: Object.fromEntries(TOPICS.map(([k]) => [k, true])),
+  quietStart: "22:00",
+  quietEnd: "07:00",
+  deadlineWarnings: [180, 120, 60],
+  deadlineLockEnabled: false,
+  voiceGreetingEnabled: false,
+  voiceSamplePath: "",
+};
+
+function ToggleRow({ label, value, onChange, detail }: { label: string; value: boolean; onChange: (v: boolean) => void; detail?: string }) {
+  return (
+    <View className="flex-row items-center gap-3 border-b border-border py-3">
+      <View className="flex-1 gap-0.5">
+        <Text className="text-body font-medium">{label}</Text>
+        {!!detail && <Text className="text-caption text-muted-foreground">{detail}</Text>}
+      </View>
+      <Switch value={value} onValueChange={onChange} />
+    </View>
+  );
+}
+
+export function CoupleExperienceScreen() {
+  const bm = useBM();
+  const uid = bm.session?.user.id ?? "";
+  const rid = bm.relationship?.relationship_id ?? "";
+  const role = bm.relationship?.role === "husband" ? "husband" : "wife";
+  const [settings, setSettings] = useState<Settings>(DEFAULTS);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [saved, setSaved] = useState(false);
+
+  useEffect(() => {
+    if (!uid || !rid) return;
+    let live = true;
+    void supabase.from("bm_couple_preferences").select("settings").eq("relationship_id", rid).eq("user_id", uid).maybeSingle()
+      .then(({ data, error: e }) => {
+        if (!live) return;
+        if (e) { setError(e.message); return; }
+        if (data?.settings && typeof data.settings === "object") {
+          const x = data.settings as Partial<Settings>;
+          setSettings({
+            ...DEFAULTS, ...x,
+            stages: Array.isArray(x.stages) ? x.stages.filter((v): v is string => typeof v === "string" && STAGES.some(s => s.id === v)) : DEFAULTS.stages,
+            notifications: { ...DEFAULTS.notifications, ...(x.notifications ?? {}) },
+          });
+        }
+      }).finally(() => { if (live) setLoading(false); });
+    return () => { live = false; };
+  }, [uid, rid]);
+
+  const update = <K extends keyof Settings>(key: K, value: Settings[K]) => {
+    setSettings((s) => ({ ...s, [key]: value }));
+    setSaved(false);
+  };
+  const toggleStage = (id: string) => {
+    const next = settings.stages.includes(id) ? settings.stages.filter(x => x !== id) : [...settings.stages, id];
+    update("stages", next);
+  };
+  const save = async () => {
+    if (!uid || !rid) return;
+    setSaving(true); setError(""); setSaved(false);
+    try {
+      const { error: e } = await supabase.from("bm_couple_preferences").upsert({
+        relationship_id: rid, user_id: uid, settings: settings as unknown as import("~/lib/bm-database").Json, updated_at: new Date().toISOString(),
+      }, { onConflict: "relationship_id,user_id" });
+      if (e) throw e;
+      setSaved(true);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not save preferences.");
+    } finally { setSaving(false); }
+  };
+
+  const uploadVoice = async () => {
+    if (!uid || !rid) return;
+    const picked = await DocumentPicker.getDocumentAsync({ type: ["audio/*"], copyToCacheDirectory: true, multiple: false });
+    if (picked.canceled || !picked.assets?.[0]) return;
+    const asset = picked.assets[0];
+    if (asset.size && asset.size > 25 * 1024 * 1024) {
+      setError("Choose an audio sample smaller than 25 MB.");
+      return;
+    }
+    setError("");
+    try {
+      const response = await fetch(asset.uri);
+      const bytes = await response.arrayBuffer();
+      const ext = (asset.name.split(".").pop() || "m4a").replace(/[^a-z0-9]/gi, "").toLowerCase() || "m4a";
+      const path = `${rid}/${uid}/${randomUUID()}.${ext}`;
+      const { error: uploadError } = await supabase.storage.from("bm-voice-samples").upload(path, bytes, {
+        contentType: asset.mimeType || "audio/mp4", upsert: false,
+      });
+      if (uploadError) throw uploadError;
+      update("voiceSamplePath", path);
+      Alert.alert("Voice sample uploaded", "The sample is stored privately. Voice cloning stays inactive until the voice owner explicitly approves its use and the voice service is configured.");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Voice sample upload failed.");
+    }
+  };
+
+  const previewGreeting = role === "husband" ? "Hello, wife." : "Hello, husband.";
+  const scheduleTest = async () => {
+    const permission = await Notifications.requestPermissionsAsync();
+    if (permission.status !== "granted") {
+      setError("Allow notifications in your phone settings to test a reminder.");
+      return;
+    }
+    await Notifications.scheduleNotificationAsync({
+      content: { title: "Brazen · Deadline test", body: "Your deadline reminder settings are ready to configure.", sound: true },
+      trigger: null,
+    });
+  };
+
+  return (
+    <Page>
+      <SafeAreaView className="flex-1">
+        <ScrollView contentContainerClassName="gap-5 px-4 pb-12">
+          <Heading eyebrow="US · SHARED EXPERIENCE" title="Live Play & controls" subtitle="Build the experience together. Every stage is optional, and either partner can pause or stop at any time." />
+          {error ? <ErrorBox message={error} /> : null}
+          <Section title="Live Play journey">
+            <Card className="gap-2">
+              <Eyebrow>CHOOSE YOUR STAGES</Eyebrow>
+              {STAGES.map((stage) => (
+                <ToggleRow key={stage.id} label={stage.label} detail={stage.group} value={settings.stages.includes(stage.id)} onChange={() => toggleStage(stage.id)} />
+              ))}
+              <Hint>Choose any combination. A climax or orgasm is never required. Prompts remain non-graphic and partner-led.</Hint>
+              <View className="flex-row flex-wrap gap-2">
+                <Pressable onPress={() => update("stageOrder", "manual")} className={`rounded-full px-4 py-2 ${settings.stageOrder === "manual" ? "bg-primary" : "bg-muted"}`}><Text>Manual order</Text></Pressable>
+                <Pressable onPress={() => update("stageOrder", "random")} className={`rounded-full px-4 py-2 ${settings.stageOrder === "random" ? "bg-primary" : "bg-muted"}`}><Text>Random order</Text></Pressable>
+              </View>
+              <Text className="text-caption text-muted-foreground">Session length: {settings.sessionMinutes} minutes</Text>
+              <View className="flex-row gap-2">
+                {[15, 30, 45, 60, 90].map((n) => <Pressable key={n} onPress={() => update("sessionMinutes", n)} className={`rounded-xl px-3 py-2 ${settings.sessionMinutes === n ? "bg-primary" : "bg-muted"}`}><Text>{n}m</Text></Pressable>)}
+              </View>
+            </Card>
+          </Section>
+          <Section title="Partner voice">
+            <Card className="gap-3">
+              <Text className="text-body">Greeting preview: “{previewGreeting}”</Text>
+              <ToggleRow label="Play a partner greeting when the app opens" value={settings.voiceGreetingEnabled} onChange={(v) => update("voiceGreetingEnabled", v)} detail="Each person controls greetings on their own device." />
+              <Action label={settings.voiceSamplePath ? "Replace my voice sample" : "Upload my voice sample"} icon="Mic" secondary onPress={() => void uploadVoice()} />
+              <Hint>Only upload your own voice. The sample is private. Cloning and spoken greetings require the voice owner’s separate approval and a configured voice provider. No partner voice is activated automatically.</Hint>
+            </Card>
+          </Section>
+          <Section title="Notifications">
+            <Card className="gap-1">
+              {TOPICS.map(([key, label]) => <ToggleRow key={key} label={label} value={settings.notifications[key] !== false} onChange={(v) => update("notifications", { ...settings.notifications, [key]: v })} />)}
+              <Text className="text-caption text-muted-foreground">Quiet hours (24-hour local time)</Text>
+              <View className="flex-row gap-3">
+                <TextInput value={settings.quietStart} onChangeText={(v) => update("quietStart", v)} placeholder="22:00" className="flex-1 rounded-xl border border-border bg-background px-3 py-2 text-foreground" />
+                <TextInput value={settings.quietEnd} onChangeText={(v) => update("quietEnd", v)} placeholder="07:00" className="flex-1 rounded-xl border border-border bg-background px-3 py-2 text-foreground" />
+              </View>
+              <Action label="Send a test notification" icon="BellRing" secondary onPress={() => void scheduleTest()} />
+            </Card>
+          </Section>
+          <Section title="Deadline Lockdown">
+            <Card className="gap-3">
+              <ToggleRow label="Enable app-only deadline keypad" value={settings.deadlineLockEnabled} onChange={(v) => update("deadlineLockEnabled", v)} detail="Requires both partners to opt in before a lock can activate." />
+              <Text className="text-caption text-muted-foreground">Warning schedule: 3 hours, 2 hours and 1 hour before a deadline. The full-screen keypad is an in-app gate only, never a device lock.</Text>
+              <Hint>The husband’s one-time code must expire quickly. The locked partner always has an independent emergency exit. These protections are required before activation.</Hint>
+            </Card>
+          </Section>
+          <Action label={saving ? "Saving…" : saved ? "Saved" : "Save my settings"} icon="Save" disabled={saving || loading} onPress={() => void save()} />
+          {saved ? <Text className="text-caption text-tertiary">Your settings are saved to your private partner profile.</Text> : null}
+        </ScrollView>
+      </SafeAreaView>
+    </Page>
+  );
+}
