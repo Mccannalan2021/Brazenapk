@@ -8,8 +8,23 @@ export const protectedGuiRoute = (path: string) =>
 export function editableGuiCopy(value: unknown): value is string {
   return typeof value === "string" && catalog.has(value) && !protectedWords.test(value);
 }
+function hasUnsafeFormatting(value: string) {
+  for (const character of value) {
+    const code = character.codePointAt(0) ?? 0;
+    if (
+      code <= 0x1f ||
+      code === 0x7f ||
+      (code >= 0x202a && code <= 0x202e) ||
+      (code >= 0x2066 && code <= 0x2069)
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
 export function validGuiReplacement(value: string) {
-  return value.trim().length > 0 && value.length <= 240 && !/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(value);
+  return value.trim().length > 0 && value.length <= 240 && !hasUnsafeFormatting(value);
 }
 export function parseGuiCopy(raw: string | null): Record<string,string> {
   const result: Record<string,string> = Object.create(null);
