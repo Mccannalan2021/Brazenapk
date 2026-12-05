@@ -1037,6 +1037,12 @@ export function LiveScreen() {
   const [archiveOpen, setArchiveOpen] = useState(false);
   const [toyOpen, setToyOpen] = useState(false);
   const [now, setNow] = useState(Date.now());
+  // Keep the last server snapshot so the 10-second safety poll doesn't reload static data.
+  const liveCache = useRef<{ rid: string; catalogLoaded: boolean; session: LiveSession | null }>({
+    rid: "",
+    catalogLoaded: false,
+    session: null,
+  });
   const [rhythmIndex, setRhythmIndex] = useState(0);
   const [rhythmEndsAt, setRhythmEndsAt] = useState<number | null>(null);
   const ticket = useRef(0);
@@ -1069,17 +1075,43 @@ export function LiveScreen() {
     }
     const t = ++ticket.current;
     try {
-      const [cat, open, past] = await Promise.all([
-        liveCatalog(),
-        openSession(rid),
-        liveArchive(rid),
-      ]);
-      const ev = open ? await liveEvents(open.id) : [];
-      if (t !== ticket.current) return;
-      setCatalog(cat);
-      setSession(open);
-      setEvents(ev);
-      setArchive(past);
+      const cache = liveCache.current;
+      const needsInitialLoad = cache.rid !== rid || !cache.catalogLoaded;
+      if (needsInitialLoad) {
+        const [cat, open, past] = await Promise.all([
+          liveCatalog(),
+          openSession(rid),
+          liveArchive(rid),
+        ]);
+        const ev = open?.status === "active" ? await liveEvents(open.id) : [];
+        if (t !== ticket.current) return;
+        liveCache.current = { rid, catalogLoaded: true, session: open };
+        setCatalog(cat);
+        setSession(open);
+        setEvents(ev);
+        setArchive(past);
+      } else {
+        // Realtime carries partner actions. This light poll only verifies the open session and
+        // fetches its event tail; catalog and archive are static until the session changes.
+        const previous = cache.session;
+        const open = await openSession(rid);
+        const sessionChanged =
+          previous?.id !== open?.id || previous?.status !== open?.status;
+        const shouldRefreshArchive =
+          !!previous && (!open || previous.id !== open.id ||
+            (previous.status === "active" && open.status !== "active"));
+        const [ev, past] = await Promise.all([
+          open?.status === "active" ? liveEvents(open.id) : Promise.resolve([] as LiveEvent[]),
+          shouldRefreshArchive ? liveArchive(rid) : Promise.resolve(null),
+        ]);
+        if (t !== ticket.current) return;
+        liveCache.current.session = open;
+        setSession(open);
+        setEvents(ev);
+        if (past) setArchive(past);
+        // A waiting invite becoming active is picked up above without reloading the catalog.
+        if (sessionChanged) setLoadError("");
+      }
       setLoadError("");
     } catch {
       if (t === ticket.current)
@@ -1092,7 +1124,7 @@ export function LiveScreen() {
   useFocusEffect(
     useCallback(() => {
       void reload();
-      const timer = setInterval(() => void reload(), 10000);
+      const timer = setInterval(() => void reload(), 15000);
       const sub = AppState.addEventListener("change", (s) => {
         if (s === "active") void reload();
       });
