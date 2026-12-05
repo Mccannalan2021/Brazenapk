@@ -1,0 +1,1 @@
+SET LOCAL lock_timeout='5s'; REVOKE SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA bm_backup FROM anon, authenticated; REVOKE SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA bm_private FROM anon, authenticated;
