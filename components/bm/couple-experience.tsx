@@ -94,7 +94,7 @@ export function CoupleExperienceScreen() {
             notifications: { ...DEFAULTS.notifications, ...(x.notifications ?? {}) },
           });
         }
-      }).finally(() => { if (live) setLoading(false); });
+      }).catch((e) => { if (live) setError(e instanceof Error ? e.message : "Could not load your preferences."); }).finally(() => { if (live) setLoading(false); });
     return () => { live = false; };
   }, [uid, rid]);
 
@@ -210,7 +210,7 @@ export function CoupleExperienceScreen() {
               <Action label={settings.voiceSamplePath ? "Replace my voice sample" : "Upload my voice sample"} icon="Mic" secondary onPress={() => void uploadVoice()} />
               {!!settings.voiceSamplePath ? <Action label={voiceDeleteBusy ? "Deleting…" : "Delete my voice profile and sample"} icon="Trash2" danger disabled={voiceDeleteBusy} onPress={() => Alert.alert("Delete your voice profile?", "This permanently removes your voice clone and uploaded sample from the connected services.", [{ text: "Cancel", style: "cancel" }, { text: "Delete", style: "destructive", onPress: () => void deleteVoice() }])} /> : null}
               {!!voiceStatus ? <Text className="text-caption text-muted-foreground">{voiceStatus}</Text> : null}
-              <Hint>Only upload your own voice. Samples are stored privately. The server keeps the ElevenLabs key secret-side. Provider verification may be required before a voice can be used.</Hint>
+              <Hint>Only upload your own voice. For a good Instant Voice Clone, use a clean 1–2 minute sample with no music, other speakers or background noise. Samples are stored privately. Provider verification may be required before a voice can be used.</Hint>
             </Card>
           </Section>
           <Section title="Notifications">
