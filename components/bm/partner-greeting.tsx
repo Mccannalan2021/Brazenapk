@@ -1,11 +1,22 @@
 import React, { useEffect, useState } from "react";
-import { View } from "react-native";
+import { AppState, View } from "react-native";
 import { VideoView, useVideoPlayer } from "expo-video";
 import { useBM } from "~/lib/bm/provider";
 import { loadCoupleSettings, requestPartnerGreeting } from "~/lib/bm/couple-experience";
 
 function GreetingAudio({ uri }: { uri: string }) {
-  const player = useVideoPlayer(uri, (p) => { p.loop = false; p.play(); });
+  const player = useVideoPlayer(uri, (p) => { p.loop = false; });
+  useEffect(() => {
+    if (AppState.currentState === "active") player.play();
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state === "active") player.play();
+      else player.pause();
+    });
+    return () => {
+      subscription.remove();
+      player.pause();
+    };
+  }, [player]);
   return <VideoView player={player} style={{ width: 1, height: 1, opacity: 0 }} />;
 }
 
