@@ -53,3 +53,11 @@ The **Android APK** workflow is started manually from GitHub Actions on the bran
 - Pushes to the `App` branch publish compatible Android updates to **preview only**.
 - Production OTA publishing is an explicit manual workflow dispatch. It requires separate `PRODUCTION_SUPABASE_URL` and `PRODUCTION_SUPABASE_PUBLISHABLE_KEY` GitHub Actions secrets, plus preview credentials, and fails closed if the production URL matches preview.
 - Do not configure production secrets with the development project's credentials. Keep production publishing blocked until the separate production Supabase project is active, migrated, and independently verified.
+
+
+## Privacy and data safety
+
+- [Privacy policy draft (not approved for publication)](docs/privacy-policy.md)
+- [Data inventory and release verification checklist](docs/data-inventory.md)
+
+These are engineering review documents, not a legal compliance certification. Complete the publication checklist and obtain legal review before publishing the policy.
