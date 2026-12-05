@@ -53,7 +53,8 @@ target and authorize the action. Do not use production data for testing.
 ## Audit snapshot — 2026-12-05
 
 This is a scoped snapshot, not a certification of all branches or a release
-readiness assessment. Inspected `main` at `1881b63`, `App` at `3759b2d`,
+readiness assessment. Inspected `main` at `1881b63` (since advanced; later merges
+are not covered), `App` at `3759b2d`,
 the Voice Labs and GUI editor PRs, and the linked CI runs. No feature branch
 was merged or modified by this documentation change.
 
