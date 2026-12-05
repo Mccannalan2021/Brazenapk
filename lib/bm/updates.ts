@@ -11,6 +11,7 @@ export const UPDATES: Update[] = [
     date: "2026-12-04",
     items: [
       "Live now uses lighter background refreshes, appends only new chat events, and pauses fallback polling when the app is in the background.",
+      "Arcade mode adds a game-like home board with progress, daily challenges, rewards, penance trials and shared-play shortcuts. Each partner can choose Arcade or Original independently; all data stays in the same shared space.",
       "Live now uses lighter background refreshes, so the session stays responsive without repeatedly reloading its catalogue and archive.",
       "Task scheduling now refreshes in the background only when needed, while your task lists continue to stay up to date.",
     ],
