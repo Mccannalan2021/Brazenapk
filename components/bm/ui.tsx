@@ -750,7 +750,19 @@ function WidgetDock() {
         <Text className="text-caption text-muted-foreground">No shortcuts selected. Add widgets to build your menu.</Text>
       )}
       <Sheet open={editing} onClose={() => setEditing(false)} title="Build your menu" eyebrow="PERSONAL WIDGETS">
-        <Hint>Choose the shortcuts you want on every menu, then move them into your preferred order. Your layout is saved on this device for your account.</Hint>
+        <View className="flex-row items-center justify-between gap-3">
+          <Text className="text-caption text-muted-foreground">{selected.length} of {MENU_WIDGETS.length} shortcuts enabled</Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Reset menu to default shortcuts"
+            onPress={() => persist([...DEFAULT_WIDGETS])}
+            className="flex-row items-center gap-1 rounded-full px-2 py-1 active:bg-muted"
+          >
+            <LucideIcon name="RotateCcw" className="h-3.5 w-3.5 text-secondary-foreground" />
+            <Text className="text-caption text-secondary-foreground">Reset</Text>
+          </Pressable>
+        </View>
+        <Hint>Turn each shortcut on or off, then use the arrows to arrange your menu. Changes are saved for your account on this device.</Hint>
         <View className="gap-2 pb-3">
           {MENU_WIDGETS.map((widget) => {
             const active = selected.includes(widget.id);
