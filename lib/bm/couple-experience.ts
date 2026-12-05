@@ -63,3 +63,11 @@ export async function createVoiceProfile(relationshipId: string, samplePath: str
   if (error) throw error;
   return data as { voiceProfileCreated: boolean; requiresVerification: boolean; message: string };
 }
+
+export async function deleteOwnVoiceProfile(relationshipId: string) {
+  const { data, error } = await experienceClient.functions.invoke("delete-voice-profile", {
+    body: { relationshipId },
+  });
+  if (error) throw error;
+  return data as { deleted: boolean };
+}
