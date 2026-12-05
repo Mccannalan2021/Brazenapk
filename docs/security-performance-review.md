@@ -13,7 +13,7 @@ Branch: `hardening/security-performance-review` (based on `App`)
 
 - 98 public tables were previously verified to have RLS enabled; seven storage buckets were private.
 - The latest advisor result reported one anonymous-callable SECURITY DEFINER function. The worker above was the only SECURITY DEFINER function with effective anon execution in the checked public and bm_private schemas.
-- The advisor reported 179 authenticated-callable SECURITY DEFINER functions. The inventory found 161 in public (app RPC endpoints) and 19 in bm_private. The 18 remaining private helpers have explicit authenticated grants and are used as storage/RLS helper predicates; these were not blanket-revoked because doing so can break policies and storage access checks.
+- The advisor reported 179 authenticated-callable SECURITY DEFINER functions. The inventory found 161 in public (app RPC endpoints) and 18 in `bm_private`. Those 18 private helpers have explicit authenticated grants because they are referenced by relationship-scoped RLS policies and private-storage policies. Revoking them wholesale would break data isolation checks. The public RPCs still need a full per-function authorization test; the sampled email/push worker RPCs were already restricted to `service_role`.
 - No critical findings were returned.
 - Leaked-password protection remains disabled. It is an Auth project setting, not a database grant; enable it in Supabase Dashboard > Authentication > Security and then test signup, password reset, and password change. This connected toolset did not expose an Auth security-setting mutation action.
 
@@ -33,13 +33,12 @@ Database statistics at review time:
 - Existing indexes cover built-in name lookup by (gender, lower(name)), custom names by (relationship_id, gender, lower(name)), votes by (relationship_id, name_id, user_id), matches by (relationship_id, name_id), and notes by (relationship_id, name_id, created_at).
 - The 146 unused-index notices are not a safe drop list. Many support low-frequency foreign-key, delete, moderation, and future features. No indexes were dropped.
 - `bm_members` has about 34 rows despite a high sequential-scan count; sequential scans on a tiny relation are not automatically a problem.
-- The baby-name board is the leading query optimization target.
+- The baby-name board is the leading query optimization target. A safe rewrite needs an EXPLAIN plan for its inner query and response-size measurement before changing its contract.
 - The anonymous initiation-worker grant has now been revoked in the live database. Verification confirmed anonymous and authenticated EXECUTE are false, postgres EXECUTE is true, and the scheduled cron job remains active.
-- The app startup path now hides the splash screen after color-scheme initialization rather than waiting for bundled font loading; custom fonts load in parallel and may swap in just after the first frame. A safe rewrite needs an EXPLAIN plan for its inner query and response-size measurement before changing its contract.
 
 ## App-side findings
 
-- Root layout waits for all configured custom font variants before hiding the splash screen.
+- Root layout now hides the splash screen after color-scheme initialization rather than waiting for bundled font loading. Custom fonts load in parallel and may swap in just after the first frame. Physical-device timing still needs to be measured.
 - The provider's 10-second relationship membership check is a deliberate mutual-logout safety mechanism. Do not remove it until the private broadcast path is verified on both partner devices.
 - React Query caching and realtime invalidation already exist. Avoid replacing them with broad polling or disabling synchronization.
 
