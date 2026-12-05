@@ -29,11 +29,9 @@ export function DeadlineAlarmKeeper() {
       try {
         const prefs = await loadCoupleSettings(rid, uid) as Record<string, unknown> | null;
         if (!alive) return;
-        const notifications = prefs?.notifications && typeof prefs.notifications === "object"
-          ? prefs.notifications as Record<string, unknown> : {};
         const scheduled = await Notifications.getAllScheduledNotificationsAsync();
         const existingDeadlineNotices = scheduled.filter((n) => (n.content.data as Record<string, unknown> | undefined)?.kind === "deadline_warning");
-        if (notifications.deadlines === false) {
+        if (prefs?.deadlineWarningsEnabled === false) {
           await Promise.all(existingDeadlineNotices.map((n) => Notifications.cancelScheduledNotificationAsync(n.identifier)));
           return;
         }
@@ -69,7 +67,7 @@ export function DeadlineAlarmKeeper() {
             const fireAt = due - minutes * 60_000;
             if (fireAt <= Date.now()) continue;
             if (isQuiet(new Date(fireAt), start, end)) continue;
-            const key = occurrence.id + ":" + minutes;
+            const key = occurrence.id + ":" + due + ":" + minutes;
             desiredKeys.add(key);
             if (keys.has(key)) continue;
             await Notifications.scheduleNotificationAsync({
