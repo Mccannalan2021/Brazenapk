@@ -9,6 +9,9 @@ module.exports = [
   includeIgnoreFile(require('path').resolve(__dirname, '.gitignore'), 'Imported .gitignore patterns'),
   js.configs.recommended,
 
+  // Supabase Edge Functions run on Deno and are checked with Deno tooling, not the Expo tsconfig.
+  { ignores: ['supabase/functions/**'] },
+
   // Ignore global variables from linting (require, module, etc)
   {
     languageOptions: {
