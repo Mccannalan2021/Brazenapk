@@ -69,6 +69,9 @@ module.exports = {
     "expo-video",
     "expo-web-browser",
     "expo-image",
+    "expo-sharing",
+    "expo-splash-screen",
+    "expo-status-bar",
     [
       "expo-image-picker",
       {
