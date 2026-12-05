@@ -58,20 +58,17 @@ Deno.serve(async (req) => {
   if (!clone.ok || typeof result.voice_id !== "string")
     return Response.json({ error: typeof result.detail === "string" ? result.detail : "The voice provider could not create this profile." }, { status: clone.status || 502, headers: cors });
 
-  const { data: existing } = await admin.from("bm_couple_preferences")
-    .select("settings").eq("relationship_id", relationshipId).eq("user_id", user.id).maybeSingle();
-  const current = existing?.settings && typeof existing.settings === "object" ? existing.settings : {};
-  const next = {
-    ...current,
-    voiceProfileId: result.voice_id,
-    voiceProfileOwnerId: user.id,
-    voiceProfileApproved: result.requires_verification !== true,
-    voiceProfileRequiresVerification: result.requires_verification === true,
-    voiceProfileApprovedAt: result.requires_verification === true ? null : new Date().toISOString(),
-  };
-  const { error: saveError } = await admin.from("bm_couple_preferences").upsert({
-    relationship_id: relationshipId, user_id: user.id, settings: next, updated_at: new Date().toISOString(),
-  }, { onConflict: "relationship_id,user_id" });
+  const { error: saveError } = await admin.rpc("bm_couple_preferences_merge", {
+    p_relationship_id: relationshipId,
+    p_user_id: user.id,
+    p_settings: {
+      voiceProfileId: result.voice_id,
+      voiceProfileOwnerId: user.id,
+      voiceProfileApproved: result.requires_verification !== true,
+      voiceProfileRequiresVerification: result.requires_verification === true,
+      voiceProfileApprovedAt: result.requires_verification === true ? null : new Date().toISOString(),
+    },
+  });
   if (saveError) return Response.json({ error: "Voice was created but its profile could not be saved. Contact support before retrying." }, { status: 500, headers: cors });
 
   return Response.json({
