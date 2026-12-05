@@ -260,10 +260,10 @@ export function OpenInitiationComposer() {
               onPress={() => setAlarm(!alarm)}
               className="flex-row items-center gap-3 rounded-2xl border border-border bg-card p-3"
             >
-              <LucideIcon name={alarm ? "CheckSquare" : "Square"} className="h-5 w-5 text-primary" />
+              <LucideIcon name={alarm ? "SquareCheck" : "Square"} className="h-5 w-5 text-primary" />
               <View className="flex-1 gap-0.5">
                 <Text className="text-body text-foreground">Send an alarm to both phones</Text>
-                <Text className="text-caption text-muted-foreground">Only if your partner says Yes. Both phones get a sound reminder at the planned time.</Text>
+                <Text className="text-caption text-muted-foreground">Only if your partner says Yes. Both phones get a reminder at the planned time; sound depends on their notification settings.</Text>
               </View>
             </Pressable>
           )}
