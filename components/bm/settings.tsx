@@ -203,6 +203,12 @@ export function AccountRows() {
             href={R.coupleExperience}
           />
           <MenuRow
+            icon="Mic2"
+            title="Voice Labs"
+            subtitle="Create AI characters, preview voices and manage partner voices"
+            href={R.voiceLabs}
+          />
+          <MenuRow
             icon="SlidersHorizontal"
             title="Preferences"
             subtitle="Notifications and mood lighting"
