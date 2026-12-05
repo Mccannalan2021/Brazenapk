@@ -43,6 +43,8 @@ jobs:
           deno check supabase/functions/partner-greeting/index.ts
       - name: Typecheck
         run: yarn typecheck
+      - name: Expo Doctor
+        run: npx expo-doctor
       - name: Lint changed feature files
         run: >-
           yarn eslint
