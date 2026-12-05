@@ -1775,6 +1775,8 @@ export type Database = {
           id?: string;
           item_id?: string;
           item_title?: string;
+          item_details?: string;
+          planned_at?: string | null;
           item_type?: string;
           relationship_id?: string;
         };
@@ -5182,6 +5184,30 @@ export type Database = {
           item_id: string;
           item_title: string;
           item_type: string;
+          relationship_id: string;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "bm_initiations";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
+      bm_initiate_custom: {
+        Args: { details: string; planned_at?: string | null };
+        Returns: {
+          answer: string | null;
+          answered_at: string | null;
+          answered_by: string | null;
+          author_id: string | null;
+          author_role: string;
+          created_at: string;
+          id: string;
+          item_id: string;
+          item_title: string;
+          item_details: string;
+          item_type: string;
+          planned_at: string | null;
           relationship_id: string;
         };
         SetofOptions: {
