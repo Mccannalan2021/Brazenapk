@@ -71,3 +71,5 @@ jobs:
 
       - name: Build Android artifact
         run: eas build --platform android --profile "${{ inputs.profile }}" --non-interactive --wait
+
+npx eas-cli@latest integrations:supabase:connect
