@@ -11,7 +11,10 @@ Private relationship app for exactly one Husband and one Wife per relationship. 
 - **The BDSM library:** toys, positions won in the Circle, scenes, acts, rituals, aftercare and safety, plus every task, reward and penance idea, each with steps, safety notes and softer or harder variants; favourites, a shared toy box, dice, kink terms, their own ideas, and one tap to turn an idea into a task, reward, penance or fantasy or send it to the partner.
 - **Scott:** an AI host (Claude through the `bm-host` Edge Function) who builds each partner's profile with confirm-before-save edits, and a synthesis report for the Husband.
 - **AI connections:** Preferences shows the copyable `bm-mcp` server address and Supabase project ID, three setup steps, an optional copyable prompt, provider setup guides, and OAuth grant controls for compatible external AI apps. The approval page opens during connection; each partner connects with their own account and can revoke an assistant's grant. ChatGPT and Claude support compatible remote MCP setup; Gemini API and Meta Muse Code require their developer tools.
-- **Live:** live sessions with chat, heat, commands, photos/videos, STOP, Intiface Bluetooth toys and Android-only Love Spouse control.
+- **Live Play:** eight guided stages with manual or random order and a shared timer; position proposals require two independent yeses. The app-only deadline keypad uses a short-lived one-time code, local warnings and an always-available emergency exit. It never locks the phone or operating system.
+- **Voice Labs:** design fictional character voices, listen to private previews, and manage a private saved-character library. Personal voice profiles require the voice owner's own approval; provider verification may still be required.
+- **Personal interface:** the Husband can edit a curated set of interface labels. Safety, consent, account and security wording is protected, and the saved wording syncs per account.
+- **Live:** live sessions and guided Live Play with chat, heat, commands, photos/videos, STOP, Intiface Bluetooth toys and Android-only Love Spouse control.
 - **Support:** Log a Bug with device diagnostics, phone push (native) and discreet email through Resend.
 
 There is no demo data, subscription, advertising or payment.
