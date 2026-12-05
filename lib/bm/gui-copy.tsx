@@ -1,13 +1,16 @@
 import React, { createContext, useContext, useEffect, useRef, useState } from "react";
 import { usePathname } from "expo-router";
 import { useBM } from "./provider";
-import { editableGuiCopy, parseGuiCopy, protectedGuiRoute, validGuiReplacement } from "./gui-copy-rules";
+import { editableGuiCopy, protectedGuiRoute, validGuiReplacement } from "./gui-copy-rules";
 import { readGuiCopy, writeGuiCopy } from "./gui-copy-storage";
 import { TABS } from "./routes";
+import { decodeGuiCopyDraft, encodeGuiCopyDraft, fetchGuiCopy, uploadGuiCopy } from "./gui-copy-sync";
 
 type Copy = Record<string, string>;
 type ContextValue = {
   active: boolean; editing: boolean; ready: boolean;
+  cloudBusy: boolean; cloudDirty: boolean; cloudStatus: string; cloudError: string;
+  saveCloud: () => Promise<void>;
   setEditing: (value: boolean) => void;
   resolve: (original: string) => string;
   resolveNavigation: (original: string) => string;
@@ -37,7 +40,10 @@ export function GuiCopyProvider({ children }: { children: React.ReactNode }) {
   const scope = bm.loaded && bm.relationship?.role === "husband" && uid && rid ? uid + "_" + rid : null;
   const path = usePathname();
   const active = !!scope && !protectedGuiRoute(path);
-  const [stored, setStored] = useState<{ scope: string; copy: Copy } | null>(null);
+  const [stored, setStored] = useState<{ scope: string; copy: Copy; dirty: boolean } | null>(null);
+  const [cloudBusy, setCloudBusy] = useState(false);
+  const [cloudStatus, setCloudStatus] = useState("");
+  const [cloudError, setCloudError] = useState("");
   const [editingScope, setEditingScope] = useState<string | null>(null);
   const ready = !!scope && stored?.scope === scope;
   const copy = ready && stored ? stored.copy : {};
@@ -49,13 +55,32 @@ export function GuiCopyProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     setEditingScope(null);
     setStored(null);
-    if (!scope) return;
+    setCloudStatus(""); setCloudError("");
+    if (!scope || !uid || !rid) return;
     let alive = true;
-    void readGuiCopy(scope).then((raw) => {
-      if (alive) setStored({ scope, copy: parseGuiCopy(raw) });
-    }).catch(() => { if (alive) setStored({ scope, copy: {} }); });
+    void (async () => {
+      let local = { copy: {} as Copy, dirty: false };
+      try { local = decodeGuiCopyDraft(await readGuiCopy(scope)); }
+      catch { if (alive) setCloudError("Local editor storage could not be read."); }
+      // An unsaved local draft always wins over the remote snapshot.
+      if (local.dirty) {
+        if (alive) setStored({ scope, ...local });
+        return;
+      }
+      try {
+        const remote = await fetchGuiCopy(uid, rid);
+        if (remote !== null) {
+          local = { copy: remote, dirty: false };
+          try { await writeGuiCopy(scope, encodeGuiCopyDraft(local)); } catch { /* cloud remains authoritative */ }
+        }
+        if (alive && remote !== null) setCloudStatus("Loaded saved text from Supabase.");
+      } catch {
+        if (alive) setCloudError("Could not load saved text from Supabase. Local text is still available.");
+      }
+      if (alive) setStored({ scope, ...local });
+    })();
     return () => { alive = false; };
-  }, [scope]);
+  }, [scope, uid, rid]);
   const register = React.useCallback((original: string) => {
     visible.current.set(original, (visible.current.get(original) ?? 0) + 1);
     return () => {
@@ -68,8 +93,11 @@ export function GuiCopyProvider({ children }: { children: React.ReactNode }) {
         current.current.scope !== scope || busy.current) throw new Error("Edit mode is not available.");
     busy.current = true;
     try {
-      await writeGuiCopy(scope, JSON.stringify(next));
-      if (current.current.scope === scope) setStored({ scope, copy: next });
+      await writeGuiCopy(scope, encodeGuiCopyDraft({ copy: next, dirty: true }));
+      if (current.current.scope === scope) {
+        setStored({ scope, copy: next, dirty: true });
+        setCloudStatus(""); setCloudError("");
+      }
     } finally { busy.current = false; }
   };
   const save = async (original: string, replacement: string | null) => {
@@ -83,11 +111,32 @@ export function GuiCopyProvider({ children }: { children: React.ReactNode }) {
     if (Object.keys(next).length > 500) throw new Error("Maximum 500 custom labels. Reset some first.");
     await persist(next);
   };
+  const saveCloud = async () => {
+    if (!scope || !uid || !rid || !ready || !current.current.active ||
+        !current.current.editing || current.current.scope !== scope || busy.current)
+      throw new Error("Edit mode is not available.");
+    busy.current = true; setCloudBusy(true); setCloudStatus(""); setCloudError("");
+    try {
+      await uploadGuiCopy(uid, rid, copy);
+      if (current.current.scope !== scope) return;
+      try { await writeGuiCopy(scope, encodeGuiCopyDraft({ copy, dirty: false })); }
+      catch {
+        setCloudError("Saved to Supabase, but the local sync marker could not be updated.");
+      }
+      if (current.current.scope === scope) {
+        setStored({ scope, copy, dirty: false });
+        setCloudStatus("Saved to Supabase.");
+      }
+    } catch (e) {
+      if (current.current.scope === scope) setCloudError("Not saved to Supabase. Your local edits are retained. Try again.");
+      throw e;
+    } finally { busy.current = false; setCloudBusy(false); }
+  };
   const resolve = (original: string) =>
     ready && editableGuiCopy(original) && Object.prototype.hasOwnProperty.call(copy, original) ? copy[original] : original;
   // Keep the provider mounted across authentication changes so the navigation tree never remounts.
   return <Context.Provider value={{
-    active, editing, ready, setEditing: (value) => setEditingScope(value && active ? scope : null),
+    active, editing, ready, cloudBusy, cloudDirty: !!(ready && stored?.dirty), cloudStatus, cloudError, saveCloud, setEditing: (value) => setEditingScope(value && active ? scope : null),
     resolve: (original) => active ? resolve(original) : original,
     resolveNavigation: (original) => navLabels.has(original) ? resolve(original) : original,
     register, visible: () => [...visible.current.keys()].sort(),

@@ -52,18 +52,22 @@ export function GuiCopyEditorBar() {
             <Text className="text-foreground text-xl font-bold">Interface text editor</Text>
             <Control label="Close" onPress={close} disabled={busy} />
           </View>
-          <Text className="text-muted-foreground">Customize the wording on this device. Changes never alter actions, shared records or your partner’s interface.</Text>
+          <Text className="text-muted-foreground">Customize your interface. Apply individual edits locally, then tap Save to upload them to your account. Changes never alter actions, shared records or your partner’s interface.</Text>
           {!!error && <Text accessibilityRole="alert" className="text-destructive">{error}</Text>}
+          {!!ctx.cloudError && <Text accessibilityRole="alert" className="text-destructive">{ctx.cloudError}</Text>}
+          {!!ctx.cloudStatus && <Text accessibilityLiveRegion="polite" className="text-foreground">{ctx.cloudStatus}</Text>}
+          {ctx.cloudDirty && <Text className="text-muted-foreground">Unsaved cloud changes</Text>}
           {selected !== null ? <>
             <Text className="text-muted-foreground">Original: {selected}</Text>
             <TextInput accessibilityLabel="Replacement wording" className="rounded-lg border border-border bg-card text-foreground p-3"
               multiline maxLength={240} value={draft} onChangeText={setDraft} editable={!busy} />
             <View className="flex-row flex-wrap gap-2">
-              <Control label="Save text" disabled={busy} onPress={() => void perform(() => ctx.save(selected, draft))} />
+              <Control label="Apply text" disabled={busy || ctx.cloudBusy} onPress={() => void perform(() => ctx.save(selected, draft))} />
               <Control label="Restore original" disabled={busy} onPress={() => void perform(() => ctx.save(selected, null))} />
               <Control label="Cancel" disabled={busy} onPress={() => setSelected(null)} />
             </View>
           </> : <>
+            <Control label={ctx.cloudBusy ? "Saving…" : "Save"} disabled={busy || ctx.cloudBusy} onPress={() => void perform(ctx.saveCloud)} />
             <View className="flex-row gap-2">
               <Control label={all ? "Show visible text" : "Show all text"} onPress={() => setAll(!all)} />
               <Control label={confirmReset ? "Confirm restore all" : "Restore all"} disabled={busy}
@@ -86,4 +90,22 @@ export function GuiCopyEditorBar() {
       </SafeAreaView>
     </Modal>
   </>;
+}
+
+/** Preferences entry point; the full editor remains accessible from the persistent edit bar. */
+export function GuiCopyPreferences() {
+  const ctx = useGuiCopy();
+  if (!ctx?.active || !ctx.ready) return null;
+  return <View className="gap-3 rounded-2xl border border-border bg-card p-4">
+    <Text className="text-foreground font-bold text-lg">Editor menu</Text>
+    <Control label={ctx.editing ? "Done editing" : "Edit mode"} disabled={ctx.cloudBusy}
+      onPress={() => ctx.setEditing(!ctx.editing)} />
+    {ctx.editing && <>
+      <Text className="text-muted-foreground">{ctx.cloudDirty ? "Changes waiting to be saved." : "Save your interface text to Supabase."}</Text>
+      <Control label={ctx.cloudBusy ? "Saving…" : "Save"} disabled={ctx.cloudBusy}
+        onPress={() => void ctx.saveCloud().catch(() => undefined)} />
+    </>}
+    {!!ctx.cloudStatus && <Text accessibilityLiveRegion="polite" className="text-foreground">{ctx.cloudStatus}</Text>}
+    {!!ctx.cloudError && <Text accessibilityRole="alert" className="text-destructive">{ctx.cloudError}</Text>}
+  </View>;
 }
