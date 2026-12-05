@@ -39,7 +39,7 @@ jobs:
         run: npm install --global eas-cli@latest
 
       - name: Install dependencies
-        run: yarn install
+        run: yarn install --no-immutable
 
       - name: TypeScript check
         run: yarn typecheck
