@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Pressable, View } from "react-native";
+import { Platform, Pressable, View } from "react-native";
 import { router, type Href } from "expo-router";
 import {
   Action,
@@ -514,7 +514,11 @@ export function PreferencesScreen() {
             <SwitchRow
               icon="Smartphone"
               title="Phone"
-              subtitle="Available in the iPhone and Android app"
+              subtitle={
+                Platform.OS === "web"
+                  ? "Available in the iPhone and Android app"
+                  : "Unavailable in this build or on this device"
+              }
               value={false}
               onChange={() => undefined}
               disabled

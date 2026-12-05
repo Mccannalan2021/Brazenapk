@@ -1,4 +1,20 @@
 const isDevApk = process.env.APP_VARIANT === "devapk";
+const devAndroidPackage = "brazen.scott.dev";
+// In EAS Preview, set this file variable to the Firebase config for the dev app.
+// Without it the internal APK still builds, but Android remote push is disabled.
+const devGoogleServicesFile = isDevApk
+  ? process.env.BRAZEN_DEV_GOOGLE_SERVICES_FILE?.trim()
+  : undefined;
+if (devGoogleServicesFile) {
+  const fs = require("node:fs");
+  const path = require("node:path");
+  const config = JSON.parse(fs.readFileSync(path.resolve(__dirname, devGoogleServicesFile), "utf8"));
+  if (!config.client?.some(
+    client => client.client_info?.android_client_info?.package_name === devAndroidPackage
+  )) {
+    throw new Error("BRAZEN_DEV_GOOGLE_SERVICES_FILE must include a Firebase client for " + devAndroidPackage);
+  }
+}
 
 module.exports = {
   android: {
@@ -6,8 +22,10 @@ module.exports = {
       foregroundImage: "./assets/images/adaptive-icon.png",
       backgroundColor: "#0D0507"
     },
-    googleServicesFile: "./google-services.json",
-    package: isDevApk ? "brazen.scott.dev" : "brazen.scott",
+    ...(isDevApk
+      ? (devGoogleServicesFile ? { googleServicesFile: devGoogleServicesFile } : {})
+      : { googleServicesFile: "./google-services.json" }),
+    package: isDevApk ? devAndroidPackage : "brazen.scott",
     versionCode: 129,
     allowBackup: false,
     permissions: [
@@ -104,6 +122,7 @@ module.exports = {
   description: undefined,
   locales: undefined,
   extra: {
+    ...(isDevApk && !devGoogleServicesFile ? { androidRemotePushDisabled: true } : {}),
     eas: {
       projectId: "5f85ad4f-0842-4cb5-8f81-248a4c0fcab6"
     }
