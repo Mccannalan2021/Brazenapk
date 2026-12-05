@@ -390,3 +390,52 @@ revoke all on function public.bm_deadline_lock_sync() from public, anon;
 revoke all on function public.bm_deadline_lock_emergency_exit() from public, anon;
 grant execute on function public.bm_deadline_lock_sync() to authenticated;
 grant execute on function public.bm_deadline_lock_emergency_exit() to authenticated;
+
+
+-- Avoid relocking the same deadline after a valid unlock or emergency safety exit.
+create or replace function public.bm_deadline_lock_sync()
+returns jsonb language plpgsql security definer set search_path = public
+as $$
+declare v_rid uuid; v_role text; v_partner uuid; v_own_opt boolean; v_partner_opt boolean;
+        v_session bm_deadline_lock_sessions; v_task record;
+begin
+  if auth.uid() is null then raise exception 'Sign in required'; end if;
+  select m.relationship_id,m.role into v_rid,v_role
+  from bm_members m join bm_relationships r on r.id=m.relationship_id
+  where m.user_id=auth.uid() and r.closed_at is null limit 1;
+  if v_rid is null or v_role <> 'wife' then return null; end if;
+  select user_id into v_partner from bm_members where relationship_id=v_rid and role='husband' limit 1;
+  select coalesce((settings->>'deadlineLockEnabled')::boolean,false) into v_own_opt
+    from bm_couple_preferences where relationship_id=v_rid and user_id=auth.uid();
+  select coalesce((settings->>'deadlineLockEnabled')::boolean,false) into v_partner_opt
+    from bm_couple_preferences where relationship_id=v_rid and user_id=v_partner;
+  if not coalesce(v_own_opt,false) or not coalesce(v_partner_opt,false) then return null; end if;
+  select * into v_session from bm_deadline_lock_sessions
+  where relationship_id=v_rid and locked_user_id=auth.uid() and unlocked_at is null
+  order by locked_at desc limit 1;
+  if found then
+    return jsonb_build_object('id',v_session.id,'task_title',v_session.task_title,'deadline_at',v_session.deadline_at,'locked_at',v_session.locked_at);
+  end if;
+  select o.id as occurrence_id,h.title,o.due_at
+    into v_task
+  from bm_habit_occurrences o
+  join bm_habits h on h.id=o.habit_id and h.relationship_id=o.relationship_id
+  where o.relationship_id=v_rid
+    and coalesce(o.assigned_to,h.assigned_to)=auth.uid()
+    and h.active=true
+    and h.deadline_enabled=true
+    and o.completed_at is null
+    and o.due_at <= now()
+    and not exists (
+      select 1 from bm_deadline_lock_sessions prior
+      where prior.occurrence_id=o.id and prior.unlocked_at is not null
+    )
+  order by o.due_at asc limit 1;
+  if not found then return null; end if;
+  insert into bm_deadline_lock_sessions(relationship_id,locked_user_id,occurrence_id,task_title,deadline_at)
+  values(v_rid,auth.uid(),v_task.occurrence_id,v_task.title,v_task.due_at)
+  returning * into v_session;
+  return jsonb_build_object('id',v_session.id,'task_title',v_session.task_title,'deadline_at',v_session.deadline_at,'locked_at',v_session.locked_at);
+end;
+$$;
+
