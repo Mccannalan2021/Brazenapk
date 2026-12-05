@@ -109,8 +109,8 @@ function RootContent() {
       return;
     }
 
-    if (Platform.OS === "web" && typeof document !== "undefined") {
-      document.documentElement.classList.add("bg-background");
+    if (Platform.OS === "web" && typeof globalThis.document !== "undefined") {
+      globalThis.document.documentElement.classList.add("bg-background");
     }
     setIsColorSchemeLoaded(true);
     hasMounted.current = true;
