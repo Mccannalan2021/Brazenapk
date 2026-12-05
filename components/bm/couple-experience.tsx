@@ -24,6 +24,9 @@ type Settings = {
   stageOrder: "manual" | "random";
   sessionMinutes: number;
   deadlineWarnings: number[];
+  deadlineWarningsEnabled: boolean;
+  quietStart: string;
+  quietEnd: string;
   deadlineLockEnabled: boolean;
   voiceGreetingEnabled: boolean;
   voiceSamplePath: string;
@@ -33,6 +36,9 @@ const DEFAULTS: Settings = {
   stageOrder: "manual",
   sessionMinutes: 30,
   deadlineWarnings: [180, 120, 60, 0],
+  deadlineWarningsEnabled: true,
+  quietStart: "22:00",
+  quietEnd: "07:00",
   deadlineLockEnabled: false,
   voiceGreetingEnabled: false,
   voiceSamplePath: "",
@@ -209,8 +215,14 @@ export function CoupleExperienceScreen() {
           <Section title="Deadline Lockdown">
             <Card>
               <ToggleRow label="Enable app-only deadline keypad" value={settings.deadlineLockEnabled} onChange={(v) => update("deadlineLockEnabled", v)} detail="Requires both partners to opt in before a lock can activate." />
-              <Text className="text-caption text-muted-foreground">Warning schedule: 3 hours, 2 hours and 1 hour before a deadline. The full-screen keypad is an in-app gate only, never a device lock.</Text>
-              <Hint>The husband’s one-time code expires after five minutes. The locked partner always has an independent emergency exit. Both partners must enable this setting on their own accounts.</Hint>
+              <ToggleRow label="Send local deadline warnings" value={settings.deadlineWarningsEnabled} onChange={(v) => update("deadlineWarningsEnabled", v)} detail="Uses this phone's notification permission; does not send a partner push." />
+              <Text className="text-caption text-muted-foreground">Local warning schedule: 3 hours, 2 hours, 1 hour and at the deadline. The full-screen keypad is an in-app gate only, never a device lock.</Text>
+              <Text className="text-caption text-muted-foreground">Quiet hours (local time)</Text>
+              <View className="flex-row gap-3">
+                <TextInput value={settings.quietStart} onChangeText={(v) => update("quietStart", v)} placeholder="22:00" className="flex-1 rounded-xl border border-border bg-background px-3 py-2 text-foreground" />
+                <TextInput value={settings.quietEnd} onChangeText={(v) => update("quietEnd", v)} placeholder="07:00" className="flex-1 rounded-xl border border-border bg-background px-3 py-2 text-foreground" />
+              </View>
+              <Hint>The husband’s one-time code expires after five minutes. The locked partner always has an independent emergency exit. Both partners must enable the keypad setting on their own accounts.</Hint>
               {role === "husband" ? <Action label={codeBusy ? "Generating…" : "Generate wife's one-time unlock code"} icon="KeyRound" secondary disabled={codeBusy || !settings.deadlineLockEnabled} onPress={() => void createUnlockCode()} /> : null}
               {deadlineCode ? <View className="items-center gap-2 rounded-2xl border border-primary/40 bg-background p-4"><Eyebrow>ONE-TIME CODE · 5 MINUTES</Eyebrow><Text className="text-h1 tracking-[8px]">{deadlineCode}</Text><Text className="text-caption text-muted-foreground">Share this privately with your partner. It works once and then expires.</Text></View> : null}
             </Card>
