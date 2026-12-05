@@ -7,7 +7,6 @@ import { randomUUID } from "expo-crypto";
 import { Page, Heading, Text, Card, Section, Hint, ErrorBox, Action, Eyebrow } from "./ui";
 import { useBM } from "~/lib/bm/provider";
 import { createVoiceProfile, deleteOwnVoiceProfile, generateDeadlineCode, loadCoupleSettings, saveCoupleSettings, uploadVoiceSample } from "~/lib/bm/couple-experience";
-import LucideIcon from "~/lib/icons/LucideIcon";
 
 const STAGES = [
   { id: "romantic_build_up", label: "Romantic build-up and flirting", group: "Build-up" },
