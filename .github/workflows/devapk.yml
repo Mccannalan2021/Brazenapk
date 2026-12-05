@@ -1,0 +1,43 @@
+name: Brazen Dev APK
+
+on:
+  push:
+    branches:
+      - feature/couple-workflow-redesign
+    paths:
+      - "app.config.js"
+      - "eas.json"
+      - "app/**"
+      - "components/**"
+      - "lib/**"
+      - "assets/**"
+      - "package.json"
+      - "yarn.lock"
+      - ".github/workflows/devapk.yml"
+  workflow_dispatch:
+
+jobs:
+  build-android:
+    name: Build installable Brazen Dev APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out upgrade branch
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: yarn
+
+      - name: Set up Expo and EAS
+        uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - name: Install dependencies
+        run: corepack enable && yarn install --immutable
+
+      - name: Build separate Android APK
+        run: eas build --platform android --profile devapk --non-interactive --wait
