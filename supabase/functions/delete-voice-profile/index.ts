@@ -34,11 +34,19 @@ Deno.serve(async (req) => {
   const folder=`${rid}/${data.user.id}`;
   const {data:files}=await admin.storage.from("bm-voice-samples").list(folder,{limit:1000});
   if(files?.length) await admin.storage.from("bm-voice-samples").remove(files.map((f)=>`${folder}/${f.name}`));
-  const next={...settings,voiceProfileId:null,voiceProfileOwnerId:null,voiceProfileApproved:false,
-    voiceProfileRequiresVerification:false,voiceProfileApprovedAt:null,voiceSamplePath:"",voiceGreetingEnabled:false};
-  const {error:saveError}=await admin.from("bm_couple_preferences").upsert({
-    relationship_id:rid,user_id:data.user.id,settings:next,updated_at:new Date().toISOString()
-  },{onConflict:"relationship_id,user_id"});
+  const {error:saveError}=await admin.rpc("bm_couple_preferences_merge",{
+    p_relationship_id:rid,
+    p_user_id:data.user.id,
+    p_settings:{
+      voiceProfileId:null,
+      voiceProfileOwnerId:null,
+      voiceProfileApproved:false,
+      voiceProfileRequiresVerification:false,
+      voiceProfileApprovedAt:null,
+      voiceSamplePath:"",
+      voiceGreetingEnabled:false,
+    },
+  });
   if(saveError) return Response.json({error:"Provider profile deleted, but local preferences could not be updated."},{status:500,headers:cors});
   return Response.json({deleted:true},{headers:cors});
 });
