@@ -462,7 +462,7 @@ export function HomeScreen() {
   );
   // The Lair (README decisions 1–4, contract B7). The pet, Scott,
   // Our story, Keepsakes and From the diary live on Us and Diary instead.
-  const body = husband ? (
+  const originalBody = husband ? (
     <>
       {!joined && <PartnerCode />}
       {joined && needsBlock}
@@ -514,6 +514,59 @@ export function HomeScreen() {
       )}
     </>
   );
+  const arcadeBody = (
+    <>
+      <Section title="Arcade board">
+        <View className="rounded-3xl border border-primary/30 bg-card p-4 gap-3">
+          <Eyebrow>YOUR PROGRESS</Eyebrow>
+          <View className="flex-row items-end justify-between gap-3">
+            <View className="gap-1">
+              <Text className="text-caption text-muted-foreground">Shared journey, your own view</Text>
+              <View className="flex-row items-baseline gap-1">
+                <Figure value={ready ? points : "…"} size={30} />
+                <Text className="text-caption text-muted-foreground">points</Text>
+              </View>
+            </View>
+            <View className="items-end gap-1">
+              <Text className="text-caption text-muted-foreground">On your board</Text>
+              <Text className="text-h3">{toDo.length + toServe.length}</Text>
+              <Text className="text-caption text-muted-foreground">active tasks</Text>
+            </View>
+          </View>
+          <View className="h-2 overflow-hidden rounded-full bg-muted">
+            <View className="h-full rounded-full bg-primary" style={{ width: (toDo.length + toServe.length) ? Math.min(100, Math.max(8, (toDo.length / (toDo.length + toServe.length)) * 100)) + "%" : "0%" }} />
+          </View>
+          <Hint>Every task, reward and point still comes from your shared Brazen account.</Hint>
+        </View>
+      </Section>
+      <Section title="Choose your next quest">
+        <TileGrid
+          tiles={[
+            { icon: "Sparkles", label: "Daily challenges", href: to(R.habits, { filter: "Today" }), badge: toDo.length ? String(toDo.length) : undefined },
+            { icon: "Gift", label: "Reward shop", href: husband ? R.favours : R.rewards },
+            { icon: "Gavel", label: "Penance trials", href: R.punishments, badge: toServe.length ? String(toServe.length) : undefined },
+            { icon: "Trophy", label: "Points & history", href: to(R.systemLog, { category: "points" }) },
+            { icon: "BookHeart", label: "Your story", href: R.history },
+            { icon: "Users", label: "Play together", href: R.dateNight },
+          ]}
+        />
+      </Section>
+      {joined && needsBlock}
+      {joined && <HerLatest />}
+      {joined && <FocusPin />}
+      {joined && <HerFocusPin compact />}
+      {joined && <TodayDemands />}
+      {joined && workflowBlock}
+      {momentBlock}
+      {remindersBlock}
+      {joined && (
+        <Section title="Quest log" action={{ label: "Open diary", onPress: () => router.push(R.history) }}>
+          <Hint>Completed tasks, rewards, points and shared moments are recorded in your existing Diary and system history.</Hint>
+        </Section>
+      )}
+    </>
+  );
+  const body = bm.profile?.ui_mode === "arcade" ? arcadeBody : originalBody;
   return (
     <Page scrollRef={scroll}>
       <View className="flex-row items-center justify-between gap-3">
@@ -559,11 +612,13 @@ export function HomeScreen() {
         </View>
       </View>
       <Heading
-        title={husband ? greeting + ", " + name + "." : "Come closer, " + name + "."}
+        title={bm.profile?.ui_mode === "arcade" ? "Arcade · " + name : husband ? greeting + ", " + name + "." : "Come closer, " + name + "."}
         subtitle={
-          husband
-            ? "Obedient or wicked — it’s all written down."
-            : his + " is watching. Be good — or be bad, beautifully."
+          bm.profile?.ui_mode === "arcade"
+            ? "Your shared world. Your quests. Your progress."
+            : husband
+              ? "Obedient or wicked — it’s all written down."
+              : his + " is watching. Be good — or be bad, beautifully."
         }
       />
       {joined && <PartnerLastActive />}
