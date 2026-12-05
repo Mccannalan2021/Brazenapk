@@ -6,7 +6,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { randomUUID } from "expo-crypto";
 import { Page, Heading, Text, Card, Section, Hint, ErrorBox, Action, Eyebrow } from "./ui";
 import { useBM } from "~/lib/bm/provider";
-import { loadCoupleSettings, saveCoupleSettings, uploadVoiceSample } from "~/lib/bm/couple-experience";
+import { generateDeadlineCode, loadCoupleSettings, saveCoupleSettings, uploadVoiceSample } from "~/lib/bm/couple-experience";
 import LucideIcon from "~/lib/icons/LucideIcon";
 
 const STAGES = [
@@ -75,6 +75,8 @@ export function CoupleExperienceScreen() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
+  const [deadlineCode, setDeadlineCode] = useState("");
+  const [codeBusy, setCodeBusy] = useState(false);
 
   useEffect(() => {
     if (!uid || !rid) return;
@@ -137,6 +139,13 @@ export function CoupleExperienceScreen() {
   };
 
   const previewGreeting = role === "husband" ? "Hello, wife." : "Hello, husband.";
+  const createUnlockCode = async () => {
+    setCodeBusy(true); setError(""); setDeadlineCode("");
+    try { setDeadlineCode(await generateDeadlineCode()); }
+    catch (e) { setError(e instanceof Error ? e.message : "Could not generate an unlock code."); }
+    finally { setCodeBusy(false); }
+  };
+
   const scheduleTest = async () => {
     const permission = await Notifications.requestPermissionsAsync();
     if (permission.status !== "granted") {
@@ -195,7 +204,9 @@ export function CoupleExperienceScreen() {
             <Card className="gap-3">
               <ToggleRow label="Enable app-only deadline keypad" value={settings.deadlineLockEnabled} onChange={(v) => update("deadlineLockEnabled", v)} detail="Requires both partners to opt in before a lock can activate." />
               <Text className="text-caption text-muted-foreground">Warning schedule: 3 hours, 2 hours and 1 hour before a deadline. The full-screen keypad is an in-app gate only, never a device lock.</Text>
-              <Hint>The husband’s one-time code must expire quickly. The locked partner always has an independent emergency exit. These protections are required before activation.</Hint>
+              <Hint>The husband’s one-time code expires after five minutes. The locked partner always has an independent emergency exit. Both partners must enable this setting on their own accounts.</Hint>
+              {role === "husband" ? <Action label={codeBusy ? "Generating…" : "Generate wife's one-time unlock code"} icon="KeyRound" secondary disabled={codeBusy || !settings.deadlineLockEnabled} onPress={() => void createUnlockCode()} /> : null}
+              {!!deadlineCode ? <View className="items-center gap-2 rounded-2xl border border-primary/40 bg-background p-4"><Eyebrow>ONE-TIME CODE · 5 MINUTES</Eyebrow><Text className="text-h1 tracking-[8px]">{deadlineCode}</Text><Text className="text-caption text-muted-foreground">Share this privately with your partner. It works once and then expires.</Text></View> : null}
             </Card>
           </Section>
           <Action label={saving ? "Saving…" : saved ? "Saved" : "Save my settings"} icon="Save" disabled={saving || loading} onPress={() => void save()} />
