@@ -1,0 +1,34 @@
+name: Feature branch checks
+
+on:
+  pull_request:
+    branches: [App]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  typecheck-and-lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Enable Yarn
+        run: corepack enable && yarn --version
+      - name: Prepare Draftbit dependencies
+        run: |
+          mkdir -p "$HOME/.yarn"
+          if [[ ! -e "$HOME/.yarn/patches" ]]; then
+            ln -s "$GITHUB_WORKSPACE/.yarn/patches" "$HOME/.yarn/patches"
+          fi
+          node .github/scripts/prepare-apk-build.mjs
+      - name: Install dependencies
+        run: yarn install --no-immutable
+      - name: Typecheck
+        run: yarn typecheck
+      - name: Lint
+        run: yarn lint
