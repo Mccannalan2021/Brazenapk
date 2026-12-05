@@ -286,7 +286,7 @@ export function PositionsScreen() {
             </View>
           </View>
           <View className="h-2.5 overflow-hidden rounded-full bg-muted">
-            <View className="h-2.5 rounded-full bg-tertiary" style={{ width: (realmProgress * 100) + "%" }} />
+            <View className="h-2.5 rounded-full bg-tertiary" style={{ width: `${realmProgress * 100}%` }} />
           </View>
           <View className="flex-row items-center justify-between gap-2">
             <Text className="text-caption text-muted-foreground">
