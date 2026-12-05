@@ -35,6 +35,8 @@ There is no demo data, subscription, advertising or payment.
 
 The **Android APK** workflow runs automatically when an app configuration or dependency update lands on `App`, and can also be started manually from GitHub Actions on the branch you want to build. Before the first build, add `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` under the repository's **Settings → Secrets and variables → Actions**. The workflow uploads an artifact named `brazenmalice-android-apk` and also creates a GitHub prerelease containing the debug APK. Download it from the successful workflow run's **Artifacts** section or the matching prerelease. It is a debug APK for testing, not a Play Store release.
 
+For the separate `devapk` EAS profile, set the EAS Preview file variable `BRAZEN_DEV_GOOGLE_SERVICES_FILE` to a Firebase `google-services.json` registered for `brazen.scott.dev`. The app config validates the Android package name. Without that file the dev APK still builds, but Android remote push is disabled. The older `BRAZEN_DEV_GOOGLE_SERVICES` variable remains accepted as a validated fallback.
+
 ## Test as a couple
 
 1. Create the Husband account, then create the relationship and copy the code.
