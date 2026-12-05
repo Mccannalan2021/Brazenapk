@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { AppState, Linking, Pressable, View } from "react-native";
+import { AppState, Linking, Pressable, TextInput, View } from "react-native";
 import { Action, Card, Eyebrow, Hint, Text } from "./ui";
 
 const experiences = [
@@ -12,6 +12,7 @@ const experiences = [
   { name: "Midnight Ritual", emoji: "🌙", detail: "A private evening ritual", minutes: 30, cues: ["Dim the lights if you both prefer.", "Share something you have been meaning to say.", "Choose how you would both like to spend this time."] },
   { name: "Wind Down", emoji: "🤍", detail: "Rest and reconnect", minutes: 10, cues: ["Take a water break together.", "Ask what would help your partner feel cared for.", "Share a good moment and settle in for the night."] },
 ] as const;
+const CUSTOM = experiences.length;
 const music = [
   { name: "Spotify", url: "https://open.spotify.com/" },
   { name: "Apple Music", url: "https://music.apple.com/" },
@@ -37,7 +38,33 @@ export function GuidedExperiences() {
   const [remaining, setRemaining] = useState(0);
   const [error, setError] = useState("");
   const deadline = useRef<number | null>(null);
-  const preset = experiences[selected];
+  const [customName, setCustomName] = useState("");
+  const [customCategories, setCustomCategories] = useState<number[]>([]);
+  const [customText, setCustomText] = useState("");
+  const [customMinutes, setCustomMinutes] = useState("");
+  const isCustom = selected === CUSTOM;
+  const ownCues = customText.split("\n").map(line => line.trim()).filter(Boolean).slice(0, 30);
+  const customCues = Array.from(new Set([...customCategories.flatMap(i => experiences[i].cues), ...ownCues]));
+  const preset = isCustom
+    ? { name: customName.trim() || "Custom Studio", emoji: "🎛️", cues: customCues }
+    : experiences[selected];
+  const effectiveMinutes = isCustom && customMinutes !== "" ? Number(customMinutes) : minutes;
+  const validDuration = !timed || (Number.isInteger(effectiveMinutes) && effectiveMinutes >= 1 && effectiveMinutes <= 180);
+  const canStart = preset.cues.length > 0 && validDuration;
+  function toggleCategory(index: number) {
+    setCustomCategories(prev => prev.includes(index) ? prev.filter(i => i !== index) : [...prev, index]);
+    setReady(false);
+  }
+  function moveCategory(index: number, direction: -1 | 1) {
+    setCustomCategories(prev => {
+      const next = [...prev];
+      const target = index + direction;
+      if (target < 0 || target >= next.length) return prev;
+      [next[index], next[target]] = [next[target], next[index]];
+      return next;
+    });
+    setReady(false);
+  }
   const running = phase === "active" || phase === "paused";
 
   useEffect(() => {
@@ -68,13 +95,13 @@ export function GuidedExperiences() {
   }, [phase]);
 
   function select(index: number) {
-    setSelected(index); setMinutes(experiences[index].minutes); setReady(false);
+    setSelected(index); setMinutes(index === CUSTOM ? 30 : experiences[index].minutes); setCustomMinutes(""); setReady(false);
   }
   function start() {
-    if (!ready) return;
+    if (!ready || !canStart) return;
     setCue(random ? Math.floor(Math.random() * preset.cues.length) : 0);
-    setRemaining(minutes * 60);
-    deadline.current = timed ? Date.now() + minutes * 60000 : null;
+    setRemaining(effectiveMinutes * 60);
+    deadline.current = timed ? Date.now() + effectiveMinutes * 60000 : null;
     setReady(false); setPhase("active");
   }
   function pause() {
@@ -95,6 +122,7 @@ export function GuidedExperiences() {
   }
   function nextCue() {
     const count = preset.cues.length;
+    if (count <= 1) return;
     setCue(i => random ? (i + 1 + Math.floor(Math.random() * (count - 1))) % count : (i + 1) % count);
   }
   async function openMusic() {
@@ -114,7 +142,7 @@ export function GuidedExperiences() {
       <View className="gap-4 rounded-3xl p-4" style={{ backgroundColor: "#190F18", borderColor: "#82425C", borderWidth: 1 }}>
         <Eyebrow>LIVE PLAY · MIDNIGHT</Eyebrow>
         <Text className="text-h2" style={{ color: "#FFF0F3" }}>Just the two of you</Text>
-        <Text style={{ color: "#DEB9C7" }}>Eight ways to make time for each other. Choose your own pace.</Text>
+        <Text style={{ color: "#DEB9C7" }}>Eight ready-made experiences, or create your own. Choose your own pace.</Text>
         {!running && phase === "setup" && <>
           <Text style={{ color: "#F4B9CC" }}>Suggested now: {experiences[suggestedIndex()].name}</Text>
           <View className="flex-row flex-wrap gap-2">
@@ -126,9 +154,40 @@ export function GuidedExperiences() {
               <Text className="text-caption" style={{ color: "#DEB9C7" }}>{item.detail}</Text>
             </Pressable>)}
           </View>
+          <Pressable accessibilityRole="radio" accessibilityState={{ checked: isCustom }} onPress={() => select(CUSTOM)}
+            className="gap-2 rounded-2xl border p-4" style={{ borderColor: isCustom ? "#EA8FAF" : "#936B58", backgroundColor: isCustom ? "#542039" : "#2B1B23" }}>
+            <Text className="text-h3" style={{ color: "#F2C6A6" }}>🎛️ Custom Studio</Text>
+            <Text style={{ color: "#DEB9C7" }}>Mix categories, build your own prompt collection and choose the order.</Text>
+          </Pressable>
+          {isCustom && <>
+            <Text style={{ color: "#FFF0F3" }}>Name your experience</Text>
+            <TextInput accessibilityLabel="Experience name" value={customName} onChangeText={v => { setCustomName(v); setReady(false); }}
+              maxLength={60} placeholder="Our night" placeholderTextColor="#B894A5" style={{ color: "#FFF0F3", borderColor: "#654054", borderWidth: 1, borderRadius: 12, padding: 12 }} />
+            <Text style={{ color: "#FFF0F3" }}>Pick any combination of categories</Text>
+            <View className="flex-row flex-wrap gap-2">{experiences.map((item, i) => chip(item.emoji + " " + item.name, customCategories.includes(i), () => toggleCategory(i)))}</View>
+            {customCategories.length > 0 && <>
+              <Text style={{ color: "#F4B9CC" }}>Category order</Text>
+              {customCategories.map((id, i) => <View key={id} className="flex-row items-center gap-2">
+                <Text className="flex-1" style={{ color: "#FFF0F3" }}>{i + 1}. {experiences[id].name}</Text>
+                <Pressable accessibilityRole="button" accessibilityLabel={"Move " + experiences[id].name + " up"} accessibilityState={{ disabled: i === 0 }} disabled={i === 0} onPress={() => moveCategory(i, -1)} className="rounded-lg border border-border px-3 py-2"><Text style={{ color: "#FFF0F3", opacity: i === 0 ? 0.4 : 1 }}>↑</Text></Pressable>
+                <Pressable accessibilityRole="button" accessibilityLabel={"Move " + experiences[id].name + " down"} accessibilityState={{ disabled: i === customCategories.length - 1 }} disabled={i === customCategories.length - 1} onPress={() => moveCategory(i, 1)} className="rounded-lg border border-border px-3 py-2"><Text style={{ color: "#FFF0F3", opacity: i === customCategories.length - 1 ? 0.4 : 1 }}>↓</Text></Pressable>
+              </View>)}
+            </>}
+            <Text style={{ color: "#FFF0F3" }}>Your own prompts (one per line)</Text>
+            <TextInput accessibilityLabel="Custom prompts" value={customText} onChangeText={v => { setCustomText(v); setReady(false); }} multiline maxLength={3000}
+              placeholder="Add your own shared activities or conversation ideas" placeholderTextColor="#B894A5" style={{ color: "#FFF0F3", borderColor: "#654054", borderWidth: 1, borderRadius: 12, padding: 12, minHeight: 100, textAlignVertical: "top" }} />
+            <Hint>{customCues.length + " prompts ready. Your own prompts are displayed after the chosen categories in ordered mode. Custom text stays in this screen's memory and is not sent to a voice service or backend."}</Hint>
+            {!customCues.length && <Hint>Select a category or add at least one prompt to begin.</Hint>}
+          </>}
           <Text style={{ color: "#FFF0F3" }}>Session mode</Text>
           <View className="flex-row flex-wrap gap-2">{chip("Timed", timed, () => { setTimed(true); setReady(false); })}{chip("Open-ended", !timed, () => { setTimed(false); setReady(false); })}</View>
-          {timed && <View className="flex-row flex-wrap gap-2">{[5, 10, 15, 20, 30, 45, 60].map(n => chip(n + " min", n === minutes, () => { setMinutes(n); setReady(false); }))}</View>}
+          {timed && <View className="flex-row flex-wrap gap-2">{[5, 10, 15, 20, 30, 45, 60].map(n => chip(n + " min", n === effectiveMinutes, () => { setMinutes(n); setCustomMinutes(""); setReady(false); }))}</View>}
+          {timed && isCustom && <>
+            <Text style={{ color: "#FFF0F3" }}>Or enter your own duration (1–180 minutes)</Text>
+            <TextInput accessibilityLabel="Custom duration in minutes" value={customMinutes} onChangeText={v => { setCustomMinutes(v.replace(/[^0-9]/g, "")); setReady(false); }} keyboardType="number-pad" maxLength={3}
+              placeholder={String(minutes)} placeholderTextColor="#B894A5" style={{ color: "#FFF0F3", borderColor: "#654054", borderWidth: 1, borderRadius: 12, padding: 12 }} />
+            {!validDuration && <Hint>Enter a whole number from 1 to 180.</Hint>}
+          </>}
           <View className="flex-row flex-wrap gap-2">{chip("Shuffle prompts", random, () => { setRandom(true); setReady(false); })}{chip("In order", !random, () => { setRandom(false); setReady(false); })}</View>
           <Text style={{ color: "#FFF0F3" }}>Text guide style</Text>
           <View className="flex-row flex-wrap gap-2">{styles.map(s => chip(s, guide === s, () => { setGuide(s); setReady(false); }))}</View>
@@ -140,12 +199,12 @@ export function GuidedExperiences() {
           <Hint>Start your own playlist in the music app. Playback is not controlled by Live Play.</Hint>
           <Hint>For two people using this device together. Both must agree before beginning; either may stop. This is a local experience, not a synchronized remote session.</Hint>
           {chip(ready ? "Both ready ✓" : "Confirm both are ready", ready, () => setReady(v => !v))}
-          <Action label="Begin experience" disabled={!ready} onPress={start} />
+          <Action label="Begin experience" disabled={!ready || !canStart} onPress={start} />
         </>}
         {running && <>
           <Text className="text-h3" style={{ color: "#FFF0F3" }}>{preset.emoji + " " + preset.name}</Text>
           <Text className="text-h1" style={{ color: "#F1A1B8" }}>{timed ? Math.floor(remaining / 60) + ":" + String(remaining % 60).padStart(2, "0") : "Your pace"}</Text>
-          {timed && <View className="h-2 overflow-hidden rounded-full" style={{ backgroundColor: "#452A39" }}><View className="h-2 rounded-full" style={{ backgroundColor: "#DE7095", width: (remaining / (minutes * 60) * 100) + "%" as `${number}%` }} /></View>}
+          {timed && <View className="h-2 overflow-hidden rounded-full" style={{ backgroundColor: "#452A39" }}><View className="h-2 rounded-full" style={{ backgroundColor: "#DE7095", width: (remaining / (effectiveMinutes * 60) * 100) + "%" as `${number}%` }} /></View>}
           {phase === "active" ? <>
             <Text style={{ color: "#F4B9CC" }}>{guide === "Gentle" ? "If you both feel like it…" : guide === "Playful" ? "A little challenge for two!" : "Your next optional prompt:"}</Text>
             <Text className="text-h5" style={{ color: "#FFF0F3" }}>{preset.cues[cue]}</Text>
