@@ -33,7 +33,7 @@ There is no demo data, subscription, advertising or payment.
 
 ## Build an Android APK on GitHub
 
-The **Android APK** workflow is started manually from GitHub Actions on the branch you want to build. Before the first build, add `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` under the repository's **Settings → Secrets and variables → Actions**. The workflow uploads an artifact named `brazenmalice-android-apk` and also creates a GitHub prerelease containing the debug APK. Download it from the successful workflow run's **Artifacts** section or the matching prerelease. It is a debug APK for testing, not a Play Store release.
+The **Android APK** workflow runs automatically when an app configuration or dependency update lands on `App`, and can also be started manually from GitHub Actions on the branch you want to build. Before the first build, add `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` under the repository's **Settings → Secrets and variables → Actions**. The workflow uploads an artifact named `brazenmalice-android-apk` and also creates a GitHub prerelease containing the debug APK. Download it from the successful workflow run's **Artifacts** section or the matching prerelease. It is a debug APK for testing, not a Play Store release.
 
 ## Test as a couple
 
@@ -50,6 +50,11 @@ The **Android APK** workflow is started manually from GitHub Actions on the bran
 - `docs/features.md`: how each feature works.
 - `docs/backend/`: backend contracts and Scott's function.
 - `docs/HISTORY.md`: product decisions.
+
+## Native runtime compatibility
+
+- The current branch upgrades to Expo SDK 57, React Native 0.86.3, Reanimated 4.5.1 and Worklets 0.10.1. Expo Doctor passes all 21 checks.
+- App version is bumped to 6.0.54 and `runtimeVersion` follows `appVersion`. This intentionally prevents older 6.0.53 native binaries from receiving incompatible Hermes/React Native OTA updates. Install the new APK before expecting the new runtime to run.
 
 ## OTA release safety
 
