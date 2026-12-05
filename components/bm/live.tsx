@@ -74,6 +74,7 @@ import {
 import { autoConnectToy, stopToy, toyReady, useToy, useToyLink } from "~/lib/bm/toy";
 import { ToyBar, ToySheet, useToySummary } from "./toy";
 import { R } from "~/lib/bm/routes";
+import { loadCoupleSettings } from "~/lib/bm/couple-experience";
 
 type SendExtra = { code?: string; label?: string; level?: number; button_id?: string };
 type SendKind = "command" | "status" | "level" | "finish" | "prompt" | "note";
@@ -182,6 +183,83 @@ function RhythmChallenge({ disabled }: { disabled: boolean }) {
     </Card>
   );
 }
+
+const PLAY_STAGE_CUES = [
+  { id: "romantic_build_up", title: "Romantic build-up and flirting", cue: "Take turns sharing a compliment, a favourite memory, or a playful invitation." },
+  { id: "kissing_affection", title: "Kissing and affection", cue: "Pause for affection. Ask what kind of closeness feels welcome right now." },
+  { id: "touch_intimacy", title: "Touch and intimacy", cue: "Talk about comfort, boundaries and what feels good. Let each person guide their own pace." },
+  { id: "position_discovery", title: "Position discovery", cue: "Choose one mutually approved idea from The Circle. Both partners must agree before moving on." },
+  { id: "pacing_speed", title: "Pacing and speed changes", cue: "Check in and decide together whether to slow down, keep the same pace or change things." },
+  { id: "edging_anticipation", title: "Edging and anticipation", cue: "Build anticipation only if both want to. Either partner can change direction or stop." },
+  { id: "intimate_suggestions", title: "Intimate activity suggestions", cue: "Choose a shared idea together. A suggestion is always optional, never an instruction." },
+  { id: "relaxation_aftercare", title: "Relaxation and aftercare", cue: "Wind down together. Offer water, reassurance, a cuddle or quiet space, and ask what each person needs." },
+];
+
+function LivePlayStages({ disabled }: { disabled: boolean }) {
+  const bm = useBM();
+  const rid = bm.relationship?.relationship_id ?? "";
+  const me = bm.session?.user.id ?? "";
+  const [settings, setSettings] = useState({ stages: PLAY_STAGE_CUES.map((s) => s.id), stageOrder: "manual" as "manual" | "random", sessionMinutes: 30 });
+  const [index, setIndex] = useState(0);
+  const [running, setRunning] = useState(false);
+  const [endsAt, setEndsAt] = useState<number | null>(null);
+  const [clock, setClock] = useState(Date.now());
+  const stages = React.useMemo(() => {
+    const selected = PLAY_STAGE_CUES.filter((s) => settings.stages.includes(s.id));
+    return settings.stageOrder === "random" ? [...selected].sort(() => Math.random() - 0.5) : selected;
+  }, [settings.stages.join("|"), settings.stageOrder]);
+  const current = stages[Math.min(index, Math.max(0, stages.length - 1))];
+  const duration = Math.max(60, Math.floor(settings.sessionMinutes * 60 / Math.max(1, stages.length)));
+  useEffect(() => {
+    if (!rid || !me) return;
+    let alive = true;
+    void loadCoupleSettings(rid, me).then((raw) => {
+      if (!alive || !raw || typeof raw !== "object") return;
+      const v = raw as { stages?: unknown; stageOrder?: unknown; sessionMinutes?: unknown };
+      setSettings({
+        stages: Array.isArray(v.stages) ? v.stages.filter((x): x is string => typeof x === "string" && PLAY_STAGE_CUES.some((s) => s.id === x)) : PLAY_STAGE_CUES.map((s) => s.id),
+        stageOrder: v.stageOrder === "random" ? "random" : "manual",
+        sessionMinutes: typeof v.sessionMinutes === "number" ? Math.min(90, Math.max(15, v.sessionMinutes)) : 30,
+      });
+    }).catch(() => undefined);
+    return () => { alive = false; };
+  }, [rid, me]);
+  useEffect(() => {
+    if (endsAt === null) return;
+    const t = setInterval(() => setClock(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [endsAt]);
+  const remaining = endsAt === null ? 0 : Math.max(0, Math.ceil((endsAt - clock) / 1000));
+  useEffect(() => { if (endsAt !== null && remaining === 0) setEndsAt(null); }, [endsAt, remaining]);
+  const next = () => {
+    if (index >= stages.length - 1) { setRunning(false); setEndsAt(null); return; }
+    setIndex((n) => n + 1);
+    setEndsAt(Date.now() + duration * 1000);
+  };
+  return (
+    <Card>
+      <Eyebrow>YOUR SELECTED LIVE PLAY</Eyebrow>
+      <View className="flex-row items-center justify-between">
+        <Text className="text-h4">Guided stages</Text>
+        <Text className="text-caption text-tertiary">{endsAt === null ? (running ? "PAUSED" : "READY") : Math.floor(remaining / 60) + ":" + String(remaining % 60).padStart(2, "0")}</Text>
+      </View>
+      {!stages.length ? <Hint>No stages selected. Choose them in Settings → Live Play & controls.</Hint> : <>
+        <Eyebrow>{running ? "STAGE " + (index + 1) + " OF " + stages.length : stages.length + " STAGES · " + settings.stageOrder.toUpperCase() + " ORDER"}</Eyebrow>
+        <Text className="text-h5">{current?.title}</Text>
+        <Text className="text-body leading-6">{current?.cue}</Text>
+        {!running ? <Action icon="Play" label={"Start " + settings.sessionMinutes + "-minute session"} disabled={disabled} onPress={() => { setIndex(0); setRunning(true); setEndsAt(Date.now() + duration * 1000); }} /> : (
+          <View className="flex-row flex-wrap gap-2">
+            <Action secondary icon={endsAt === null ? "Play" : "Pause"} label={endsAt === null ? "Resume" : "Pause"} disabled={disabled} onPress={() => setEndsAt((v) => v === null ? Date.now() + duration * 1000 : null)} />
+            <Action icon="SkipForward" label={index === stages.length - 1 ? "Finish" : "Next stage"} disabled={disabled} onPress={next} />
+            <Action danger icon="Square" label="Stop" disabled={disabled} onPress={() => { setRunning(false); setEndsAt(null); }} />
+          </View>
+        )}
+      </>}
+      <Hint>Every prompt is optional. Either partner can pause, skip or stop. Positions still require two independent yeses.</Hint>
+    </Card>
+  );
+}
+
 
 function LiveVideo({ uri }: { uri: string }) {
   const player = useVideoPlayer(uri, (p) => {
@@ -1301,7 +1379,7 @@ export function LiveScreen() {
               title={inControl ? partnerName + "’s heat" : "My heat"}
               onPick={(level) => send("level", { level })}
             />
-            <RhythmChallenge disabled={busy} />
+            <LivePlayStages disabled={busy} />
             <ToyBar
               partnerName={partnerName}
               partnerToy={toyLink.partnerToy}
