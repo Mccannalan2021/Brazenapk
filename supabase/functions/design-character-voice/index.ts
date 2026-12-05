@@ -27,7 +27,26 @@ Deno.serve(async (req) => {
   });
   const result=await response.json().catch(()=>({}));
   if(!response.ok) return Response.json({error:result?.detail?.message??result?.detail??"ElevenLabs could not design these voices."},{status:response.status,headers:cors});
-  const previews=Array.isArray(result.previews)?result.previews.filter((p:any)=>typeof p.generated_voice_id==="string").map((p:any)=>({generated_voice_id:p.generated_voice_id,audio_base_64:p.audio_base_64,media_type:p.media_type})): [];
-  if(!previews.length) return Response.json({error:"No voice previews were returned."},{status:502,headers:cors});
+  const candidates=Array.isArray(result.previews)
+    ? result.previews.filter((p:any)=>typeof p.generated_voice_id==="string"&&typeof p.audio_base_64==="string")
+    : [];
+  if(!candidates.length) return Response.json({error:"No playable voice previews were returned."},{status:502,headers:cors});
+
+  // Keep only the latest preview set for this account. Preview audio is private and short-lived.
+  const folder=`${rid}/${user.id}`;
+  const {data:oldFiles}=await admin.storage.from("bm-voice-greetings").list(folder,{limit:1000});
+  const stale=oldFiles?.filter((file)=>file.name.startsWith("preview-"))??[];
+  if(stale.length) await admin.storage.from("bm-voice-greetings").remove(stale.map((file)=>`${folder}/${file.name}`));
+
+  const previews=[];
+  for(const candidate of candidates.slice(0,3)){
+    const bytes=Uint8Array.from(atob(candidate.audio_base_64),character=>character.charCodeAt(0));
+    const path=`${folder}/preview-${crypto.randomUUID()}.mp3`;
+    const {error:uploadError}=await admin.storage.from("bm-voice-greetings").upload(path,bytes,{contentType:"audio/mpeg",upsert:false});
+    if(uploadError) return Response.json({error:"Voice preview audio could not be stored privately."},{status:500,headers:cors});
+    const {data:signed,error:signedError}=await admin.storage.from("bm-voice-greetings").createSignedUrl(path,300);
+    if(signedError||!signed?.signedUrl) return Response.json({error:"Voice preview link could not be created."},{status:500,headers:cors});
+    previews.push({generated_voice_id:candidate.generated_voice_id,preview_url:signed.signedUrl,media_type:"audio/mpeg"});
+  }
   return Response.json({previews},{headers:cors});
 });
