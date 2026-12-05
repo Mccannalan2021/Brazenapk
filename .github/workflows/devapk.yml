@@ -28,7 +28,12 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: yarn
+
+      - name: Enable the project Yarn version
+        run: |
+          corepack enable
+          corepack prepare yarn@4.19.0 --activate
+          yarn --version
 
       - name: Set up Expo and EAS
         uses: expo/expo-github-action@v8
@@ -37,7 +42,10 @@ jobs:
           token: ${{ secrets.EXPO_TOKEN }}
 
       - name: Install dependencies
-        run: corepack enable && yarn install --immutable
+        run: yarn install --immutable
+
+      - name: TypeScript check
+        run: yarn typecheck
 
       - name: Build separate Android APK
         run: eas build --platform android --profile devapk --non-interactive --wait
