@@ -114,3 +114,12 @@ Expand Preferences into granular controls:
 - Verify no voice sample, generated voice asset, intimate chat body or activity detail leaks into public storage, logs, analytics or push previews.
 - Verify notification controls work per device and respect OS permissions/quiet hours.
 - Run typecheck, lint, Expo Doctor, Android/iOS build checks and two-account end-to-end tests before release. A draft PR is not a release or deployment.
+
+## Brand logo
+
+Use the supplied heart-with-check artwork as the single brand mark:
+- App icon: square 1024 × 1024 PNG.
+- Android adaptive foreground: a separately padded square PNG so the heart/check remains inside the launcher safe zone.
+- Web favicon: a small square crop of the same artwork.
+- Keep the near-black background and the existing wine/crimson and warm-ivory mark. Do not change the app's bundle identifiers, Expo project ID, URL schemes or product name as part of this branding change.
+- After the PNG assets are added to `assets/images/`, point Expo's top-level `icon`, `android.adaptiveIcon.foregroundImage` and `web.favicon` at those files, then run a new native build. OTA updates alone do not replace already-installed native launcher icons.
