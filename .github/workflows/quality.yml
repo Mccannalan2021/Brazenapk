@@ -1,0 +1,50 @@
+name: Quality checks
+
+on:
+  push:
+    branches:
+      - "**"
+  pull_request:
+    branches:
+      - App
+
+permissions:
+  contents: read
+
+concurrency:
+  group: quality-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    name: TypeScript and lint checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Enable Yarn
+        run: corepack enable && yarn --version
+
+      - name: Prepare Draftbit dependencies
+        run: |
+          mkdir -p "$HOME/.yarn"
+          if [[ ! -e "$HOME/.yarn/patches" ]]; then
+            ln -s "$GITHUB_WORKSPACE/.yarn/patches" "$HOME/.yarn/patches"
+          fi
+          node .github/scripts/prepare-apk-build.mjs
+
+      - name: Install dependencies
+        run: yarn install --no-immutable
+
+      - name: TypeScript
+        run: yarn typecheck
+
+      - name: ESLint
+        run: yarn lint
