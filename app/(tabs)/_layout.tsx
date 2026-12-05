@@ -44,7 +44,7 @@ export default function Layout() {
               key={s.name}
               name={s.name}
               options={{
-                title: copy?.resolve(s.title) ?? s.title,
+                title: copy?.resolveNavigation(s.title) ?? s.title,
                 href: s.hidden ? null : undefined,
                 tabBarIcon: ({ color, focused }) => (
                   <View

@@ -22,6 +22,9 @@ export function GuiCopyEditorBar() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [confirmReset, setConfirmReset] = useState(false);
+  React.useEffect(() => {
+    if (!ctx?.editing) { setOpen(false); setSelected(null); setError(""); setConfirmReset(false); }
+  }, [ctx?.editing]);
   if (!ctx?.active || !ctx.ready) return null;
   const close = () => { setOpen(false); setSelected(null); setError(""); setConfirmReset(false); };
   const perform = async (operation: () => Promise<void>) => {
@@ -31,7 +34,7 @@ export function GuiCopyEditorBar() {
     catch (e) { setError(e instanceof Error ? e.message : "Could not save."); }
     finally { setBusy(false); }
   };
-  const labels = [...new Set(all ? [...GUI_COPY_CATALOG, ...TABS.map(t => t.title)] : ctx.visible())]
+  const labels = [...new Set(all ? [...GUI_COPY_CATALOG, ...TABS.map(t => t.title)] : [...ctx.visible(), ...TABS.filter(t => !t.hidden).map(t => t.title)])]
     .filter(editableGuiCopy).filter(s => !search || (s + " " + ctx.resolve(s)).toLowerCase().includes(search.toLowerCase())).sort();
   return <>
     <SafeAreaView edges={["top"]} className="bg-card border-b border-border">
