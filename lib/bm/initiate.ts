@@ -10,7 +10,7 @@ import type { Tables } from "../bm-database";
  * back) and folds a second tap within 2 minutes into the first.
  */
 export type Initiation = Tables<"bm_initiations">;
-export type InitiateType = "task" | "demand" | "penance" | "reward" | "claim";
+export type InitiateType = "task" | "demand" | "penance" | "reward" | "claim" | "custom";
 export type InitiateAnswer = "yes" | "not_now";
 
 /** How long an answer (or a wait) stays on the item's card. */
@@ -32,6 +32,18 @@ export async function initiate(itemType: InitiateType, itemId: string) {
   });
   if (error) fail(error);
   // Skips the alert email's batch hold; the every-minute cron sends it if this call fails.
+  void supabase.functions.invoke("notify-partner", { body: { journal: true } }).catch(() => undefined);
+  return data as Initiation;
+}
+
+/** Send a free-form invitation with an optional approximate time. */
+export async function createOpenInitiation(details: string, plannedAt: string | null) {
+  const { data, error } = await supabase.rpc("bm_initiate_custom", {
+    details: details.trim(),
+    planned_at: plannedAt,
+  });
+  if (error) fail(error);
+  // The database creates the partner's inbox item; this nudges the existing push sender.
   void supabase.functions.invoke("notify-partner", { body: { journal: true } }).catch(() => undefined);
   return data as Initiation;
 }
