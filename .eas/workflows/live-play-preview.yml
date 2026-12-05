@@ -1,0 +1,11 @@
+name: Publish compatible Live Play preview
+on:
+  workflow_dispatch: {}
+jobs:
+  update:
+    type: update
+    params:
+      channel: preview
+      platform: android
+      environment: preview
+      message: Live Play Midnight and Custom Studio
