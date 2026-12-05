@@ -44,8 +44,6 @@ jobs:
     concurrency:
       group: brazen-scott-ota-${{ matrix.channel }}
       cancel-in-progress: false
-    env:
-      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
       PREVIEW_SUPABASE_URL: ${{ secrets.PREVIEW_SUPABASE_URL || secrets.EXPO_PUBLIC_SUPABASE_URL }}
       PREVIEW_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.PREVIEW_SUPABASE_PUBLISHABLE_KEY || secrets.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
       PRODUCTION_SUPABASE_URL: ${{ secrets.PRODUCTION_SUPABASE_URL }}
@@ -56,11 +54,14 @@ jobs:
       OTA_MESSAGE: ${{ inputs.message || 'Brazen.Scott Android update' }}
     steps:
       - name: Check out requested release branch
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ github.ref_name }}
+          persist-credentials: false
 
       - name: Check Expo token
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         run: |
           if [[ -z "$EXPO_TOKEN" ]]; then
             echo "::error::Missing GitHub Actions secret: EXPO_TOKEN"
@@ -68,7 +69,7 @@ jobs:
           fi
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
 
@@ -87,7 +88,7 @@ jobs:
         run: yarn install --no-immutable
 
       - name: Install EAS CLI
-        run: npm install --global eas-cli
+        run: npm install --global eas-cli@28.1.1
 
       - name: Check channel-specific Supabase settings
         shell: bash
@@ -117,9 +118,13 @@ jobs:
 
       - name: Sync Supabase client settings to EAS environment
         shell: bash
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         run: |
           eas env:set --name EXPO_PUBLIC_SUPABASE_URL --value "$EXPO_PUBLIC_SUPABASE_URL" --environment "$OTA_CHANNEL" --visibility plaintext
           eas env:set --name EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY --value "$EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY" --environment "$OTA_CHANNEL" --visibility plaintext
 
       - name: Publish Android OTA update
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         run: eas update --platform android --channel "$OTA_CHANNEL" --environment "$OTA_CHANNEL" --message "$OTA_MESSAGE" --non-interactive
