@@ -95,6 +95,7 @@ module.exports = {
     ],
     ["expo-build-properties", { android: { usesCleartextTraffic: false } }],
     "./plugins/withIntifaceLoopback",
+    ["react-native-google-cast", { receiverAppId: "CC1AD845" }],
     ["expo-router", {}]
   ],
   scheme: isDevApk ? ["brazenmalice-dev", "brazenmalice", "brazenmallice"] : ["brazenmalice", "brazenmallice"],
