@@ -34,8 +34,9 @@ jobs:
     timeout-minutes: 45
     env:
       EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
-      EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL }}
-      EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
+      EXPO_PUBLIC_SUPABASE_URL: ${{ inputs.channel == 'production' && secrets.PRODUCTION_SUPABASE_URL || (inputs.channel != 'production' && (secrets.PREVIEW_SUPABASE_URL || secrets.EXPO_PUBLIC_SUPABASE_URL)) }}
+      EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ inputs.channel == 'production' && secrets.PRODUCTION_SUPABASE_PUBLISHABLE_KEY || (inputs.channel != 'production' && (secrets.PREVIEW_SUPABASE_PUBLISHABLE_KEY || secrets.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY)) }}
+      PREVIEW_SUPABASE_URL: ${{ secrets.PREVIEW_SUPABASE_URL || secrets.EXPO_PUBLIC_SUPABASE_URL }}
       OTA_CHANNEL: ${{ inputs.channel || 'preview' }}
       OTA_MESSAGE: ${{ inputs.message || 'Brazen.Scott update' }}
     steps:
@@ -73,15 +74,21 @@ jobs:
       - name: Install EAS CLI
         run: npm install --global eas-cli
 
-      - name: Check required Supabase settings
+      - name: Check channel-specific Supabase settings
         shell: bash
         run: |
-          for name in EXPO_PUBLIC_SUPABASE_URL EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY; do
-            if [[ -z "${!name}" ]]; then
-              echo "::error::Missing GitHub Actions secret: $name"
+          if [[ "$OTA_CHANNEL" == "production" ]]; then
+            [[ -n "$EXPO_PUBLIC_SUPABASE_URL" ]] || { echo "::error::Missing GitHub Actions secret: PRODUCTION_SUPABASE_URL"; exit 1; }
+            [[ -n "$PREVIEW_SUPABASE_URL" ]] || { echo "::error::Missing preview Supabase URL; configure PREVIEW_SUPABASE_URL or the existing EXPO_PUBLIC_SUPABASE_URL secret."; exit 1; }
+            [[ -n "$EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY" ]] || { echo "::error::Missing GitHub Actions secret: PRODUCTION_SUPABASE_PUBLISHABLE_KEY"; exit 1; }
+            if [[ "$EXPO_PUBLIC_SUPABASE_URL" == "$PREVIEW_SUPABASE_URL" ]]; then
+              echo "::error::Production and preview Supabase URLs must be different."
               exit 1
             fi
-          done
+          else
+            [[ -n "$EXPO_PUBLIC_SUPABASE_URL" ]] || { echo "::error::Missing GitHub Actions secret: PREVIEW_SUPABASE_URL"; exit 1; }
+            [[ -n "$EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY" ]] || { echo "::error::Missing GitHub Actions secret: PREVIEW_SUPABASE_PUBLISHABLE_KEY"; exit 1; }
+          fi
 
       - name: Verify Supabase URL and publishable key
         shell: bash
