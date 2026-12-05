@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { AppState, Modal, Pressable, TextInput, View } from "react-native";
+import * as SecureStore from "expo-secure-store";
 import { Text, Eyebrow } from "./ui";
 import { useBM } from "~/lib/bm/provider";
 import { emergencyDeadlineExit, syncDeadlineLock, verifyDeadlineCode, type DeadlineLock } from "~/lib/bm/couple-experience";
@@ -14,8 +15,19 @@ export function DeadlineLockGuard() {
 
   const check = useCallback(async () => {
     if (role !== "wife" || !bm.session?.user.id) return;
-    try { setLock(await syncDeadlineLock()); }
-    catch { /* The app remains usable if the optional backend migration is not deployed. */ }
+    try {
+      const current = await syncDeadlineLock();
+      if (current) {
+        const bypassKey = `deadline-emergency-bypass:${current.id}`;
+        const bypassed = await SecureStore.getItemAsync(bypassKey);
+        if (bypassed) {
+          setLock(null);
+          try { await emergencyDeadlineExit(); await SecureStore.deleteItemAsync(bypassKey); } catch { /* Keep the local bypass until the server can record it. */ }
+          return;
+        }
+      }
+      setLock(current);
+    } catch { /* The app remains usable if the optional backend migration is not deployed. */ }
   }, [role, bm.session?.user.id]);
 
   useEffect(() => {
@@ -40,9 +52,11 @@ export function DeadlineLockGuard() {
   };
   const emergency = async () => {
     setBusy(true);
+    const bypassKey = lock ? `deadline-emergency-bypass:${lock.id}` : "";
+    if (bypassKey) await SecureStore.setItemAsync(bypassKey, "1");
     setLock(null); setCode(""); setMessage("");
-    try { await emergencyDeadlineExit(); }
-    catch { /* Local safety exit always works, even when offline. */ }
+    try { await emergencyDeadlineExit(); if (bypassKey) await SecureStore.deleteItemAsync(bypassKey); }
+    catch { /* Local safety exit persists until the server can record it. */ }
     finally { setBusy(false); }
   };
 
