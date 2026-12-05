@@ -439,3 +439,7 @@ begin
 end;
 $$;
 
+
+-- Partner responses are never directly queryable. The SECURITY DEFINER RPC exposes only
+-- the caller's own response and a neutral proposal status.
+revoke select on public.bm_position_proposals from authenticated, anon;
