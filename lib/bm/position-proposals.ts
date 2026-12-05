@@ -25,7 +25,7 @@ export async function currentPositionProposal(): Promise<PositionProposal | null
 }
 
 export async function respondToPositionProposal(id: string, decision: "yes" | "no") {
-  return assertResult(await supabase.rpc("bm_position_proposal_respond", {
+  return assertResult(await experienceClient.rpc("bm_position_proposal_respond", {
     p_proposal_id: id,
     p_decision: decision,
   })) as { status: "pending" | "unlocked" | "declined"; message: string };
