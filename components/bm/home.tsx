@@ -424,6 +424,11 @@ export function HomeScreen() {
             label: "Send an update",
             href: to(R.alerts, { compose: "1" }),
           },
+          {
+            icon: "ClipboardCheck",
+            label: "Review requests",
+            href: R.approvals,
+          },
         ]}
       />
     </Section>
