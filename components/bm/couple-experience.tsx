@@ -6,7 +6,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { randomUUID } from "expo-crypto";
 import { Page, Heading, Text, Card, Section, Hint, ErrorBox, Action, Eyebrow } from "./ui";
 import { useBM } from "~/lib/bm/provider";
-import { generateDeadlineCode, loadCoupleSettings, saveCoupleSettings, uploadVoiceSample } from "~/lib/bm/couple-experience";
+import { createVoiceProfile, generateDeadlineCode, loadCoupleSettings, saveCoupleSettings, uploadVoiceSample } from "~/lib/bm/couple-experience";
 import LucideIcon from "~/lib/icons/LucideIcon";
 
 const STAGES = [
@@ -77,6 +77,8 @@ export function CoupleExperienceScreen() {
   const [saved, setSaved] = useState(false);
   const [deadlineCode, setDeadlineCode] = useState("");
   const [codeBusy, setCodeBusy] = useState(false);
+  const [voiceCloneConsent, setVoiceCloneConsent] = useState(false);
+  const [voiceStatus, setVoiceStatus] = useState("");
 
   useEffect(() => {
     if (!uid || !rid) return;
@@ -132,7 +134,14 @@ export function CoupleExperienceScreen() {
       const path = `${rid}/${uid}/${randomUUID()}.${ext}`;
       await uploadVoiceSample(rid, uid, path, bytes, asset.mimeType || "audio/mp4");
       update("voiceSamplePath", path);
-      Alert.alert("Voice sample uploaded", "The sample is stored privately. Voice cloning stays inactive until the voice owner explicitly approves its use and the voice service is configured.");
+      if (voiceCloneConsent) {
+        const result = await createVoiceProfile(rid, path);
+        setVoiceStatus(result.message);
+        Alert.alert("Voice setup", result.message);
+      } else {
+        setVoiceStatus("Private sample uploaded. Voice cloning is not active until you approve it here.");
+        Alert.alert("Voice sample uploaded", "Your sample is private. No voice clone was created because you have not approved cloning.");
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : "Voice sample upload failed.");
     }
@@ -185,8 +194,10 @@ export function CoupleExperienceScreen() {
             <Card className="gap-3">
               <Text className="text-body">Greeting preview: “{previewGreeting}”</Text>
               <ToggleRow label="Play a partner greeting when the app opens" value={settings.voiceGreetingEnabled} onChange={(v) => update("voiceGreetingEnabled", v)} detail="Each person controls greetings on their own device." />
+              <ToggleRow label="I confirm this is my own voice and approve cloning for private partner greetings" value={voiceCloneConsent} onChange={setVoiceCloneConsent} detail="This consent applies only to your own voice profile. Your partner must approve their own voice separately." />
               <Action label={settings.voiceSamplePath ? "Replace my voice sample" : "Upload my voice sample"} icon="Mic" secondary onPress={() => void uploadVoice()} />
-              <Hint>Only upload your own voice. The sample is private. Cloning and spoken greetings require the voice owner’s separate approval and a configured voice provider. No partner voice is activated automatically.</Hint>
+              {!!voiceStatus ? <Text className="text-caption text-muted-foreground">{voiceStatus}</Text> : null}
+              <Hint>Only upload your own voice. Samples are stored privately. The server keeps the ElevenLabs key secret-side. Provider verification may be required before a voice can be used.</Hint>
             </Card>
           </Section>
           <Section title="Notifications">
