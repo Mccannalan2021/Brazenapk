@@ -24,9 +24,13 @@ There is no demo data, subscription, advertising or payment.
 - `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` point DEVELOPMENT, STAGING and PRODUCTION at the persistent development project. Never put a service-role key in the app.
 - Web production: https://brazenmalice.quest. Staging: https://7e696bdd7e.draftbit.dev. Store builds and web publishes come from Draftbit **Publishing**; a new Publish is needed to ship changes. The GitHub Actions workflow can also build an installable Android debug APK and keep it as a downloadable artifact.
 
+## Security notes
+
+- **Leaked-password protection: accepted limitation.** Supabase's built-in leaked-password screening (Have I Been Pwned / Pwned Passwords) is available on the Pro plan and above, but this project currently uses the Free plan. This is a documented, accepted plan limitation, not a completed security control. Revisit if the Supabase organization is upgraded. Continue using the available password-strength requirements and other authentication safeguards; do not describe this feature as enabled.
+
 ## Build an Android APK on GitHub
 
-The **Android APK** workflow runs on pushes to the exported `brazenmallice-FR` branch or when started manually in GitHub Actions. Before the first build, add `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` under the repository's **Settings → Secrets and variables → Actions**. The workflow uploads `scott-ai-android-apk`; download it from the successful workflow run's **Artifacts** section. It is a debug APK for testing, not a Play Store release.
+The **Android APK** workflow is started manually from GitHub Actions on the branch you want to build. Before the first build, add `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` under the repository's **Settings → Secrets and variables → Actions**. The workflow uploads an artifact named `brazenmalice-android-apk` and also creates a GitHub prerelease containing the debug APK. Download it from the successful workflow run's **Artifacts** section or the matching prerelease. It is a debug APK for testing, not a Play Store release.
 
 ## Test as a couple
 
@@ -43,6 +47,12 @@ The **Android APK** workflow runs on pushes to the exported `brazenmallice-FR` b
 - `docs/features.md`: how each feature works.
 - `docs/backend/`: backend contracts and Scott's function.
 - `docs/HISTORY.md`: product decisions.
+
+## OTA release safety
+
+- Pushes to the `App` branch publish compatible Android updates to **preview only**.
+- Production OTA publishing is an explicit manual workflow dispatch. It requires separate `PRODUCTION_SUPABASE_URL` and `PRODUCTION_SUPABASE_PUBLISHABLE_KEY` GitHub Actions secrets, plus preview credentials, and fails closed if the production URL matches preview.
+- Do not configure production secrets with the development project's credentials. Keep production publishing blocked until the separate production Supabase project is active, migrated, and independently verified.
 
 
 ## Privacy and data safety
