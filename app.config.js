@@ -1,19 +1,32 @@
 const isDevApk = process.env.APP_VARIANT === "devapk";
-// The production Firebase registration is not valid for brazen.scott.dev.
+const devAndroidPackage = "brazen.scott.dev";
+// The production Firebase registration is not valid for the dev package.
 // Use a separately registered Firebase file if supplied by EAS; otherwise
 // build the isolated development APK without remote Android push.
-const devGoogleServices = process.env.BRAZEN_DEV_GOOGLE_SERVICES;
-const googleServicesFile = isDevApk ? devGoogleServices || undefined : "./google-services.json";
+const devGoogleServicesFile = isDevApk
+  ? (process.env.BRAZEN_DEV_GOOGLE_SERVICES_FILE ?? process.env.BRAZEN_DEV_GOOGLE_SERVICES)?.trim()
+  : undefined;
+if (devGoogleServicesFile) {
+  const fs = require("node:fs");
+  const path = require("node:path");
+  const config = JSON.parse(fs.readFileSync(path.resolve(__dirname, devGoogleServicesFile), "utf8"));
+  if (!config.client?.some(
+    client => client.client_info?.android_client_info?.package_name === devAndroidPackage
+  )) {
+    throw new Error("BRAZEN_DEV_GOOGLE_SERVICES_FILE must include a Firebase client for " + devAndroidPackage);
+  }
+}
+const googleServicesFile = isDevApk ? devGoogleServicesFile : "./google-services.json";
 
 module.exports = {
   android: {
     adaptiveIcon: {
-      foregroundImage: "./assets/images/adaptive-icon.png",
+      foregroundImage: "./assets/images/brazen-heart-check.png",
       backgroundColor: "#0D0507"
     },
     ...(googleServicesFile ? { googleServicesFile } : {}),
-    package: isDevApk ? "brazen.scott.dev" : "brazen.scott",
-    versionCode: 129,
+    package: isDevApk ? devAndroidPackage : "brazen.scott",
+    versionCode: 130,
     allowBackup: false,
     permissions: [
       "android.permission.BLUETOOTH",
@@ -28,11 +41,11 @@ module.exports = {
   },
   assetBundlePatterns: ["**/*"],
   experiments: { typedRoutes: true, tsconfigPaths: true },
-  icon: "https://v2-assets.draftbit.media/a461e2d45e/icon-2026-10-08T06:49:01.693Z.png",
+  icon: "./assets/images/brazen-heart-check.png",
   ios: {
     supportsTablet: true,
     bundleIdentifier: isDevApk ? "brazen.scott.dev" : "brazen.scott",
-    buildNumber: "129",
+    buildNumber: "130",
     usesAppleSignIn: false,
     requireFullScreen: false,
     associatedDomains: undefined,
@@ -69,6 +82,9 @@ module.exports = {
     "expo-video",
     "expo-web-browser",
     "expo-image",
+    "expo-sharing",
+    "expo-splash-screen",
+    "expo-status-bar",
     [
       "expo-image-picker",
       {
@@ -85,7 +101,7 @@ module.exports = {
   slug: "alan-man",
   splash: { image: "./assets/images/splash.png", resizeMode: "cover", backgroundColor: "#0D0507" },
   userInterfaceStyle: "automatic",
-  version: "6.0.53",
+  version: "6.0.54",
   updates: {
     url: "https://u.expo.dev/5f85ad4f-0842-4cb5-8f81-248a4c0fcab6",
     checkAutomatically: "ON_LOAD",
@@ -95,7 +111,7 @@ module.exports = {
   web: {
     bundler: "metro",
     output: "single",
-    favicon: "./assets/images/favicon.png",
+    favicon: "./assets/images/brazen-heart-check.png",
     themeColor: undefined,
     name: "Scott.AI",
     shortName: "Brazen.Scott",
@@ -110,6 +126,7 @@ module.exports = {
   locales: undefined,
   extra: {
     androidRemotePushEnabled: !!googleServicesFile,
+    ...(isDevApk && !devGoogleServicesFile ? { androidRemotePushDisabled: true } : {}),
     eas: {
       projectId: "5f85ad4f-0842-4cb5-8f81-248a4c0fcab6"
     }

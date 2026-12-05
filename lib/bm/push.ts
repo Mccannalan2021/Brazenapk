@@ -13,8 +13,10 @@ import { isAppLink } from "./routes";
  * bm_profiles.push_notifications is on, discreetly: "You have a private update.", unread count as the badge,
  * data.url "/notifications". Needs a real phone running a native build; the web app keeps the inbox only.
  */
-export const pushSupported = Platform.OS !== "web" && Device.isDevice &&
-  (Platform.OS !== "android" || Constants.expoConfig?.extra?.androidRemotePushEnabled !== false);
+const androidRemotePushDisabled =
+  Platform.OS === "android" && Constants.expoConfig?.extra?.androidRemotePushDisabled === true;
+const isNativePhone = Platform.OS !== "web" && Device.isDevice;
+export const pushSupported = isNativePhone && !androidRemotePushDisabled;
 
 // The Expo token registered for this phone in this session, so sign-out can remove it.
 let currentToken: string | null = null;
@@ -32,6 +34,8 @@ if (Platform.OS !== "web") {
 }
 
 async function deviceToken(ask: boolean): Promise<string | null> {
+  if (androidRemotePushDisabled && ask)
+    throw new Error("Phone push notifications are not configured for this Android test build.");
   if (!pushSupported) return null;
   let { status } = await Notifications.getPermissionsAsync();
   if (status !== "granted" && ask) status = (await Notifications.requestPermissionsAsync()).status;
@@ -103,7 +107,7 @@ export async function syncPushRegistration() {
 }
 
 export function setUnreadBadge(count: number) {
-  if (pushSupported) void Notifications.setBadgeCountAsync(count).catch(() => false);
+  if (isNativePhone) void Notifications.setBadgeCountAsync(count).catch(() => false);
 }
 
 function usePushTapsNative() {

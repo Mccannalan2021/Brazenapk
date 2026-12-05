@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Pressable, View } from "react-native";
+import { Platform, Pressable, View } from "react-native";
 import { router, type Href } from "expo-router";
 import {
   Action,
@@ -196,6 +196,18 @@ export function AccountRows() {
             title="House rules & economy"
             subtitle={husband ? "Rules, points, penance and pet tuning" : "The rules you live by"}
             href={R.house}
+          />
+          <MenuRow
+            icon="HeartHandshake"
+            title="Live Play & controls"
+            subtitle="Shared stages, voice setup, notifications and deadline controls"
+            href={R.coupleExperience}
+          />
+          <MenuRow
+            icon="Mic"
+            title="Voice Labs"
+            subtitle="Create AI characters, preview voices and manage partner voices"
+            href={R.voiceLabs}
           />
           <MenuRow
             icon="SlidersHorizontal"
@@ -517,7 +529,9 @@ export function PreferencesScreen() {
             <SwitchRow
               icon="Smartphone"
               title="Phone"
-              subtitle="Available in the iPhone and Android app"
+              subtitle={Platform.OS === "web"
+                ? "Available in the iPhone and Android app"
+                : "Unavailable in this build or on this device"}
               value={false}
               onChange={() => undefined}
               disabled

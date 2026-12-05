@@ -32,6 +32,13 @@ import {
 
 /** A message on its way: shown at once, dimmed, until the server has it. */
 type Pending = StrangerMessage & { failed?: boolean };
+const SCENES = [
+  { id: "hotel", label: "Hotel bar", opener: "I was beginning to think this seat was taken. Mind if I join you?" },
+  { id: "gallery", label: "Art gallery", opener: "You have been studying that painting for ages. What do you see that everyone else is missing?" },
+  { id: "bookshop", label: "Bookshop", opener: "We keep reaching for the same book. I think the universe is trying to introduce us." },
+  { id: "airport", label: "Airport lounge", opener: "Long delay, interesting company. Tell me one thing about you that your boarding pass doesn't reveal." },
+  { id: "masquerade", label: "Masquerade", opener: "I recognize your confidence, but not your face. Should I be curious or concerned?" },
+];
 
 /**
  * Chat with a stranger: the two of you play strangers who've just met, each under a nickname you
@@ -50,6 +57,9 @@ export function StrangerChatScreen() {
   const [ackError, setAckError] = useState("");
   const [acking, setAcking] = useState(false);
   const [picked, setPicked] = useState<string | null>(null);
+  const [scene, setScene] = useState(SCENES[0].id);
+  const [flirtLevel, setFlirtLevel] = useState(2);
+  const [showScene, setShowScene] = useState(true);
   const list = useRef<FlatList<StrangerMessage | Pending>>(null);
 
   const uid = bm.session?.user.id ?? null;
@@ -180,6 +190,31 @@ export function StrangerChatScreen() {
             keyboardShouldPersistTaps="handled"
             onContentSizeChange={() => list.current?.scrollToEnd({ animated: false })}
             contentContainerClassName="p-5 gap-2 w-full max-w-2xl self-center grow"
+            ListHeaderComponent={
+              <Card glow><View className="mb-3 gap-3">
+                <View className="flex-row items-center justify-between gap-2">
+                  <View className="flex-1 gap-0.5">
+                    <Eyebrow>TONIGHT’S MEET-CUTE</Eyebrow>
+                    <Text className="text-h5">Pick your opening scene</Text>
+                  </View>
+                  <Pressable onPress={() => setShowScene((v) => !v)}><Text className="text-caption text-tertiary">{showScene ? "Hide" : "Show"}</Text></Pressable>
+                </View>
+                {showScene ? (
+                  <>
+                    <View className="flex-row flex-wrap gap-2">
+                      {SCENES.map((s) => <Pressable key={s.id} onPress={() => setScene(s.id)} className={"rounded-full px-3 py-2 " + (scene === s.id ? "bg-primary" : "bg-muted")}><Text>{s.label}</Text></Pressable>)}
+                    </View>
+                    <Text className="text-caption text-muted-foreground">Flirtiness</Text>
+                    <View className="flex-row gap-2">
+                      {["Subtle", "Playful", "Bold", "Very bold"].map((label, i) => <Pressable key={label} onPress={() => setFlirtLevel(i)} className={"flex-1 items-center rounded-xl py-2 " + (flirtLevel === i ? "bg-primary" : "bg-muted")}><Text className="text-xs">{label}</Text></Pressable>)}
+                    </View>
+                    <Text className="text-body leading-6">{SCENES.find((s) => s.id === scene)?.opener}</Text>
+                    <Action label="Send this opening line" icon="Sparkles" secondary onPress={() => void send(SCENES.find((s) => s.id === scene)!.opener + (flirtLevel >= 2 ? " I have a feeling this conversation could get interesting." : ""))} />
+                    <Hint>Private role-play with your linked partner only. Either of you can pass on a scene or leave the game at any time.</Hint>
+                  </>
+                ) : null}
+              </View></Card>
+            }
             ListEmptyComponent={
               <Card glow>
                 <Eyebrow>Chat with a stranger</Eyebrow>

@@ -62,11 +62,11 @@ import {
   loadDetail,
   saveCustom,
   saveNote,
-  saveUnlock,
   unlocksFrom,
   usePositions,
 } from "~/lib/bm/positions";
 import { R, to } from "~/lib/bm/routes";
+import { currentPositionProposal, createPositionProposal, respondToPositionProposal, type PositionProposal } from "~/lib/bm/position-proposals";
 
 type Filter = "all" | "unsorted" | "wishlist" | "tried" | "matches" | "no";
 const FILTERS: Filter[] = ["all", "unsorted", "wishlist", "matches", "tried", "no"];
@@ -115,7 +115,9 @@ export function PositionsScreen() {
   const [shelf, setShelf] = useState<LibraryView | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   // Draws saved from this device show at once, before the shared notes catch up.
-  const [local, setLocal] = useState<Map<string, Unlock>>(() => new Map());
+  const [proposal, setProposal] = useState<PositionProposal | null>(null);
+  const [proposalBusy, setProposalBusy] = useState(false);
+  const [proposalMessage, setProposalMessage] = useState("");
   const listRef = useRef<FlatList<Position>>(null);
   // "?open=<id>" (from Pillow talk) opens that position's sheet.
   const params = useLocalSearchParams<{ open?: string }>();
@@ -144,13 +146,7 @@ export function PositionsScreen() {
     return m;
   }, [lib]);
 
-  const unlocks = useMemo(() => {
-    const m = unlocksFrom(rec.notes);
-    local.forEach((v, k) => {
-      if (!m.has(k)) m.set(k, v);
-    });
-    return m;
-  }, [rec.notes, local]);
+  const unlocks = useMemo(() => unlocksFrom(rec.notes), [rec.notes]);
   // The wheel waits for the unlocks too: a half-read list would offer drawn positions again.
   const circle = useMemo(
     () => (lib && rec.ready ? circleOf(lib, unlocks) : null),
@@ -191,15 +187,45 @@ export function PositionsScreen() {
     order,
     async (p) => {
       if (!rid || !uid) throw new Error("Join your partner before spinning the wheel.");
-      await saveUnlock(rid, uid, p);
+      const created = await createPositionProposal(p);
+      setProposal(created);
+      setProposalMessage("Both partners must respond before another position can be drawn.");
     },
-    (p) => {
-      setLocal((m) => new Map(m).set(p.id, { at: new Date().toISOString(), by: uid }));
-      setFresh(p.id);
-      setOpenId(p.id);
+    () => {
       void bm.refresh();
     },
   );
+
+  const refreshProposal = useCallback(async () => {
+    try {
+      const current = await currentPositionProposal();
+      setProposal(current);
+    } catch {
+      // The proposal panel stays hidden if this optional backend migration is not deployed yet.
+    }
+  }, []);
+  useFocusEffect(useCallback(() => { void refreshProposal(); }, [refreshProposal]));
+  useEffect(() => {
+    const timer = setInterval(() => { void refreshProposal(); }, 8000);
+    return () => clearInterval(timer);
+  }, [refreshProposal]);
+  const answerProposal = async (decision: "yes" | "no") => {
+    if (!proposal || proposalBusy) return;
+    setProposalBusy(true);
+    setProposalMessage("");
+    try {
+      const result = await respondToPositionProposal(proposal.id, decision);
+      setProposalMessage(result.message);
+      if (result.status === "pending") {
+        setProposal({ ...proposal, my_response: decision });
+      } else {
+        setProposal(null);
+        await Promise.all([refreshProposal(), reload(), bm.refresh()]);
+      }
+    } catch (e) {
+      setProposalMessage(errorMessage(e));
+    } finally { setProposalBusy(false); }
+  };
   const latestSpin = useRef(spin.spin);
   useEffect(() => {
     latestSpin.current = spin.spin;
@@ -346,7 +372,7 @@ export function PositionsScreen() {
                 <Action
                   label={spin.spinning ? "Spinning…" : spin.retry ? "Try again" : "Spin the wheel"}
                   icon={spin.retry ? "RefreshCw" : "Dices"}
-                  disabled={spin.spinning}
+                  disabled={spin.spinning || !!proposal}
                   onPress={spinNow}
                 />
               </View>
@@ -354,6 +380,28 @@ export function PositionsScreen() {
               <Text className="text-body text-muted-foreground text-center leading-6">
                 You’ve drawn every one. Add your own to keep the circle growing.
               </Text>
+            )}
+            {!!proposal && (
+              <View className="w-full gap-3 rounded-2xl border border-primary/40 bg-primary/10 p-4">
+                <Eyebrow>ONE POSITION AWAITING TWO YESSES</Eyebrow>
+                <Text className="text-h5">{proposal.position_name}</Text>
+                <Text className="text-caption text-muted-foreground">
+                  {proposal.my_response === "yes"
+                    ? "Your yes is saved. The next draw stays locked until your partner responds."
+                    : "Choose independently. A yes only unlocks the idea for discussion, not consent to do it."}
+                </Text>
+                {!proposal.my_response ? (
+                  <View className="flex-row gap-2">
+                    <View className="flex-1">
+                      <Action label="Interested in trying" icon="Heart" disabled={proposalBusy} onPress={() => void answerProposal("yes")} />
+                    </View>
+                    <View className="flex-1">
+                      <Action label="Not now" icon="X" secondary disabled={proposalBusy} onPress={() => void answerProposal("no")} />
+                    </View>
+                  </View>
+                ) : null}
+                <Text className="text-caption text-muted-foreground">{proposalMessage || "No next draw until both partners answer."}</Text>
+              </View>
             )}
             <ErrorBox message={spin.error} />
           </View>

@@ -1,20 +1,58 @@
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
 const configPath = require.resolve("../app.config.js");
-function config(variant, googleFile) {
+const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "brazen-firebase-"));
+const validFile = path.join(tempDir, "google-services-valid.json");
+const invalidFile = path.join(tempDir, "google-services-wrong-package.json");
+
+fs.writeFileSync(validFile, JSON.stringify({
+  client: [{ client_info: { android_client_info: { package_name: "brazen.scott.dev" } } }],
+}));
+fs.writeFileSync(invalidFile, JSON.stringify({
+  client: [{ client_info: { android_client_info: { package_name: "brazen.scott" } } }],
+}));
+
+function config(variant, googleFile, envName = "BRAZEN_DEV_GOOGLE_SERVICES_FILE") {
   if (variant) process.env.APP_VARIANT = variant; else delete process.env.APP_VARIANT;
-  if (googleFile) process.env.BRAZEN_DEV_GOOGLE_SERVICES = googleFile; else delete process.env.BRAZEN_DEV_GOOGLE_SERVICES;
+  delete process.env.BRAZEN_DEV_GOOGLE_SERVICES_FILE;
+  delete process.env.BRAZEN_DEV_GOOGLE_SERVICES;
+  if (googleFile) process.env[envName] = googleFile;
   delete require.cache[configPath];
   return require(configPath);
 }
-const production = config();
-assert.equal(production.android.package, "brazen.scott");
-assert.equal(production.android.googleServicesFile, "./google-services.json");
-assert.equal(production.extra.androidRemotePushEnabled, true);
-const dev = config("devapk");
-assert.equal(dev.android.package, "brazen.scott.dev");
-assert.equal(dev.android.googleServicesFile, undefined);
-assert.equal(dev.extra.androidRemotePushEnabled, false);
-const registered = config("devapk", "/path/to/dev-firebase.json");
-assert.equal(registered.android.googleServicesFile, "/path/to/dev-firebase.json");
-assert.equal(registered.extra.androidRemotePushEnabled, true);
-console.log("Android production and dev configuration checks passed.");
+
+try {
+  const production = config();
+  assert.equal(production.android.package, "brazen.scott");
+  assert.equal(production.android.googleServicesFile, "./google-services.json");
+  assert.equal(production.extra.androidRemotePushEnabled, true);
+  assert.equal(production.extra.androidRemotePushDisabled, undefined);
+
+  const dev = config("devapk");
+  assert.equal(dev.android.package, "brazen.scott.dev");
+  assert.equal(dev.android.googleServicesFile, undefined);
+  assert.equal(dev.extra.androidRemotePushEnabled, false);
+  assert.equal(dev.extra.androidRemotePushDisabled, true);
+
+  const registered = config("devapk", validFile);
+  assert.equal(registered.android.googleServicesFile, validFile);
+  assert.equal(registered.extra.androidRemotePushEnabled, true);
+  assert.equal(registered.extra.androidRemotePushDisabled, undefined);
+
+  const legacy = config("devapk", validFile, "BRAZEN_DEV_GOOGLE_SERVICES");
+  assert.equal(legacy.android.googleServicesFile, validFile);
+  assert.equal(legacy.extra.androidRemotePushEnabled, true);
+
+  assert.throws(
+    () => config("devapk", invalidFile),
+    /must include a Firebase client for brazen\.scott\.dev/
+  );
+  console.log("Android production and isolated dev Firebase configuration checks passed.");
+} finally {
+  delete process.env.APP_VARIANT;
+  delete process.env.BRAZEN_DEV_GOOGLE_SERVICES_FILE;
+  delete process.env.BRAZEN_DEV_GOOGLE_SERVICES;
+  fs.rmSync(tempDir, { recursive: true, force: true });
+}
