@@ -13,7 +13,7 @@ module.exports = {
     },
     ...(googleServicesFile ? { googleServicesFile } : {}),
     package: isDevApk ? "brazen.scott.dev" : "brazen.scott",
-    versionCode: 129,
+    versionCode: 130,
     allowBackup: false,
     permissions: [
       "android.permission.BLUETOOTH",
@@ -32,7 +32,7 @@ module.exports = {
   ios: {
     supportsTablet: true,
     bundleIdentifier: isDevApk ? "brazen.scott.dev" : "brazen.scott",
-    buildNumber: "129",
+    buildNumber: "130",
     usesAppleSignIn: false,
     requireFullScreen: false,
     associatedDomains: undefined,
@@ -85,7 +85,7 @@ module.exports = {
   slug: "alan-man",
   splash: { image: "./assets/images/splash.png", resizeMode: "cover", backgroundColor: "#0D0507" },
   userInterfaceStyle: "automatic",
-  version: "6.0.53",
+  version: "6.0.54",
   updates: {
     url: "https://u.expo.dev/5f85ad4f-0842-4cb5-8f81-248a4c0fcab6",
     checkAutomatically: "ON_LOAD",
