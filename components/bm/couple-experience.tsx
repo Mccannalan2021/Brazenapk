@@ -201,7 +201,7 @@ export function CoupleExperienceScreen() {
             </Card>
           </Section>
           <Section title="Notifications">
-            <Card className="gap-1">
+            <Card>
               {TOPICS.map(([key, label]) => <ToggleRow key={key} label={label} value={settings.notifications[key] !== false} onChange={(v) => update("notifications", { ...settings.notifications, [key]: v })} />)}
               <Text className="text-caption text-muted-foreground">Quiet hours (24-hour local time)</Text>
               <View className="flex-row gap-3">
@@ -212,7 +212,7 @@ export function CoupleExperienceScreen() {
             </Card>
           </Section>
           <Section title="Deadline Lockdown">
-            <Card className="gap-3">
+            <Card>
               <ToggleRow label="Enable app-only deadline keypad" value={settings.deadlineLockEnabled} onChange={(v) => update("deadlineLockEnabled", v)} detail="Requires both partners to opt in before a lock can activate." />
               <Text className="text-caption text-muted-foreground">Warning schedule: 3 hours, 2 hours and 1 hour before a deadline. The full-screen keypad is an in-app gate only, never a device lock.</Text>
               <Hint>The husband’s one-time code expires after five minutes. The locked partner always has an independent emergency exit. Both partners must enable this setting on their own accounts.</Hint>
