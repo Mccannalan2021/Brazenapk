@@ -10,7 +10,7 @@ Verified:
 - `bm_couple_preferences`, mutual position proposal and deadline lock tables exist.
 - All seven position/deadline RPCs exist; anonymous execution is denied and authenticated execution is granted.
 - `bm-voice-samples` and `bm-voice-greetings` are private storage buckets.
-- Row-level security is enabled on the new preferences table.
+- Row-level security is enabled on the new preferences table. Authenticated clients have read-only table access; their settings updates go through a key-whitelisted merge RPC so voice profile IDs, approval state and saved voice IDs remain server-managed.
 
 Do not apply this migration to the separate `Brazen malice` project or another Supabase project.
 
