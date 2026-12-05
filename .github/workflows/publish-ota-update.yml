@@ -4,7 +4,6 @@ on:
   push:
     branches:
       - App
-      - hardening/security-performance-review
     # Documentation-only commits must never publish an Android update to production.
     paths-ignore:
       - '**/*.md'
