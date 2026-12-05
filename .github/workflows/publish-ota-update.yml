@@ -1,51 +1,68 @@
-name: Publish Private APK Update
+name: Publish Android OTA Updates
 
 on:
   push:
     branches:
       - App
+    # Routine app changes publish to preview only. Production requires an explicit dispatch.
+    paths-ignore:
+      - '**/*.md'
+      - 'docs/**'
+      - 'README.md'
+      - 'AGENTS.md'
+      - 'CLAUDE.md'
+      - '.github/workflows/publish-ota-update.yml'
   workflow_dispatch:
     inputs:
       channel:
-        description: Which installed APK group should receive the update
+        description: Which Android update channel should receive this release
         required: true
         type: choice
         options:
           - preview
           - production
+          - both
         default: preview
       message:
         description: Short description of this update
         required: true
         type: string
-        default: Brazen.Scott update
+        default: Brazen.Scott Android update
 
 permissions:
   contents: read
 
-concurrency:
-  group: brazen-scott-ota-${{ inputs.channel || 'preview' }}
-  cancel-in-progress: false
-
 jobs:
   publish:
-    name: Publish compatible Brazen.Scott update
+    name: Publish Android update to ${{ matrix.channel }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        channel: ${{ github.event_name == 'push' && fromJSON('["preview"]') || (inputs.channel == 'both' && fromJSON('["preview","production"]')) || fromJSON(format('["{0}"]', inputs.channel)) }}
+    concurrency:
+      group: brazen-scott-ota-${{ matrix.channel }}
+      cancel-in-progress: false
     env:
-      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
-      EXPO_PUBLIC_SUPABASE_URL: ${{ inputs.channel == 'production' && secrets.PRODUCTION_SUPABASE_URL || (inputs.channel != 'production' && (secrets.PREVIEW_SUPABASE_URL || secrets.EXPO_PUBLIC_SUPABASE_URL)) }}
-      EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ inputs.channel == 'production' && secrets.PRODUCTION_SUPABASE_PUBLISHABLE_KEY || (inputs.channel != 'production' && (secrets.PREVIEW_SUPABASE_PUBLISHABLE_KEY || secrets.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY)) }}
       PREVIEW_SUPABASE_URL: ${{ secrets.PREVIEW_SUPABASE_URL || secrets.EXPO_PUBLIC_SUPABASE_URL }}
-      OTA_CHANNEL: ${{ inputs.channel || 'preview' }}
-      OTA_MESSAGE: ${{ inputs.message || 'Brazen.Scott update' }}
+      PREVIEW_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.PREVIEW_SUPABASE_PUBLISHABLE_KEY || secrets.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
+      PRODUCTION_SUPABASE_URL: ${{ secrets.PRODUCTION_SUPABASE_URL }}
+      PRODUCTION_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.PRODUCTION_SUPABASE_PUBLISHABLE_KEY }}
+      EXPO_PUBLIC_SUPABASE_URL: ${{ matrix.channel == 'production' && secrets.PRODUCTION_SUPABASE_URL || secrets.PREVIEW_SUPABASE_URL || secrets.EXPO_PUBLIC_SUPABASE_URL }}
+      EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ matrix.channel == 'production' && secrets.PRODUCTION_SUPABASE_PUBLISHABLE_KEY || secrets.PREVIEW_SUPABASE_PUBLISHABLE_KEY || secrets.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
+      OTA_CHANNEL: ${{ matrix.channel }}
+      OTA_MESSAGE: ${{ inputs.message || 'Brazen.Scott Android update' }}
     steps:
-      - name: Check out App branch
-        uses: actions/checkout@v4
+      - name: Check out requested release branch
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          ref: App
+          ref: ${{ github.ref_name }}
+          persist-credentials: false
 
       - name: Check Expo token
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         run: |
           if [[ -z "$EXPO_TOKEN" ]]; then
             echo "::error::Missing GitHub Actions secret: EXPO_TOKEN"
@@ -53,7 +70,7 @@ jobs:
           fi
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
 
@@ -72,22 +89,23 @@ jobs:
         run: yarn install --no-immutable
 
       - name: Install EAS CLI
-        run: npm install --global eas-cli
+        run: npm install --global eas-cli@28.1.1
 
       - name: Check channel-specific Supabase settings
         shell: bash
         run: |
           if [[ "$OTA_CHANNEL" == "production" ]]; then
-            [[ -n "$EXPO_PUBLIC_SUPABASE_URL" ]] || { echo "::error::Missing GitHub Actions secret: PRODUCTION_SUPABASE_URL"; exit 1; }
-            [[ -n "$PREVIEW_SUPABASE_URL" ]] || { echo "::error::Missing preview Supabase URL; configure PREVIEW_SUPABASE_URL or the existing EXPO_PUBLIC_SUPABASE_URL secret."; exit 1; }
-            [[ -n "$EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY" ]] || { echo "::error::Missing GitHub Actions secret: PRODUCTION_SUPABASE_PUBLISHABLE_KEY"; exit 1; }
-            if [[ "$EXPO_PUBLIC_SUPABASE_URL" == "$PREVIEW_SUPABASE_URL" ]]; then
+            [[ -n "$PRODUCTION_SUPABASE_URL" ]] || { echo "::error::Missing PRODUCTION_SUPABASE_URL. Production publishing is blocked until a separate production backend is configured."; exit 1; }
+            [[ -n "$PRODUCTION_SUPABASE_PUBLISHABLE_KEY" ]] || { echo "::error::Missing PRODUCTION_SUPABASE_PUBLISHABLE_KEY."; exit 1; }
+            [[ -n "$PREVIEW_SUPABASE_URL" ]] || { echo "::error::Missing preview Supabase URL."; exit 1; }
+            [[ -n "$PREVIEW_SUPABASE_PUBLISHABLE_KEY" ]] || { echo "::error::Missing preview Supabase publishable key."; exit 1; }
+            if [[ "$PRODUCTION_SUPABASE_URL" == "$PREVIEW_SUPABASE_URL" ]]; then
               echo "::error::Production and preview Supabase URLs must be different."
               exit 1
             fi
           else
-            [[ -n "$EXPO_PUBLIC_SUPABASE_URL" ]] || { echo "::error::Missing GitHub Actions secret: PREVIEW_SUPABASE_URL"; exit 1; }
-            [[ -n "$EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY" ]] || { echo "::error::Missing GitHub Actions secret: PREVIEW_SUPABASE_PUBLISHABLE_KEY"; exit 1; }
+            [[ -n "$EXPO_PUBLIC_SUPABASE_URL" ]] || { echo "::error::Missing preview Supabase URL."; exit 1; }
+            [[ -n "$EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY" ]] || { echo "::error::Missing preview Supabase publishable key."; exit 1; }
           fi
 
       - name: Verify Supabase URL and publishable key
@@ -101,9 +119,13 @@ jobs:
 
       - name: Sync Supabase client settings to EAS environment
         shell: bash
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         run: |
           eas env:set --name EXPO_PUBLIC_SUPABASE_URL --value "$EXPO_PUBLIC_SUPABASE_URL" --environment "$OTA_CHANNEL" --visibility plaintext
           eas env:set --name EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY --value "$EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY" --environment "$OTA_CHANNEL" --visibility plaintext
 
-      - name: Publish OTA update
-        run: eas update --channel "$OTA_CHANNEL" --environment "$OTA_CHANNEL" --message "$OTA_MESSAGE" --non-interactive
+      - name: Publish Android OTA update
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: eas update --platform android --channel "$OTA_CHANNEL" --environment "$OTA_CHANNEL" --message "$OTA_MESSAGE" --non-interactive
