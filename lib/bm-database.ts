@@ -1745,6 +1745,8 @@ export type Database = {
           id: string;
           item_id: string;
           item_title: string;
+          item_details: string;
+          planned_at: string | null;
           item_type: string;
           relationship_id: string;
         };
@@ -1758,6 +1760,8 @@ export type Database = {
           id?: string;
           item_id: string;
           item_title: string;
+          item_details?: string;
+          planned_at?: string | null;
           item_type: string;
           relationship_id: string;
         };
