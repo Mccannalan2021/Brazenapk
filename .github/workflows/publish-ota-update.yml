@@ -5,6 +5,14 @@ on:
     branches:
       - App
       - hardening/security-performance-review
+    # Documentation-only commits must never publish an Android update to production.
+    paths-ignore:
+      - '**/*.md'
+      - 'docs/**'
+      - 'README.md'
+      - 'AGENTS.md'
+      - 'CLAUDE.md'
+      - '.github/workflows/publish-ota-update.yml'
   workflow_dispatch:
     inputs:
       channel:
