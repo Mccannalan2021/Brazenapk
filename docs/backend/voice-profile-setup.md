@@ -4,13 +4,13 @@ This feature uses ElevenLabs for fictional character voice design and owner-appr
 
 ## App backend status
 
-The confirmed App backend is **BrazenMalice BE**. The database migration `20261205212407_couple_experience_voice_and_deadline_controls` has been applied and verified there.
+The confirmed App backend is **BrazenMalice BE**. The database migrations `20261205212407`, `20261205214057`, `20261205214203`, and `20261205214259` have been applied and verified there. The GUI editor and FK-index migrations are also applied.
 
 Verified:
 - `bm_couple_preferences`, mutual position proposal and deadline lock tables exist.
 - All seven position/deadline RPCs exist; anonymous execution is denied and authenticated execution is granted.
 - `bm-voice-samples` and `bm-voice-greetings` are private storage buckets.
-- Row-level security is enabled on the new preferences table. Authenticated clients have read-only table access; their settings updates go through a key-whitelisted merge RPC so voice profile IDs, approval state and saved voice IDs remain server-managed.
+- Row-level security is enabled on the new preferences table. Authenticated clients have read-only table access; their settings updates go through the key-whitelisted `bm_couple_preferences_merge` RPC so voice profile IDs, approval state and saved voice IDs remain server-managed. The RPC merges JSON patches atomically, preventing Live Play settings saves from overwriting voice profile data.
 
 Do not apply this migration to the separate `Brazen malice` project or another Supabase project.
 
