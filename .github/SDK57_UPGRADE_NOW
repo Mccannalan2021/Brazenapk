@@ -1,1 +1,3 @@
 Temporary marker to run the pinned Expo SDK 57 dependency upgrade on this feature branch. Remove after the workflow completes.
+
+Retry after adding the Expo 57 config plugins.
