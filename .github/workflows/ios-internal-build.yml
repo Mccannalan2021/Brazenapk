@@ -1,11 +1,6 @@
 name: Build Brazen.Scott iOS internal app
 
 on:
-  push:
-    branches:
-      - App
-    paths:
-      - ".github/workflows/ios-internal-build.yml"
   workflow_dispatch:
 
 permissions:
@@ -14,52 +9,7 @@ permissions:
 jobs:
   build-ios:
     name: Build installable iPhone IPA
+    if: false # iOS work is paused while Android APK is the active target.
     runs-on: ubuntu-latest
-    timeout-minutes: 45
-    env:
-      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
-      EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL }}
-      EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
     steps:
-      - name: Check out App branch
-        uses: actions/checkout@v4
-        with:
-          ref: App
-
-      - name: Check required secrets
-        shell: bash
-        run: |
-          for name in EXPO_TOKEN EXPO_PUBLIC_SUPABASE_URL EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY; do
-            if [[ -z "${!name}" ]]; then
-              echo "::error::Missing GitHub Actions secret: $name"
-              exit 1
-            fi
-          done
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22
-
-      - name: Enable Corepack
-        run: corepack enable
-
-      - name: Prepare app dependencies
-        run: node .github/scripts/prepare-apk-build.mjs
-
-      - name: Install dependencies
-        run: yarn install --no-immutable
-
-      - name: Install EAS CLI
-        run: npm install --global eas-cli
-
-      - name: Verify Expo project
-        run: eas project:info
-
-      - name: Verify Supabase environment
-        shell: bash
-        run: |
-          node -e 'const u=process.env.EXPO_PUBLIC_SUPABASE_URL; const k=process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY; if (!u || !/^https:\/\//.test(u) || !k) process.exit(1); console.log("Supabase URL and publishable key are present.")'
-
-      - name: Build iOS internal distribution IPA
-        run: eas build --platform ios --profile ios-private --non-interactive --no-wait
+      - run: echo "iOS build is intentionally paused."
