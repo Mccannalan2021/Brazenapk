@@ -63,7 +63,9 @@ function RootContent() {
   const { theme, setTheme } = useTheme();
   const [isColorSchemeLoaded, setIsColorSchemeLoaded] = React.useState(false);
 
-  const [fontsLoaded, fontError] = useFonts({
+  // Load bundled fonts in parallel, but do not hold the first screen behind font IO.
+  // React Native uses its fallback font briefly, then re-renders with the custom faces.
+  useFonts({
     Inter_300Light,
     Inter_400Regular,
     Inter_500Medium,
@@ -73,8 +75,6 @@ function RootContent() {
     PlayfairDisplay_700Bold,
     PlayfairDisplay_700Bold_Italic,
   });
-  const isLoadingFonts = !fontsLoaded && !fontError;
-
   const navigationTheme: NavigationTheme = React.useMemo(() => {
     const navigationThemeBase = isDarkColorScheme ? NavigationDarkTheme : NavigationDefaultTheme;
     const baseColors = navigationThemeBase.colors;
@@ -123,12 +123,12 @@ function RootContent() {
   }, []);
 
   React.useEffect(() => {
-    if (!isLoadingFonts) {
-      SplashScreen.hideAsync();
+    if (isColorSchemeLoaded) {
+      void SplashScreen.hideAsync();
     }
-  }, [isLoadingFonts]);
+  }, [isColorSchemeLoaded]);
 
-  if (!isColorSchemeLoaded || isLoadingFonts) {
+  if (!isColorSchemeLoaded) {
     return null;
   }
 
