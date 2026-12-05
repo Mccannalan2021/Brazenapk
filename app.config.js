@@ -8,7 +8,7 @@ const googleServicesFile = isDevApk ? devGoogleServices || undefined : "./google
 module.exports = {
   android: {
     adaptiveIcon: {
-      foregroundImage: "./assets/images/adaptive-icon.png",
+      foregroundImage: "./assets/images/brazen-heart-check.png",
       backgroundColor: "#0D0507"
     },
     ...(googleServicesFile ? { googleServicesFile } : {}),
@@ -28,7 +28,7 @@ module.exports = {
   },
   assetBundlePatterns: ["**/*"],
   experiments: { typedRoutes: true, tsconfigPaths: true },
-  icon: "https://v2-assets.draftbit.media/a461e2d45e/icon-2026-10-08T06:49:01.693Z.png",
+  icon: "./assets/images/brazen-heart-check.png",
   ios: {
     supportsTablet: true,
     bundleIdentifier: isDevApk ? "brazen.scott.dev" : "brazen.scott",
@@ -95,7 +95,7 @@ module.exports = {
   web: {
     bundler: "metro",
     output: "single",
-    favicon: "./assets/images/favicon.png",
+    favicon: "./assets/images/brazen-heart-check.png",
     themeColor: undefined,
     name: "Scott.AI",
     shortName: "Brazen.Scott",
