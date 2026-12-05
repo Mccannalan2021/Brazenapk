@@ -443,3 +443,8 @@ $$;
 -- Partner responses are never directly queryable. The SECURITY DEFINER RPC exposes only
 -- the caller's own response and a neutral proposal status.
 revoke select on public.bm_position_proposals from authenticated, anon;
+
+insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types)
+values('bm-voice-greetings','bm-voice-greetings',false,5242880,array['audio/mpeg'])
+on conflict(id) do update set public=false,file_size_limit=excluded.file_size_limit,allowed_mime_types=excluded.allowed_mime_types;
+-- No authenticated storage policies are granted for this bucket. Only the Edge Function service role writes/reads it.
