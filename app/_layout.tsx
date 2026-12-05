@@ -33,6 +33,8 @@ import { WebPortalContext } from "@/components/WebPortalContext";
 
 import { QueryClientProvider } from "@tanstack/react-query";
 import { BMProvider } from "@/lib/bm/provider";
+import { GuiCopyProvider } from "@/lib/bm/gui-copy";
+import { GuiCopyEditorBar } from "@/components/bm/gui-copy-editor";
 import { queryClient } from "@/lib/bm/query";
 import { usePushTaps } from "@/lib/bm/push";
 import { installDiagnostics } from "@/lib/bm/diagnostics";
@@ -143,7 +145,9 @@ function RootContent() {
         <StatusBar style={isDarkColorScheme ? "light" : "dark"} />
         <QueryClientProvider client={queryClient}>
           <BMProvider>
+          <GuiCopyProvider>
           <View className="flex-1">
+            <GuiCopyEditorBar />
             <Stack
               screenOptions={{
                 headerShown: false,
@@ -174,6 +178,7 @@ function RootContent() {
             <PartnerGreeting />
             <UnreadBadge />
           </View>
+          </GuiCopyProvider>
           </BMProvider>
         </QueryClientProvider>
         {
