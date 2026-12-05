@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
-import { View } from "react-native";
-import { SmallButton, Text, formatWhen, useAction } from "./ui";
+import { Platform, Pressable, View } from "react-native";
+import * as Notifications from "expo-notifications";
+import { Action, Field, Hint, Sheet, SmallButton, Text, formatWhen, useAction } from "./ui";
 import LucideIcon from "~/lib/icons/LucideIcon";
 import { useBM } from "~/lib/bm/provider";
 import { useData, useInvalidate } from "~/lib/bm/data";
@@ -13,8 +14,11 @@ import {
   answerInitiation,
   initiate,
   latestFor,
+  createOpenInitiation,
 } from "~/lib/bm/initiate";
 import type { Tables } from "~/lib/bm-database";
+import { R } from "~/lib/bm/routes";
+import { useInvalidate } from "~/lib/bm/data";
 
 /** A second tap this soon is folded into the first by the server, so the button rests. */
 const RESEND_AFTER_MS = 2 * 60 * 1000;
@@ -176,6 +180,131 @@ export function InitiateAnswerPanel({
         </View>
       )}
       {!!a.error && <Text className="text-caption leading-5 text-destructive">{a.error}</Text>}
+    </View>
+  );
+}
+
+
+/** Free-form invitation: say exactly what you'd like to suggest, with an optional rough time. */
+export function OpenInitiationComposer() {
+  const bm = useBM();
+  const invalidate = useInvalidate();
+  const action = useAction();
+  const [open, setOpen] = useState(false);
+  const [details, setDetails] = useState("");
+  const [date, setDate] = useState("");
+  const [time, setTime] = useState("");
+  const [alarm, setAlarm] = useState(true);
+  const [alarmNote, setAlarmNote] = useState("");
+
+  const send = () => void action.run(async () => {
+    const clean = details.trim();
+    if (!clean) throw new Error("Write what you'd like to suggest first.");
+    if (!!date !== !!time) throw new Error("Add both a date and a time, or leave both blank.");
+    let plannedAt: string | null = null;
+    if (date && time) {
+      if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(date) || !/^([01]\\d|2[0-3]):[0-5]\\d$/.test(time))
+        throw new Error("Use a date like 2026-12-04 and a time like 19:30.");
+      const planned = new Date(date + "T" + time + ":00");
+      if (!Number.isFinite(planned.getTime()) || planned.getTime() <= Date.now())
+        throw new Error("Choose an approximate time in the future.");
+      if (planned.getTime() > Date.now() + 90 * 24 * 60 * 60 * 1000)
+        throw new Error("Keep the suggested time within the next 90 days.");
+      plannedAt = planned.toISOString();
+    }
+    await createOpenInitiation(clean, plannedAt);
+    await invalidate("initiations", "notifications", "unread");
+    setOpen(false);
+    setDetails("");
+    setDate("");
+    setTime("");
+    setAlarmNote("");
+    if (plannedAt && alarm) {
+      try {
+        let permission = await Notifications.getPermissionsAsync();
+        if (permission.status !== "granted")
+          permission = await Notifications.requestPermissionsAsync();
+        if (permission.status !== "granted") {
+          setAlarmNote("Invitation sent. Notifications are off, so this phone could not set its alarm.");
+          return;
+        }
+        if (Platform.OS === "android") {
+          await Notifications.setNotificationChannelAsync("initiation-deadlines", {
+            name: "Plan reminders",
+            importance: Notifications.AndroidImportance.MAX,
+            sound: "default",
+            vibrationPattern: [0, 300, 150, 300],
+          });
+        }
+        await Notifications.scheduleNotificationAsync({
+          content: {
+            title: "Your planned time is coming up",
+            body: "A reminder you set for a shared plan.",
+            sound: "default",
+            data: { url: R.notifications },
+          },
+          trigger: {
+            type: Notifications.SchedulableTriggerInputTypes.DATE,
+            date: new Date(plannedAt),
+            ...(Platform.OS === "android" ? { channelId: "initiation-deadlines" } : {}),
+          },
+        });
+        setAlarmNote("Invitation sent and this phone has an alarm set.");
+      } catch {
+        setAlarmNote("Invitation sent, but this phone couldn't schedule the alarm. Check notification permissions.");
+      }
+    }
+  });
+
+  if (!bm.relationship?.partner_joined) return null;
+  return (
+    <View className="gap-2">
+      <Action label="Write an open-ended invitation" icon="Send" secondary onPress={() => setOpen(true)} />
+      {!!alarmNote && <Hint>{alarmNote}</Hint>}
+      <Sheet open={open} onClose={() => setOpen(false)} eyebrow="A new idea, together" title="What would you like to suggest?">
+        <View className="gap-4">
+          <Hint>Write it in your own words. Your partner gets the full message and can say Yes or Not now. A suggested time is only a rough plan, never pressure or automatic consent.</Hint>
+          <Field
+            label="Your invitation"
+            value={details}
+            onChange={setDetails}
+            multiline
+            maxLength={2000}
+            placeholder="Tell your partner exactly what you'd like to try or do together…"
+          />
+          <View className="gap-2">
+            <Text className="text-h6 text-foreground">Approximate time (optional)</Text>
+            <View className="flex-row gap-3">
+              <View className="flex-1">
+                <Field label="Date" value={date} onChange={setDate} maxLength={10} placeholder="YYYY-MM-DD" />
+              </View>
+              <View className="flex-1">
+                <Field label="Time" value={time} onChange={setTime} maxLength={5} placeholder="HH:MM" />
+              </View>
+            </View>
+            <Hint>Use your local time. Leave both blank if you'd rather keep it open.</Hint>
+          </View>
+          {!!date && !!time && (
+            <Pressable
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: alarm }}
+              onPress={() => setAlarm(!alarm)}
+              className="flex-row items-center gap-3 rounded-2xl border border-border bg-card p-3"
+            >
+              <LucideIcon name={alarm ? "CheckSquare" : "Square"} className="h-5 w-5 text-primary" />
+              <View className="flex-1 gap-0.5">
+                <Text className="text-body text-foreground">Set an alarm on this phone</Text>
+                <Text className="text-caption text-muted-foreground">A sound reminder at the suggested time. You can dismiss it.</Text>
+              </View>
+            </Pressable>
+          )}
+          {!!action.error && <Text className="text-caption text-destructive">{action.error}</Text>}
+          <View className="flex-row flex-wrap gap-2">
+            <Action label={action.busy ? "Sending…" : "Send to my partner"} icon="Send" disabled={action.busy || !details.trim()} onPress={send} />
+            <Action label="Cancel" secondary disabled={action.busy} onPress={() => setOpen(false)} />
+          </View>
+        </View>
+      </Sheet>
     </View>
   );
 }
