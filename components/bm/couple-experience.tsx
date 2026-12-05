@@ -208,8 +208,8 @@ export function CoupleExperienceScreen() {
               <ToggleRow label="Play a partner greeting when the app opens" value={settings.voiceGreetingEnabled} onChange={(v) => update("voiceGreetingEnabled", v)} detail="Each person controls greetings on their own device." />
               <ToggleRow label="I confirm this is my own voice and approve cloning for private partner greetings" value={voiceCloneConsent} onChange={setVoiceCloneConsent} detail="This consent applies only to your own voice profile. Your partner must approve their own voice separately." />
               <Action label={settings.voiceSamplePath ? "Replace my voice sample" : "Upload my voice sample"} icon="Mic" secondary onPress={() => void uploadVoice()} />
-              {Boolean(settings.voiceSamplePath) ? <Action label={voiceDeleteBusy ? "Deleting…" : "Delete my voice profile and sample"} icon="Trash2" danger disabled={voiceDeleteBusy} onPress={() => Alert.alert("Delete your voice profile?", "This permanently removes your voice clone and uploaded sample from the connected services.", [{ text: "Cancel", style: "cancel" }, { text: "Delete", style: "destructive", onPress: () => void deleteVoice() }])} /> : null}
-              {Boolean(voiceStatus) ? <Text className="text-caption text-muted-foreground">{voiceStatus}</Text> : null}
+              {settings.voiceSamplePath ? <Action label={voiceDeleteBusy ? "Deleting…" : "Delete my voice profile and sample"} icon="Trash2" danger disabled={voiceDeleteBusy} onPress={() => Alert.alert("Delete your voice profile?", "This permanently removes your voice clone and uploaded sample from the connected services.", [{ text: "Cancel", style: "cancel" }, { text: "Delete", style: "destructive", onPress: () => void deleteVoice() }])} /> : null}
+              {voiceStatus ? <Text className="text-caption text-muted-foreground">{voiceStatus}</Text> : null}
               <Hint>Only upload your own voice. For a good Instant Voice Clone, use a clean 1–2 minute sample with no music, other speakers or background noise. Samples are stored privately. Provider verification may be required before a voice can be used.</Hint>
             </Card>
           </Section>
@@ -230,7 +230,7 @@ export function CoupleExperienceScreen() {
               <Text className="text-caption text-muted-foreground">Warning schedule: 3 hours, 2 hours and 1 hour before a deadline. The full-screen keypad is an in-app gate only, never a device lock.</Text>
               <Hint>The husband’s one-time code expires after five minutes. The locked partner always has an independent emergency exit. Both partners must enable this setting on their own accounts.</Hint>
               {role === "husband" ? <Action label={codeBusy ? "Generating…" : "Generate wife's one-time unlock code"} icon="KeyRound" secondary disabled={codeBusy || !settings.deadlineLockEnabled} onPress={() => void createUnlockCode()} /> : null}
-              {Boolean(deadlineCode) ? <View className="items-center gap-2 rounded-2xl border border-primary/40 bg-background p-4"><Eyebrow>ONE-TIME CODE · 5 MINUTES</Eyebrow><Text className="text-h1 tracking-[8px]">{deadlineCode}</Text><Text className="text-caption text-muted-foreground">Share this privately with your partner. It works once and then expires.</Text></View> : null}
+              {deadlineCode ? <View className="items-center gap-2 rounded-2xl border border-primary/40 bg-background p-4"><Eyebrow>ONE-TIME CODE · 5 MINUTES</Eyebrow><Text className="text-h1 tracking-[8px]">{deadlineCode}</Text><Text className="text-caption text-muted-foreground">Share this privately with your partner. It works once and then expires.</Text></View> : null}
             </Card>
           </Section>
           <Action label={saving ? "Saving…" : saved ? "Saved" : "Save my settings"} icon="Save" disabled={saving || loading} onPress={() => void save()} />
