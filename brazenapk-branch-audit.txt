@@ -1,0 +1,199 @@
+BRAZENAPK - FULL BRANCH AUDIT
+Date: 2026-12-05
+Repo: Mccannalan2021/Brazenapk
+Method: GitHub API (branches, compare, PRs, workflow runs) plus a static read of
+the App branch. Nothing was built, run or deployed. Live Supabase/Expo state,
+secret values, branch protection and device behaviour were NOT verified.
+
+=====================================================================
+1. OVERALL FINDINGS (priority order)
+=====================================================================
+
+HIGH
+H1. Exposed legacy Supabase service_role key still not rotated.
+    App:AGENTS.md:78 and CLAUDE.md:78 state: "the exposed legacy service_role
+    key still needs rotating" ("no open task"). If that key ever appeared in
+    git history or a client bundle, treat it as compromised: rotate it in
+    Supabase, then purge/verify history. Rotation is an operator action.
+
+H2. google-services.json (Firebase API key, project brazen-c1bbb, package
+    brazen.scott) is committed on App. Firebase client keys are not secret by
+    design, but the key must be restricted (package name + SHA-1, API
+    restrictions) in Google Cloud. Verify restrictions. Dev APK build
+    (devapk) was changed on several branches to isolate Firebase config; the
+    fix is not on App yet (see codex/fix-dev-apk-build).
+
+H3. Workflows run branch code with secrets and ignore the lockfile.
+    All EAS workflows (App and main) check out code and run
+    prepare-apk-build.mjs plus "yarn install --no-immutable" with EXPO_TOKEN
+    and Supabase values in env. Anyone able to push to App can exfiltrate
+    them. Also non-reproducible installs (lockfile can change in CI; this
+    caused OTA Insights run 47544564759 to fail on immutable install).
+    Fix: --immutable (commit a correct lockfile), branch protection on App,
+    required reviewers via GitHub "environment" for production jobs.
+
+H4. Release actions fire automatically.
+    On App: publish-ota-update.yml publishes on every push to App (and on
+    hardening/security-performance-review); android-release.yml and
+    android-ota-insights.yml also have push triggers on App. Pushes are
+    effectively production/preview releases. Same Supabase values are written
+    to both preview and production EAS environments (per README), so
+    dev/preview/prod are not separated. PR #12 proposes separation (draft,
+    unmerged).
+
+MEDIUM
+M1. main and App have NO common ancestry ("No common ancestor"). All
+    feature branches descend from App (merge bases 24f6e63 / d25d2d9). main
+    holds only README + two workflows. The main copies of workflows check out
+    ref: App, and the main OTA workflow does not set the Supabase
+    EXPO_PUBLIC_* variables (App's copy does) - the two have drifted.
+    Push triggers in main's copy have no effect for App pushes.
+M2. Unpinned tooling: "npm install -g eas-cli" (no version), actions pinned
+    by tag (@v4) not SHA.
+M3. Android build quota exhausted (Release run 47477020214, Dev APK run
+    47540348142). Operator must check Expo billing before retrying.
+M4. iOS internal build failed (run 47537923348): no internal-distribution
+    credentials in non-interactive mode; encryption info needs review in App
+    Store Connect.
+M5. Branch sprawl: 19 branches; 5 near-duplicate Live Play branches, 3
+    merged "Initial plan" Copilot branches, a stale SDK branch. Consolidate.
+M6. google-services/Firebase, Supabase schema: 179 authenticated-callable
+    SECURITY DEFINER functions reported by the advisor
+    (App:docs/security-performance-review.md). Review remaining grants/RLS in
+    a test project.
+
+LOW
+L1. inputs.profile is interpolated into run: (choice-validated, but pass via
+    env for hygiene).
+L2. No branch protection is reported (every branch "protected: false").
+L3. README on main is accurate to the workflows but cites commit hashes
+    (1881b63, 3759b2d) that predate the current main (02480db).
+
+=====================================================================
+2. BRANCH-BY-BRANCH
+=====================================================================
+"vs App" = commits ahead/behind App. Last commit times are 2026-12-05 UTC
+unless stated. CI = latest known workflow result.
+
+main (02480db)  PR #13/#14/#15 merged
+  README + android-release.yml + publish-ota-update.yml only. No app code,
+  no tests. Android Release run 47548335564 failed on old commit (no jobs;
+  fixed by removing a stray line). No ancestry with App. See H3, H4, M1, M2.
+  Status: OK as docs/ops branch; workflows need hardening.
+
+App (3759b2d)  "Security and performance hardening"
+  The production app branch (321 files; Expo/React Native, Supabase,
+  nativewind). Hardening quality gates (typecheck + lint) PASSED, run
+  47555335067. Contains 8 workflows (android-apk, ota-insights, release,
+  devapk, hardening-quality, ios-internal, publish-ota, web-preview).
+  Issues: H1, H2, H3, H4, M6. android-apk.yml has contents: write.
+  Status: builds typecheck/lint clean; release process unsafe (H3/H4).
+
+arcade-mode-main-app (36dafa6)  PR #2 MERGED into App
+  ahead 51 / behind 12 vs App, 25 files. Last: "Document Arcade mode in
+  What's new". Already merged; stale. Safe to delete after confirming PR #2
+  content is in App.
+
+hardening/security-performance-review (d437548)  PR #3 MERGED
+  ahead 18 / behind 11, 10 files. Quality gates eventually green (earlier runs
+  failed/cancelled). Still listed as an OTA push-trigger branch in
+  publish-ota-update.yml, so a push here publishes an update. Delete the
+  branch and remove the trigger.
+
+upgrade/sdk57-hermes-fix (d25d2d9, 2026-12-03)
+  ahead 0 / behind 12 vs App: fully contained in App. Stale. Delete.
+
+codex/fix-dev-apk-build (e9ecfe0)
+  ahead 1 / behind 11, 4 files. "Fix Android dev APK build". No PR. Based on
+  older 24f6e63. Needed for H2/devapk Firebase isolation; open a PR to App
+  or confirm it is superseded by feature/husband-gui-text-editor (which
+  carries a similar "Fix dev APK Firebase mismatch").
+
+feature/couple-workflow-redesign (722db06)  PR #1 OPEN (draft)
+  ahead 50 / behind 12, 25 files. Latest: "fix(android): isolate Firebase
+  configuration for the dev APK". Brazen Dev APK run 47540348142 FAILED
+  (Android build quota exhausted - not a code fault). Draft since start;
+  scope is large and overlaps arcade-mode (same merge base d25d2d9).
+
+feature/husband-gui-text-editor (a2ce75c)  PR #6 OPEN (draft)
+  ahead 4 / behind 11, 24 files. GUI editor checks: static copy test passed,
+  TYPECHECK FAILED (computed percentage width in components/bm/home.tsx,
+  run 47512684481). Fix typed width, keep progress calculation, rerun.
+
+feature/couple-live-play-lockdown-spec (4ff1075)  PR #4 OPEN (draft)
+  ahead 3 / behind 11, 1 file. Docs/spec only ("make peak phase optional").
+  Low risk.
+
+feature/implement-couple-live-play-lockdown (af9678f)  PR #5 CLOSED
+feature/implement-couple-live-play-lockdown-final2 (af9678f)  PR #8 CLOSED
+feature/implement-couple-live-play-lockdown-final (d425128)  PR #7 CLOSED
+feature/implement-couple-live-play-lockdown-release (8c1e637)  PR #9 CLOSED
+  All superseded; checks failed (many failing runs on the first branch).
+  -release and -reviewed point to the SAME commit 8c1e637; -lockdown and
+  -final2 point to the SAME commit af9678f. Delete all four.
+
+feature/implement-couple-live-play-lockdown-reviewed (8c1e637)  PR #10 OPEN (draft)
+  ahead 65 / behind 11, 24 files. Feature branch checks PASSED (run
+  47488747153). The only Live Play candidate to keep. PR lists remaining
+  work: archive completion and notification delivery; two-account testing
+  and backend deploy still outstanding.
+
+feature/voice-labs (1475f6d)  PR #11 OPEN (draft)
+  ahead 73 / behind 11, 28 files. Feature branch checks FAILED (run
+  47489218704): unknown icon "Mic2" in components/bm/settings.tsx and three
+  unsupported Card.className props in components/bm/voice-labs.tsx. Fix on
+  branch preserving spacing. Backend config/deploy and two-account testing
+  outstanding. Has 73 commits ahead - likely includes Live Play history;
+  rebase/ancestry should be checked before merge.
+
+privacy-data-safety-hardening (bfedbc3)  PR #12 OPEN (draft)
+  ahead 8 / behind 11, 4 files. Privacy docs + OTA environment separation.
+  DRAFT, NOT READY TO PUBLISH: operator/legal must verify identity/contact
+  details, provider terms, data inventory, retention, deletion. No legal or
+  privacy compliance is claimed. Review its workflow changes against the
+  current App workflows before use; it addresses H4.
+
+copilot/audit-repository-fixes (e7118ef)  PR #13 MERGED
+copilot/audit-fix-ci-issues (8918187)  PR #14 MERGED
+copilot/fix-repo-controlled-code-issues (98362af)  PR #15 MERGED
+  Docs-only audit branches; all merged into main (0 ahead). Delete.
+
+=====================================================================
+3. CI SUMMARY (latest relevant runs)
+=====================================================================
+ App quality gates ...................... PASS  (47555335067)
+ App OTA publish ........................ PASS  (several)
+ App OTA Insights ....................... earlier FAIL (immutable install),
+                                          later PASS (47553136942)
+ Live Play -reviewed .................... PASS  (47488747153)
+ Voice Labs ............................. FAIL  typecheck (47489218704)
+ GUI editor ............................. FAIL  typecheck (47512684481)
+ Dev APK (couple-workflow-redesign) ..... FAIL  build quota (47540348142)
+ iOS internal ........................... FAIL  credentials (47537923348)
+ main Android Release ................... FAIL  old commit, no jobs
+                                          (47548335564); not re-run
+ Other Live Play branches ............... FAIL / superseded
+
+=====================================================================
+4. RECOMMENDED ACTIONS
+=====================================================================
+ 1. Rotate the legacy Supabase service_role key; verify Firebase key
+    restrictions (H1, H2).
+ 2. Enable branch protection on App and main; require PR + checks.
+ 3. Switch workflows to "yarn install --immutable"; use GitHub
+    environments with required reviewers for production; remove push
+    triggers that publish releases; pin eas-cli and actions (H3, H4, M2).
+ 4. Separate preview/production Supabase + EAS env values (PR #12 review).
+ 5. Fix typecheck on feature/voice-labs and feature/husband-gui-text-editor.
+ 6. Keep one Live Play branch (-reviewed). Delete duplicates and merged or
+    stale branches: arcade-mode-main-app, upgrade/sdk57-hermes-fix,
+    hardening/security-performance-review, copilot/* (3), Live Play
+    lockdown / -final / -final2 / -release.
+ 7. Decide whether codex/fix-dev-apk-build is superseded; PR or delete.
+ 8. Operator: resolve Expo build quota/billing and iOS signing before
+    retrying builds.
+ 9. Run two-account tests and backend deploys in a non-production Supabase
+    project before releasing Voice Labs / Live Play.
+
+Limitations: static review only; file counts are from GitHub compare; the
+secret scan was a keyword/pattern search of App HEAD, not of full history.
