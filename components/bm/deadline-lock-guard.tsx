@@ -40,8 +40,9 @@ export function DeadlineLockGuard() {
   };
   const emergency = async () => {
     setBusy(true);
-    try { await emergencyDeadlineExit(); setLock(null); setCode(""); setMessage(""); }
-    catch (e) { setMessage(e instanceof Error ? e.message : "Emergency exit failed. Please retry."); }
+    setLock(null); setCode(""); setMessage("");
+    try { await emergencyDeadlineExit(); }
+    catch { /* Local safety exit always works, even when offline. */ }
     finally { setBusy(false); }
   };
 
