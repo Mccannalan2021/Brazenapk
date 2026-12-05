@@ -6,7 +6,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { randomUUID } from "expo-crypto";
 import { Page, Heading, Text, Card, Section, Hint, ErrorBox, Action, Eyebrow } from "./ui";
 import { useBM } from "~/lib/bm/provider";
-import { createVoiceProfile, generateDeadlineCode, loadCoupleSettings, saveCoupleSettings, uploadVoiceSample } from "~/lib/bm/couple-experience";
+import { createVoiceProfile, deleteOwnVoiceProfile, generateDeadlineCode, loadCoupleSettings, saveCoupleSettings, uploadVoiceSample } from "~/lib/bm/couple-experience";
 import LucideIcon from "~/lib/icons/LucideIcon";
 
 const STAGES = [
@@ -79,6 +79,7 @@ export function CoupleExperienceScreen() {
   const [codeBusy, setCodeBusy] = useState(false);
   const [voiceCloneConsent, setVoiceCloneConsent] = useState(false);
   const [voiceStatus, setVoiceStatus] = useState("");
+  const [voiceDeleteBusy, setVoiceDeleteBusy] = useState(false);
 
   useEffect(() => {
     if (!uid || !rid) return;
@@ -148,6 +149,16 @@ export function CoupleExperienceScreen() {
   };
 
   const previewGreeting = role === "husband" ? "Hello, wife." : "Hello, husband.";
+  const deleteVoice = async () => {
+    setVoiceDeleteBusy(true); setError("");
+    try {
+      await deleteOwnVoiceProfile(rid);
+      update("voiceSamplePath", "");
+      setVoiceStatus("Your voice profile and private sample were deleted.");
+    } catch (e) { setError(e instanceof Error ? e.message : "Could not delete your voice profile."); }
+    finally { setVoiceDeleteBusy(false); }
+  };
+
   const createUnlockCode = async () => {
     setCodeBusy(true); setError(""); setDeadlineCode("");
     try { setDeadlineCode(await generateDeadlineCode()); }
@@ -196,6 +207,7 @@ export function CoupleExperienceScreen() {
               <ToggleRow label="Play a partner greeting when the app opens" value={settings.voiceGreetingEnabled} onChange={(v) => update("voiceGreetingEnabled", v)} detail="Each person controls greetings on their own device." />
               <ToggleRow label="I confirm this is my own voice and approve cloning for private partner greetings" value={voiceCloneConsent} onChange={setVoiceCloneConsent} detail="This consent applies only to your own voice profile. Your partner must approve their own voice separately." />
               <Action label={settings.voiceSamplePath ? "Replace my voice sample" : "Upload my voice sample"} icon="Mic" secondary onPress={() => void uploadVoice()} />
+              {!!settings.voiceSamplePath ? <Action label={voiceDeleteBusy ? "Deleting…" : "Delete my voice profile and sample"} icon="Trash2" danger disabled={voiceDeleteBusy} onPress={() => Alert.alert("Delete your voice profile?", "This permanently removes your voice clone and uploaded sample from the connected services.", [{ text: "Cancel", style: "cancel" }, { text: "Delete", style: "destructive", onPress: () => void deleteVoice() }])} /> : null}
               {!!voiceStatus ? <Text className="text-caption text-muted-foreground">{voiceStatus}</Text> : null}
               <Hint>Only upload your own voice. Samples are stored privately. The server keeps the ElevenLabs key secret-side. Provider verification may be required before a voice can be used.</Hint>
             </Card>
