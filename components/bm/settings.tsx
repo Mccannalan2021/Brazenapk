@@ -1,5 +1,6 @@
+import { useGuiCopy } from "~/lib/bm/gui-copy";
 import React, { useEffect, useState } from "react";
-import { Pressable, View } from "react-native";
+import { Platform, Pressable, View } from "react-native";
 import { router, type Href } from "expo-router";
 import {
   Action,
@@ -38,6 +39,7 @@ import {
 } from "~/lib/bm/push";
 import { R, to } from "~/lib/bm/routes";
 import { DeveloperSection } from "./developer";
+import { GuiCopyPreferences } from "./gui-copy-editor";
 import { HOST_NAME } from "~/lib/bm/host-name";
 import { usePowersSwitch } from "~/lib/bm/powers";
 import { forgetMemories, usePersona } from "~/lib/bm/persona";
@@ -401,6 +403,7 @@ function ScottPowersSection() {
 
 /** Notifications and appearance. Every switch saves the moment it flips. */
 export function PreferencesScreen() {
+  const copy = useGuiCopy();
   const bm = useBM();
   const { theme, setTheme } = useTheme();
   const { setColorScheme } = useColorScheme();
@@ -478,10 +481,10 @@ export function PreferencesScreen() {
   const reachable = push || email;
   return (
     <Page>
-      <Heading title="Preferences" subtitle="Turn-ons & turn-offs. For the app, anyway." />
+      <Heading title={copy?.resolve("Preferences") ?? "Preferences"} subtitle="Turn-ons & turn-offs. For the app, anyway." />
       <ErrorBox message={error} />
 
-      <Section title="Interface">
+      <Section title={copy?.resolve("Interface") ?? "Interface"}>
         <MenuGroup>
           <SwitchRow
             icon="Gamepad2"
@@ -494,6 +497,8 @@ export function PreferencesScreen() {
         </MenuGroup>
         <Hint>This preference is saved to your account. Your partner chooses independently. All relationship data remains shared.</Hint>
       </Section>
+
+      <GuiCopyPreferences />
 
       <Section title="How we reach you">
         <MenuGroup>
@@ -514,7 +519,11 @@ export function PreferencesScreen() {
             <SwitchRow
               icon="Smartphone"
               title="Phone"
-              subtitle="Available in the iPhone and Android app"
+              subtitle={
+                Platform.OS === "web"
+                  ? "Available in the iPhone and Android app"
+                  : "Unavailable in this build or on this device"
+              }
               value={false}
               onChange={() => undefined}
               disabled

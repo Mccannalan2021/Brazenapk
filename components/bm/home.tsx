@@ -1,3 +1,4 @@
+import { useGuiCopy } from "~/lib/bm/gui-copy";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
@@ -43,6 +44,7 @@ import { HerLatest, TodayDemands } from "./lair-today";
 import { PERSONAS, usePersona } from "~/lib/bm/persona";
 import { OpenInitiationComposer } from "./initiate";
 export function HomeScreen() {
+  const copy = useGuiCopy();
   const bm = useBM();
   // "/home?section=moment" (e.g. the retired /tonight) scrolls to "In the moment".
   const { section } = useLocalSearchParams<{ section?: string }>();
@@ -333,7 +335,7 @@ export function HomeScreen() {
     );
   const momentBlock = (
     <View onLayout={(e) => setMomentY(e.nativeEvent.layout.y)}>
-      <Section title="In the moment">
+      <Section title={copy?.resolve("In the moment") ?? "In the moment"}>
         <TileGrid
           tiles={[
             { icon: "Radio", label: "Live", href: R.live, badge: liveInvite ? "!" : undefined },
@@ -439,7 +441,7 @@ export function HomeScreen() {
     </Section>
   );
   const setMoodBlock = (
-    <Section title="Set the mood">
+    <Section title={copy?.resolve("Set the mood") ?? "Set the mood"}>
       <View className="flex-row gap-3">
         {(
           [
@@ -633,7 +635,7 @@ export function HomeScreen() {
         open={afterDarkOpen}
         onClose={() => setAfterDarkOpen(false)}
         eyebrow="A little secret"
-        title="After dark"
+        title={copy?.resolve("After dark") ?? "After dark"}
       >
         <Text className="text-body leading-6 text-muted-foreground">
           A private shortcut to the things you explore together. Every activity stays optional and
