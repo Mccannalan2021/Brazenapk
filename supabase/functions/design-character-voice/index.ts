@@ -35,13 +35,13 @@ Deno.serve(async (req) => {
   // Keep only the latest preview set for this account. Preview audio is private and short-lived.
   const folder=`${rid}/${user.id}`;
   const {data:oldFiles}=await admin.storage.from("bm-voice-greetings").list(folder,{limit:1000});
-  const stale=oldFiles?.filter((file)=>file.name.startsWith("preview-"))??[];
+  const stale=oldFiles?.filter((file)=>file.name.startsWith("design-preview-"))??[];
   if(stale.length) await admin.storage.from("bm-voice-greetings").remove(stale.map((file)=>`${folder}/${file.name}`));
 
   const previews=[];
   for(const candidate of candidates.slice(0,3)){
     const bytes=Uint8Array.from(atob(candidate.audio_base_64),character=>character.charCodeAt(0));
-    const path=`${folder}/preview-${crypto.randomUUID()}.mp3`;
+    const path=`${folder}/design-preview-${crypto.randomUUID()}.mp3`;
     const {error:uploadError}=await admin.storage.from("bm-voice-greetings").upload(path,bytes,{contentType:"audio/mpeg",upsert:false});
     if(uploadError) return Response.json({error:"Voice preview audio could not be stored privately."},{status:500,headers:cors});
     const {data:signed,error:signedError}=await admin.storage.from("bm-voice-greetings").createSignedUrl(path,300);
