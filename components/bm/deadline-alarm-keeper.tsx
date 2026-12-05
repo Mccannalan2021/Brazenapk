@@ -1,5 +1,5 @@
-import { useEffect } from "react";
-import { Platform } from "react-native";
+import { useEffect, useState } from "react";
+import { AppState, Platform } from "react-native";
 import * as Notifications from "expo-notifications";
 import { useBM } from "~/lib/bm/provider";
 import { useData } from "~/lib/bm/data";
@@ -21,6 +21,15 @@ export function DeadlineAlarmKeeper() {
   const tasks = useData("tasks");
   const uid = bm.session?.user.id ?? "";
   const rid = bm.relationship?.relationship_id ?? "";
+  const [refreshTick, setRefreshTick] = useState(0);
+
+  useEffect(() => {
+    const timer = setInterval(() => setRefreshTick((value) => value + 1), 60_000);
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state === "active") setRefreshTick((value) => value + 1);
+    });
+    return () => { clearInterval(timer); subscription.remove(); };
+  }, []);
 
   useEffect(() => {
     if (!uid || !rid || !tasks.ready || Platform.OS === "web") return;
@@ -92,7 +101,7 @@ export function DeadlineAlarmKeeper() {
       }
     })();
     return () => { alive = false; };
-  }, [uid, rid, tasks.ready, tasks.habits, tasks.occurrences]);
+  }, [uid, rid, tasks.ready, tasks.habits, tasks.occurrences, refreshTick]);
 
   return null;
 }
