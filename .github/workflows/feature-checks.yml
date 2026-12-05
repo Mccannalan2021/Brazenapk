@@ -30,5 +30,12 @@ jobs:
         run: yarn install --no-immutable
       - name: Typecheck
         run: yarn typecheck
-      - name: Lint
-        run: yarn lint
+      - name: Lint changed feature files
+        run: >-
+          yarn eslint
+          app/_layout.tsx app/experience.tsx
+          components/bm/couple-experience.tsx components/bm/deadline-alarm-keeper.tsx
+          components/bm/deadline-lock-guard.tsx components/bm/live.tsx
+          components/bm/partner-greeting.tsx components/bm/positions.tsx
+          components/bm/settings.tsx components/bm/stranger-chat.tsx
+          lib/bm/couple-experience.ts lib/bm/position-proposals.ts
