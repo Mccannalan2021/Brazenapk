@@ -43,3 +43,11 @@ The **Android APK** workflow runs on pushes to the exported `brazenmallice-FR` b
 - `docs/features.md`: how each feature works.
 - `docs/backend/`: backend contracts and Scott's function.
 - `docs/HISTORY.md`: product decisions.
+
+
+## Privacy and data safety
+
+- [Privacy policy draft (not yet approved for publication)](docs/privacy-policy.md)
+- [Data inventory and release verification checklist](docs/data-inventory.md)
+
+These documents describe the inspected `App` branch and connected development backend. They are not a certification of production behavior. Resolve every publication checklist item and obtain legal review before making the policy public.
