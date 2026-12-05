@@ -1,0 +1,63 @@
+name: Deploy Brazen.Scott iPhone web app
+
+on:
+  push:
+    branches:
+      - App
+    paths:
+      - ".github/workflows/web-preview-deploy.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy-web:
+    name: Export and publish Safari app
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+      EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL }}
+      EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
+    steps:
+      - name: Check out App branch
+        uses: actions/checkout@v4
+        with:
+          ref: App
+
+      - name: Check required secrets
+        shell: bash
+        run: |
+          for name in EXPO_TOKEN EXPO_PUBLIC_SUPABASE_URL EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY; do
+            if [[ -z "${!name}" ]]; then
+              echo "::error::Missing GitHub Actions secret: $name"
+              exit 1
+            fi
+          done
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Enable Corepack
+        run: corepack enable
+
+      - name: Prepare app dependencies
+        run: node .github/scripts/prepare-apk-build.mjs
+
+      - name: Install dependencies
+        run: yarn install --no-immutable
+
+      - name: Install EAS CLI
+        run: npm install --global eas-cli
+
+      - name: Verify Expo project
+        run: eas project:info
+
+      - name: Export the web app
+        run: yarn expo export --platform web
+
+      - name: Publish to Expo Hosting
+        run: eas deploy --non-interactive --dev-domain brazen-scott --environment preview
