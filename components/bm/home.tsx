@@ -41,6 +41,7 @@ import { isThreadNotice, useThreads } from "~/lib/bm/threads";
 import { R, to } from "~/lib/bm/routes";
 import { HerLatest, TodayDemands } from "./lair-today";
 import { PERSONAS, usePersona } from "~/lib/bm/persona";
+import { OpenInitiationComposer } from "./initiate";
 export function HomeScreen() {
   const bm = useBM();
   // "/home?section=moment" (e.g. the retired /tonight) scrolls to "In the moment".
@@ -434,6 +435,7 @@ export function HomeScreen() {
           },
         ]}
       />
+      <OpenInitiationComposer />
     </Section>
   );
   const setMoodBlock = (
