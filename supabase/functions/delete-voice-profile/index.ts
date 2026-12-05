@@ -23,7 +23,8 @@ Deno.serve(async (req) => {
   const {data:row,error:rowError}=await admin.from("bm_couple_preferences").select("settings")
     .eq("relationship_id",rid).eq("user_id",data.user.id).maybeSingle();
   const settings=row?.settings&&typeof row.settings==="object"?row.settings:{};
-  if(rowError||!rid||settings.voiceProfileOwnerId!==data.user.id)
+  const ownSample=typeof settings.voiceSamplePath==="string"&&settings.voiceSamplePath.startsWith(`${rid}/${data.user.id}/`);
+  if(rowError||!rid||(settings.voiceProfileOwnerId!==data.user.id&&!ownSample))
     return Response.json({error:"Only the voice owner can delete this profile."},{status:403,headers:cors});
   const voiceId=typeof settings.voiceProfileId==="string"?settings.voiceProfileId:"";
   if(voiceId){
