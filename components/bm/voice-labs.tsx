@@ -78,7 +78,7 @@ export function VoiceLabsScreen() {
             </Card>
           </Section>
           {previews.length ? <Section title="Choose your character voice">
-            <Card className="gap-3">
+            <Card>
               {previews.map((p, i) => <Pressable key={p.generated_voice_id} onPress={() => setSelected(p.generated_voice_id)} className={`rounded-xl border p-4 ${selected === p.generated_voice_id ? "border-primary bg-primary/10" : "border-border"}`}>
                 <Text className="text-body font-semibold">Voice concept {i + 1}</Text>
                 <Text className="text-caption text-muted-foreground">{selected === p.generated_voice_id ? "Selected" : "Tap to select this voice"}</Text>
