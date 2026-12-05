@@ -48,4 +48,10 @@ Database statistics at review time:
 2. Test two distinct partner accounts against private-media/storage policies and relationship-scoped RPCs.
 3. Capture EXPLAIN (ANALYZE, BUFFERS) for the baby-name board's internal SELECT and measure JSON payload size before optimizing.
 4. Benchmark startup and screen transitions on physical Android/iOS devices.
-5. Run typecheck, lint, Expo Doctor, and a fresh Android build on this branch.
+5. Re-run typecheck and lint on the latest branch head, then run Expo Doctor and a fresh Android build.
+
+## Validation status
+
+- The first GitHub Actions quality run installed dependencies successfully, then found a pre-existing TypeScript error in the Arcade task progress bar (`width` inferred as a generic string instead of a percentage dimension). The progress width is now typed as a percentage template literal in `components/bm/home.tsx`.
+- The original run tested the earlier commit, so the corrected latest commit still needs a fresh CI run before merge.
+- Live cron verification after the permission migration showed repeated successful runs of `bm-initiation-deadlines`; the regular `bm-reminders` job also continued succeeding.
