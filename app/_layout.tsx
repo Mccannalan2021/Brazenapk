@@ -45,6 +45,7 @@ import { DeadlineLockGuard } from "@/components/bm/deadline-lock-guard";
 import { DeadlineAlarmKeeper } from "@/components/bm/deadline-alarm-keeper";
 import { PartnerGreeting } from "@/components/bm/partner-greeting";
 import { UnreadBadge } from "@/components/bm/badge";
+import { CastBridge } from "@/components/bm/cast-bridge";
 import { STACK_SCREENS } from "@/lib/bm/routes";
 import * as SplashScreen from "expo-splash-screen";
 
@@ -177,6 +178,7 @@ function RootContent() {
             <DeadlineAlarmKeeper />
             <PartnerGreeting />
             <UnreadBadge />
+            {Platform.OS !== "web" ? <CastBridge /> : null}
           </View>
           </GuiCopyProvider>
           </BMProvider>
