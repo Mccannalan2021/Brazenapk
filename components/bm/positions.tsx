@@ -156,9 +156,35 @@ export function PositionsScreen() {
     () => (lib && rec.ready ? circleOf(lib, unlocks) : null),
     [lib, unlocks, rec.ready],
   );
+  // The wife's own progress sets the shared discovery tier. Her "Not for me" choices
+  // never count against her; only positions she voluntarily marks as tried earn progress.
+  const wifeTried = lib
+    ? lib.positions.filter((p) =>
+        (myRole === "wife" ? p.mine?.status : p.partner?.status) === "tried",
+      ).length
+    : 0;
+  const realmLevels = [
+    { name: "Initiate", at: 0, reveal: 5, reward: "Choose a date-night theme" },
+    { name: "Apprentice", at: 2, reveal: 10, reward: "Unlock a new shared challenge" },
+    { name: "Enchanted", at: 5, reveal: 16, reward: "Choose a surprise reward" },
+    { name: "Royal Favourite", at: 9, reveal: 23, reward: "Unlock a royal date-night card" },
+    { name: "Princess", at: 14, reveal: 32, reward: "Choose a premium experience" },
+    { name: "Empress", at: 20, reveal: 44, reward: "Unlock an extra discovery spin" },
+    { name: "Queen of the Realm", at: 28, reveal: 100, reward: "The full position wheel is yours" },
+  ];
+  const realmLevel = realmLevels.reduce((best, level, index) =>
+    wifeTried >= level.at ? index : best, 0,
+  );
+  const currentRealm = realmLevels[realmLevel];
+  const nextRealm = realmLevels[realmLevel + 1];
+  const realmProgress = nextRealm
+    ? Math.min(1, (wifeTried - currentRealm.at) / Math.max(1, nextRealm.at - currentRealm.at))
+    : 1;
   const order = useMemo(
-    () => (lib && circle ? wheelOrder(circle.pool, lib.categories) : []),
-    [lib, circle],
+    () => (lib && circle
+      ? wheelOrder(circle.pool, lib.categories).slice(0, currentRealm.reveal)
+      : []),
+    [lib, circle, currentRealm.reveal],
   );
 
   const spin = useSpin(
@@ -241,10 +267,44 @@ export function PositionsScreen() {
   const header = (
     <View className="gap-5 pb-2">
       <Heading
-        eyebrow="Us · Our circle"
+        eyebrow="Us · The Realm"
         title="The Circle"
-        subtitle="Spin to draw a position at random — whatever it lands on stays unlocked for you both."
+        subtitle="Every shared milestone opens a bigger discovery pool. Only her own willing check-ins move the journey forward."
       />
+      {!!lib && !!circle && (
+        <View className="gap-3 rounded-[28px] border border-tertiary/35 bg-card px-4 py-4">
+          <View className="flex-row items-center justify-between gap-3">
+            <View className="flex-1 gap-1">
+              <Eyebrow>WIFE'S ACHIEVEMENT PATH</Eyebrow>
+              <Text className="text-h3 text-tertiary">{currentRealm.name}</Text>
+              <Text className="text-caption text-muted-foreground">
+                {wifeTried} voluntary discoveries · {realmLevel + 1} of {realmLevels.length} ranks
+              </Text>
+            </View>
+            <View className="h-14 w-14 items-center justify-center rounded-full border-2 border-tertiary/60 bg-tertiary/10">
+              <LucideIcon name="Crown" className="h-7 w-7 text-tertiary" />
+            </View>
+          </View>
+          <View className="h-2.5 overflow-hidden rounded-full bg-muted">
+            <View className="h-2.5 rounded-full bg-tertiary" style={{ width: (realmProgress * 100) + "%" }} />
+          </View>
+          <View className="flex-row items-center justify-between gap-2">
+            <Text className="text-caption text-muted-foreground">
+              {nextRealm ? (nextRealm.at - wifeTried) + " more to reach " + nextRealm.name : "Highest rank achieved"}
+            </Text>
+            <Text className="text-caption text-tertiary">
+              {Math.min(order.length, currentRealm.reveal)} positions in the wheel
+            </Text>
+          </View>
+          <View className="rounded-2xl bg-tertiary/10 px-3 py-2.5">
+            <Text className="text-caption text-tertiary">NEXT LEVEL REWARD</Text>
+            <Text className="text-body">{nextRealm ? nextRealm.reward : currentRealm.reward}</Text>
+          </View>
+          <Text className="text-caption text-muted-foreground">
+            Both partners can pass on any draw. "Not for me" never removes progress or lowers her rank.
+          </Text>
+        </View>
+      )}
       {!lib && loading ? (
         <Skeleton rows={2} lines={3} />
       ) : !lib || !circle ? (
