@@ -39,3 +39,4 @@ jobs:
           components/bm/partner-greeting.tsx components/bm/positions.tsx
           components/bm/settings.tsx components/bm/stranger-chat.tsx
           lib/bm/couple-experience.ts lib/bm/position-proposals.ts
+          components/bm/voice-labs.tsx app/voice-labs.tsx
