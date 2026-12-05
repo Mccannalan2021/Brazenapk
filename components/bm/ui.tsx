@@ -1,4 +1,5 @@
-import React, { useMemo, useRef, useState } from "react";
+import React, { useMemo, useRef, useState, useEffect } from "react";
+import * as SecureStore from "expo-secure-store";
 import {
   ActivityIndicator,
   Animated,
@@ -663,6 +664,127 @@ export function Heading({
     </View>
   );
 }
+type MenuWidget = { id: string; title: string; icon: IconName; href: Href };
+const MENU_WIDGETS: MenuWidget[] = [
+  { id: "live", title: "Live", icon: "Radio", href: R.live },
+  { id: "circle", title: "The Circle", icon: "Orbit", href: R.positions },
+  { id: "penance", title: "Penance", icon: "Gavel", href: R.punishments },
+  { id: "tasks", title: "Tasks", icon: "ListTodo", href: R.habits },
+  { id: "diary", title: "Diary", icon: "BookHeart", href: R.history },
+  { id: "rewards", title: "Rewards", icon: "Gift", href: R.rewards },
+  { id: "inbox", title: "Inbox", icon: "Inbox", href: R.notifications },
+  { id: "date", title: "Date night", icon: "MoonStar", href: R.dateNight },
+  { id: "fantasy", title: "Fantasy", icon: "Sparkles", href: R.fantasy },
+  { id: "us", title: "Us", icon: "HeartHandshake", href: R.settings },
+  { id: "calendar", title: "Calendar", icon: "CalendarDays", href: R.calendar },
+  { id: "settings", title: "Settings", icon: "SlidersHorizontal", href: R.preferences },
+];
+const DEFAULT_WIDGETS = ["live", "circle", "penance", "diary"];
+function WidgetDock() {
+  const bm = useBM();
+  const uid = bm.session?.user.id;
+  const [selected, setSelected] = useState<string[]>(DEFAULT_WIDGETS);
+  const [ready, setReady] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const key = uid ? "brazen.menu-widgets.v1." + uid : "";
+  useEffect(() => {
+    let alive = true;
+    setReady(false);
+    if (!key) return () => { alive = false; };
+    void (async () => {
+      try {
+        const raw = Platform.OS === "web"
+          ? globalThis.localStorage?.getItem(key) ?? null
+          : await SecureStore.getItemAsync(key);
+        if (!alive) return;
+        if (raw) {
+          const parsed: unknown = JSON.parse(raw);
+          if (Array.isArray(parsed)) {
+            const valid = parsed.filter((id): id is string =>
+              typeof id === "string" && MENU_WIDGETS.some((widget) => widget.id === id)
+            );
+            setSelected(valid);
+          }
+        }
+      } catch {
+        // A storage failure leaves the useful default shortcuts available.
+      } finally {
+        if (alive) setReady(true);
+      }
+    })();
+    return () => { alive = false; };
+  }, [key]);
+  const persist = (next: string[]) => {
+    setSelected(next);
+    if (!key) return;
+    const raw = JSON.stringify(next);
+    try {
+      if (Platform.OS === "web") globalThis.localStorage?.setItem(key, raw);
+      else void SecureStore.setItemAsync(key, raw);
+    } catch {
+      // Keep the layout usable for this session if device storage is unavailable.
+    }
+  };
+  const move = (id: string, offset: number) => {
+    const from = selected.indexOf(id);
+    const to = from + offset;
+    if (from < 0 || to < 0 || to >= selected.length) return;
+    const next = [...selected];
+    [next[from], next[to]] = [next[to], next[from]];
+    persist(next);
+  };
+  if (!uid || !ready) return null;
+  const tiles = selected.map((id) => MENU_WIDGETS.find((w) => w.id === id)).filter((w): w is MenuWidget => !!w);
+  return (
+    <View className="gap-2">
+      <View className="flex-row items-center justify-between">
+        <Eyebrow>YOUR SHORTCUTS</Eyebrow>
+        <Pressable accessibilityRole="button" onPress={() => setEditing(true)} className="flex-row items-center gap-1 rounded-full border border-primary/30 bg-secondary/70 px-3 py-1.5">
+          <LucideIcon name="PanelsTopLeft" className="h-3.5 w-3.5 text-secondary-foreground" />
+          <Text className="text-caption text-secondary-foreground">Edit widgets</Text>
+        </Pressable>
+      </View>
+      {tiles.length ? (
+        <TileGrid tiles={tiles.map((w) => ({ icon: w.icon, label: w.title, href: w.href }))} />
+      ) : (
+        <Text className="text-caption text-muted-foreground">No shortcuts selected. Add widgets to build your menu.</Text>
+      )}
+      <Sheet open={editing} onClose={() => setEditing(false)} title="Build your menu" eyebrow="PERSONAL WIDGETS">
+        <Hint>Choose the shortcuts you want on every menu, then move them into your preferred order. Your layout is saved on this device for your account.</Hint>
+        <View className="gap-2 pb-3">
+          {MENU_WIDGETS.map((widget) => {
+            const active = selected.includes(widget.id);
+            const index = selected.indexOf(widget.id);
+            return (
+              <View key={widget.id} className="flex-row items-center gap-2 rounded-2xl border border-border bg-card p-3">
+                <View className="h-10 w-10 items-center justify-center rounded-xl bg-secondary">
+                  <LucideIcon name={widget.icon} className="h-5 w-5 text-secondary-foreground" />
+                </View>
+                <View className="flex-1 gap-0.5">
+                  <Text className="text-h6">{widget.title}</Text>
+                  <Text className="text-caption text-muted-foreground">{active ? "Shown in your shortcut dock" : "Hidden from your shortcut dock"}</Text>
+                </View>
+                {active && (
+                  <View className="flex-row gap-1">
+                    <SmallButton icon="ChevronUp" label="Up" disabled={index === 0} onPress={() => move(widget.id, -1)} />
+                    <SmallButton icon="ChevronDown" label="Down" disabled={index === selected.length - 1} onPress={() => move(widget.id, 1)} />
+                  </View>
+                )}
+                <Toggle
+                  value={active}
+                  label={"Show " + widget.title}
+                  onPress={() => persist(active ? selected.filter((id) => id !== widget.id) : [...selected, widget.id])}
+                />
+              </View>
+            );
+          })}
+        </View>
+        <Action label="Save my menu" onPress={() => setEditing(false)} icon="Check" />
+      </Sheet>
+    </View>
+  );
+}
+
 export function Page({
   children,
   scrollRef,
@@ -689,6 +811,7 @@ export function Page({
             (inner ? "pt-3" : "pt-6") + " px-5 pb-12 gap-5 w-full max-w-2xl self-center"
           }
         >
+          <WidgetDock />
           {children}
         </ScrollView>
       </KeyboardAvoidingView>
