@@ -23,21 +23,29 @@ H2. google-services.json (Firebase API key, project brazen-c1bbb, package
     (devapk) was changed on several branches to isolate Firebase config; the
     fix is not on App yet (see codex/fix-dev-apk-build).
 
-H3. Workflows run branch code with secrets and ignore the lockfile.
-    All EAS workflows (App and main) check out code and run
-    prepare-apk-build.mjs plus "yarn install --no-immutable" with EXPO_TOKEN
-    and Supabase values in env. Anyone able to push to App can exfiltrate
-    them. Also non-reproducible installs (lockfile can change in CI; this
-    caused OTA Insights run 47544564759 to fail on immutable install).
-    Fix: --immutable (commit a correct lockfile), branch protection on App,
-    required reviewers via GitHub "environment" for production jobs.
+H3. Workflow credential exposure and mutable lockfile installs.
+    App's Android Release and OTA publisher and main's Android Release expose
+    EXPO_TOKEN and Supabase client values at job level, including while
+    running checked-out preparation code and installing dependencies.
+    OTA Insights and main's OTA publisher expose only EXPO_TOKEN at job
+    level; App's devapk.yml exposes it only to the EAS build step. App's
+    Android APK job exposes Supabase client values at job level. Branch code
+    executed in these scopes could access the corresponding values.
+    "yarn install --no-immutable" uses the lockfile but permits it to change,
+    reducing reproducibility. OTA Insights run 47544564759 instead failed
+    under --immutable because the lockfile would have needed changes.
+    Fix: commit a correct lockfile and use --immutable; protect relevant
+    branches and use GitHub environments with required reviewers for
+    production jobs.
 
 H4. Release actions fire automatically.
     On App: publish-ota-update.yml publishes on every push to App (and on
-    hardening/security-performance-review); android-release.yml and
-    android-ota-insights.yml also have push triggers on App. Pushes are
-    effectively production/preview releases. Same Supabase values are written
-    to both preview and production EAS environments (per README), so
+    hardening/security-performance-review) to preview and production.
+    android-release.yml builds a preview artifact on App pushes matching its
+    path filter. android-ota-insights.yml runs only when its workflow file
+    changes on App and reads adoption metrics; it does not build or publish.
+    Same Supabase values are written to both preview and production EAS
+    environments (per README), so
     dev/preview/prod are not separated. PR #12 proposes separation (draft,
     unmerged).
 
