@@ -1,0 +1,45 @@
+name: Android OTA Adoption Insights
+
+on:
+  push:
+    branches:
+      - App
+    paths:
+      - '.github/workflows/android-ota-insights.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  insights:
+    name: Read Android OTA adoption
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+    steps:
+      - name: Check out App branch
+        uses: actions/checkout@v4
+        with:
+          ref: App
+
+      - name: Check Expo token
+        run: |
+          if [[ -z "$EXPO_TOKEN" ]]; then
+            echo "::error::Missing GitHub Actions secret EXPO_TOKEN"
+            exit 1
+          fi
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install EAS CLI
+        run: npm install --global eas-cli
+
+      - name: Read production channel adoption
+        run: eas channel:insights --channel production --runtime-version 6.0.53 --json --non-interactive
+
+      - name: Read preview channel adoption
+        run: eas channel:insights --channel preview --runtime-version 6.0.53 --json --non-interactive
