@@ -139,6 +139,7 @@ export function InitiateAnswerPanel({
           {!!n.planned_at && (
             <Text className="text-caption text-muted-foreground">Suggested time: {formatWhen(n.planned_at)}</Text>
           )}
+          <Text className="text-caption text-muted-foreground">A Yes means you are interested in the idea, not blanket consent. Check in again when the time comes.</Text>
         </View>
       )}
       {n.answer ? (
