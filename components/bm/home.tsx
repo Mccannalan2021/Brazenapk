@@ -514,6 +514,10 @@ export function HomeScreen() {
       )}
     </>
   );
+  const arcadeTaskCount = toDo.length + toServe.length;
+  const arcadeProgress = arcadeTaskCount
+    ? Math.min(100, Math.max(8, (toDo.length / arcadeTaskCount) * 100))
+    : 0;
   const arcadeBody = (
     <>
       <Section title="Arcade board">
@@ -529,12 +533,12 @@ export function HomeScreen() {
             </View>
             <View className="items-end gap-1">
               <Text className="text-caption text-muted-foreground">On your board</Text>
-              <Text className="text-h3">{toDo.length + toServe.length}</Text>
+              <Text className="text-h3">{arcadeTaskCount}</Text>
               <Text className="text-caption text-muted-foreground">active tasks</Text>
             </View>
           </View>
           <View className="h-2 overflow-hidden rounded-full bg-muted">
-            <View className="h-full rounded-full bg-primary" style={{ width: (toDo.length + toServe.length) ? Math.min(100, Math.max(8, (toDo.length / (toDo.length + toServe.length)) * 100)) + "%" : "0%" }} />
+            <View className="h-full rounded-full bg-primary" style={{ width: `${arcadeProgress}%` }} />
           </View>
           <Hint>Every task, reward and point still comes from your shared Brazen account.</Hint>
         </View>

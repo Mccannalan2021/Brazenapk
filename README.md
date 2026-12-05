@@ -28,6 +28,8 @@ There is no demo data, subscription, advertising or payment.
 
 The **Android APK** workflow runs on pushes to the exported `brazenmallice-FR` branch or when started manually in GitHub Actions. Before the first build, add `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` under the repository's **Settings → Secrets and variables → Actions**. The workflow uploads `scott-ai-android-apk`; download it from the successful workflow run's **Artifacts** section. It is a debug APK for testing, not a Play Store release.
 
+The EAS `devapk` profile builds a separate Android app with package `brazen.scott.dev`. To enable remote push for that app, register the package in Firebase, add its `google-services.json` as the `BRAZEN_DEV_GOOGLE_SERVICES_FILE` file variable in the EAS `preview` environment, and configure FCM V1 credentials for `brazen.scott.dev` in Expo.
+
 ## Test as a couple
 
 1. Create the Husband account, then create the relationship and copy the code.

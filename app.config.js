@@ -1,4 +1,7 @@
 const isDevApk = process.env.APP_VARIANT === "devapk";
+const googleServicesFile = isDevApk
+  ? process.env.BRAZEN_DEV_GOOGLE_SERVICES_FILE || undefined
+  : "./google-services.json";
 
 module.exports = {
   android: {
@@ -6,7 +9,7 @@ module.exports = {
       foregroundImage: "./assets/images/adaptive-icon.png",
       backgroundColor: "#0D0507"
     },
-    googleServicesFile: "./google-services.json",
+    googleServicesFile,
     package: isDevApk ? "brazen.scott.dev" : "brazen.scott",
     versionCode: 129,
     allowBackup: false,
