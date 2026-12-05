@@ -1139,7 +1139,9 @@ export function LiveScreen() {
   useFocusEffect(
     useCallback(() => {
       void reload();
-      const timer = setInterval(() => void reload(), 15000);
+      const timer = setInterval(() => {
+        if (AppState.currentState === "active") void reload();
+      }, 15000);
       const sub = AppState.addEventListener("change", (s) => {
         if (s === "active") void reload();
       });
