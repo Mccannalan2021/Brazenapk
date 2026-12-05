@@ -1,5 +1,5 @@
-import type { SupabaseClient, Json } from "@supabase/supabase-js";
-import type { Database } from "../bm-database";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database, Json } from "../bm-database";
 import { assertResult, supabase } from "./client";
 
 type FeatureDatabase = Omit<Database, "public"> & {
