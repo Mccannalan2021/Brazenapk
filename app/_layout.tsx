@@ -39,6 +39,7 @@ import { installDiagnostics } from "@/lib/bm/diagnostics";
 import { QuoteHost } from "@/components/bm/quote";
 import { PresenceBeacon } from "@/components/bm/presence";
 import { ReminderKeeper } from "@/components/bm/reminders";
+import { DeadlineLockGuard } from "@/components/bm/deadline-lock-guard";
 import { UnreadBadge } from "@/components/bm/badge";
 import { STACK_SCREENS } from "@/lib/bm/routes";
 import * as SplashScreen from "expo-splash-screen";
@@ -166,6 +167,7 @@ function RootContent() {
             <QuoteHost />
             <PresenceBeacon />
             <ReminderKeeper />
+            <DeadlineLockGuard />
             <UnreadBadge />
           </View>
           </BMProvider>
