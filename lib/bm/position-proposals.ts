@@ -1,4 +1,5 @@
-import { assertResult, supabase } from "./client";
+import { assertResult } from "./client";
+import { experienceClient } from "./couple-experience";
 import type { Position } from "./positions";
 
 export type PositionProposal = {
@@ -12,7 +13,7 @@ export type PositionProposal = {
 };
 
 export async function createPositionProposal(position: Position): Promise<PositionProposal> {
-  return assertResult(await supabase.rpc("bm_position_proposal_create", {
+  return assertResult(await experienceClient.rpc("bm_position_proposal_create", {
     p_position_id: position.id,
     p_position_name: position.name,
     p_category: position.category,
