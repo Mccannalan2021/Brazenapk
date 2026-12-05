@@ -11,14 +11,34 @@ import { loadCoupleSettings } from "~/lib/bm/couple-experience";
 type Preview = { generated_voice_id: string; preview_url: string; media_type?: string };
 type SavedVoice = { voiceId: string; name: string; description: string; language: string; createdAt?: string; createdBy: string };
 
+let activePreviewPlayer: { pause: () => void } | null = null;
+
 function AudioPreview({ uri, label = "Play voice preview" }: { uri: string; label?: string }) {
   const player = useVideoPlayer(uri, (instance) => { instance.loop = false; });
+  useEffect(() => () => {
+    player.pause();
+    if (activePreviewPlayer === player) activePreviewPlayer = null;
+  }, [player]);
+  const play = () => {
+    if (activePreviewPlayer && activePreviewPlayer !== player) activePreviewPlayer.pause();
+    activePreviewPlayer = player;
+    player.currentTime = 0;
+    player.play();
+  };
+  const stop = () => {
+    player.pause();
+    if (activePreviewPlayer === player) activePreviewPlayer = null;
+  };
   return (
-    <View className="gap-1">
+    <View className="flex-row items-center gap-2">
       <VideoView player={player} style={{ width: 1, height: 1, opacity: 0 }} />
-      <Pressable accessibilityRole="button" onPress={() => { player.currentTime = 0; player.play(); }}
+      <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={play}
         className="self-start rounded-xl border border-primary/40 px-3 py-2">
         <Text className="text-body font-semibold">{label}</Text>
+      </Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel="Stop voice preview" onPress={stop}
+        className="self-start rounded-xl border border-border px-3 py-2">
+        <Text className="text-body font-semibold">Stop</Text>
       </Pressable>
     </View>
   );
