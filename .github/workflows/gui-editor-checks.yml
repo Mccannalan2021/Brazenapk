@@ -1,0 +1,26 @@
+name: GUI editor checks
+on:
+  push:
+    branches: [feature/husband-gui-text-editor]
+  pull_request:
+    branches: [App]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/test-android-config.cjs
+      - run: corepack enable
+      - run: |
+          mkdir -p "$HOME/.yarn"
+          if [ ! -e "$HOME/.yarn/patches" ]; then ln -s "$GITHUB_WORKSPACE/.yarn/patches" "$HOME/.yarn/patches"; fi
+          node .github/scripts/prepare-apk-build.mjs
+      - run: yarn install --no-immutable
+      - run: node scripts/test-gui-copy.cjs
+      - run: node scripts/generate-gui-copy.cjs
+      - run: yarn typecheck

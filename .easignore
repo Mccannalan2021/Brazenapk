@@ -33,3 +33,10 @@ draftbit-component-preview.tsx
 .yarn/build-state.yml
 .yarn/install-state.gz
 .pnp.*
+
+# Never archive developer environment files or signing/service account credentials.
+.env.*
+!.env.example
+*service-account*.json
+*serviceAccount*.json
+credentials.json

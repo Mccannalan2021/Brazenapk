@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { TextInput, type TextInputProps } from 'react-native';
 import { cn } from '@/lib/utils';
+import { useGuiCopyLabel } from '@/lib/bm/gui-copy';
 
 function Textarea({
   className,
@@ -11,6 +12,7 @@ function Textarea({
 }: TextInputProps & {
   ref?: React.RefObject<TextInput>;
 }) {
+  const placeholder = useGuiCopyLabel(props.placeholder);
   return (
     <TextInput
       className={cn(
@@ -23,6 +25,7 @@ function Textarea({
       numberOfLines={numberOfLines}
       textAlignVertical="top"
       {...props}
+      placeholder={placeholder}
     />
   );
 }

@@ -1,3 +1,4 @@
+require('./scripts/generate-gui-copy.cjs').generate(__dirname);
 const { getDefaultConfig } = require('expo/metro-config');
 const { withNativeWind } = require('nativewind/metro');
 
@@ -11,6 +12,6 @@ new FileStore({
 }),
 ];
 
-config.cacheVersion = '1';
+config.cacheVersion = '2-gui-copy';
 
 module.exports = withNativeWind(config, { input: './global.css' });

@@ -8,6 +8,12 @@ export type Database = {
   };
   public: {
     Tables: {
+      bm_gui_copy: {
+        Row: { user_id: string; relationship_id: string; overrides: Json };
+        Insert: { user_id: string; relationship_id: string; overrides?: Json };
+        Update: { user_id?: string; relationship_id?: string; overrides?: Json };
+        Relationships: [];
+      };
       bm_activity: {
         Row: {
           actor_id: string | null;
