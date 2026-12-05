@@ -18,6 +18,8 @@ type FeatureDatabase = Omit<Database, "public"> & {
       bm_position_proposal_respond: { Args: { p_proposal_id: string; p_decision: string }; Returns: Json };
       bm_deadline_code_generate: { Args: Record<string, never>; Returns: string };
       bm_deadline_code_verify: { Args: { p_code: string }; Returns: boolean };
+      bm_deadline_lock_sync: { Args: Record<string, never>; Returns: Json };
+      bm_deadline_lock_emergency_exit: { Args: Record<string, never>; Returns: boolean };
     };
   };
 };
@@ -44,4 +46,12 @@ export async function generateDeadlineCode() {
 }
 export async function verifyDeadlineCode(code: string) {
   return assertResult(await experienceClient.rpc("bm_deadline_code_verify", { p_code: code }));
+}
+
+export type DeadlineLock = { id: string; task_title: string; deadline_at: string; locked_at: string };
+export async function syncDeadlineLock(): Promise<DeadlineLock | null> {
+  return (assertResult(await experienceClient.rpc("bm_deadline_lock_sync")) ?? null) as DeadlineLock | null;
+}
+export async function emergencyDeadlineExit() {
+  return assertResult(await experienceClient.rpc("bm_deadline_lock_emergency_exit"));
 }
