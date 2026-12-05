@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { ScrollView, TextInput, View, Pressable, ActivityIndicator } from "react-native";
+import { router } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Page, Heading, Text, Card, Section, Hint, ErrorBox, Action, Eyebrow } from "./ui";
 import { useBM } from "~/lib/bm/provider";
@@ -90,7 +91,7 @@ export function VoiceLabsScreen() {
             <Card className="gap-2">
               <Text className="text-body font-medium">Husband and wife voice profiles</Text>
               <Text className="text-caption text-muted-foreground">Each partner uploads and approves only their own recording in Live Play & controls. Voice Labs does not let one partner clone the other's voice without their own approval.</Text>
-              <Action label="Open partner voice setup" icon="Mic" secondary onPress={() => { const { router } = require("expo-router"); router.push("/experience"); }} />
+              <Action label="Open partner voice setup" icon="Mic" secondary onPress={() => router.push("/experience")} />
             </Card>
           </Section>
           <Hint>Character voices are fictional. Do not use a real person's identity or voice without their permission. The app will keep voice IDs and settings within your linked relationship; ElevenLabs processes generation on its service.</Hint>
