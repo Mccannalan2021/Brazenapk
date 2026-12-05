@@ -38,6 +38,7 @@ import {
 } from "~/lib/bm/push";
 import { R, to } from "~/lib/bm/routes";
 import { DeveloperSection } from "./developer";
+import { GuiCopyPreferences } from "./gui-copy-editor";
 import { HOST_NAME } from "~/lib/bm/host-name";
 import { usePowersSwitch } from "~/lib/bm/powers";
 import { forgetMemories, usePersona } from "~/lib/bm/persona";
@@ -506,6 +507,8 @@ export function PreferencesScreen() {
         </MenuGroup>
         <Hint>This preference is saved to your account. Your partner chooses independently. All relationship data remains shared.</Hint>
       </Section>
+
+      <GuiCopyPreferences />
 
       <Section title="How we reach you">
         <MenuGroup>
