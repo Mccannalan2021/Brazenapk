@@ -1,7 +1,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const cors = {
-  "Access-Control-Allow-Origin": Deno.env.get("BM_ALLOWED_ORIGINS")?.split(",")[0]?.trim() ?? "null",
+  "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Vary": "Origin",
@@ -48,7 +48,7 @@ Deno.serve(async (req) => {
   const form = new FormData();
   form.append("name", `Brazen private voice ${user.id.slice(0, 8)}`);
   form.append("description", "Voice owner-approved private partner greeting voice.");
-  form.append("files", sample, "voice-sample");
+  form.append("files[]", sample, "voice-sample");
   const clone = await fetch("https://api.elevenlabs.io/v1/voices/add", {
     method: "POST",
     headers: { "xi-api-key": elevenKey },
