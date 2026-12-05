@@ -13,7 +13,8 @@ import { isAppLink } from "./routes";
  * bm_profiles.push_notifications is on, discreetly: "You have a private update.", unread count as the badge,
  * data.url "/notifications". Needs a real phone running a native build; the web app keeps the inbox only.
  */
-export const pushSupported = Platform.OS !== "web" && Device.isDevice;
+export const pushSupported = Platform.OS !== "web" && Device.isDevice &&
+  (Platform.OS !== "android" || Constants.expoConfig?.extra?.androidRemotePushEnabled !== false);
 
 // The Expo token registered for this phone in this session, so sign-out can remove it.
 let currentToken: string | null = null;

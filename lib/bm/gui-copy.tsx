@@ -115,6 +115,10 @@ export function GuiCopyProvider({ children }: { children: React.ReactNode }) {
     if (!scope || !uid || !rid || !ready || !current.current.active ||
         !current.current.editing || current.current.scope !== scope || busy.current)
       throw new Error("Edit mode is not available.");
+    if (!stored?.dirty && cloudError) {
+      setCloudError("Could not verify the remote text. Make a local edit before saving, or reopen the app to retry loading.");
+      throw new Error("No local changes to upload.");
+    }
     busy.current = true; setCloudBusy(true); setCloudStatus(""); setCloudError("");
     try {
       await uploadGuiCopy(uid, rid, copy);
