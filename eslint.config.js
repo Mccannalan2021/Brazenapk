@@ -17,8 +17,23 @@ module.exports = [
     languageOptions: {
       globals: {
         ...globals.node,
+        ...globals.browser,
         ...globals.reactNative,
+        __DEV__: 'readonly',
       },
+    },
+  },
+
+  // Web service worker uses the ServiceWorker global environment.
+  {
+    files: ['public/service-worker.js'],
+    languageOptions: {
+      globals: {
+        ...globals.serviceworker,
+      },
+    },
+    rules: {
+      'no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
     },
   },
 
