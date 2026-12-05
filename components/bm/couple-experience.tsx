@@ -47,7 +47,7 @@ const DEFAULTS: Settings = {
   notifications: Object.fromEntries(TOPICS.map(([k]) => [k, true])),
   quietStart: "22:00",
   quietEnd: "07:00",
-  deadlineWarnings: [180, 120, 60],
+  deadlineWarnings: [180, 120, 60, 0],
   deadlineLockEnabled: false,
   voiceGreetingEnabled: false,
   voiceSamplePath: "",
