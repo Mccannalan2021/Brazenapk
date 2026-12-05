@@ -30,7 +30,7 @@ There is no demo data, subscription, advertising or payment.
 
 ## Build an Android APK on GitHub
 
-The **Android APK** workflow runs on pushes to the exported `brazenmallice-FR` branch or when started manually in GitHub Actions. Before the first build, add `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` under the repository's **Settings → Secrets and variables → Actions**. The workflow uploads `scott-ai-android-apk`; download it from the successful workflow run's **Artifacts** section. It is a debug APK for testing, not a Play Store release.
+The **Android APK** workflow is started manually from GitHub Actions on the branch you want to build. Before the first build, add `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` under the repository's **Settings → Secrets and variables → Actions**. The workflow uploads an artifact named `brazenmalice-android-apk` and also creates a GitHub prerelease containing the debug APK. Download it from the successful workflow run's **Artifacts** section or the matching prerelease. It is a debug APK for testing, not a Play Store release.
 
 ## Test as a couple
 
