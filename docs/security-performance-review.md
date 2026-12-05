@@ -6,7 +6,7 @@ Branch: `hardening/security-performance-review` (based on `App`)
 
 - `bm_private.initiation_deadline_nudges()` was created without an explicit ACL, so PostgreSQL's default PUBLIC execute grant made it callable by `anon` and `authenticated`.
 - The worker is invoked by the active `bm-initiation-deadlines` pg_cron job, owned by `postgres`.
-- Migration `20261205030000_restrict_initiation_deadline_worker.sql` revokes EXECUTE from PUBLIC, anon, and authenticated, and explicitly retains postgres execution.
+- Migration `20261205045035_restrict_initiation_deadline_worker.sql` revokes EXECUTE from PUBLIC, anon, and authenticated, and explicitly retains postgres execution.
 - The migration checks that the expected active cron job is owned by postgres before changing grants.
 
 ## Security review conclusions
