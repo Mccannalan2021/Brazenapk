@@ -37,6 +37,9 @@ H3. Workflow credential exposure and mutable lockfile installs.
     Fix: commit a correct lockfile and use --immutable; protect relevant
     branches and use GitHub environments with required reviewers for
     production jobs.
+    STATUS (PR #17, merged): main's two workflows now scope EXPO_TOKEN and
+    Supabase values to the steps that need them. App copies, lockfile and
+    environments/reviewers remain open.
 
 H4. Release actions fire automatically.
     On App: publish-ota-update.yml publishes on every push to App (and on
@@ -58,6 +61,8 @@ M1. main and App have NO common ancestry ("No common ancestor"). All
     Push triggers in main's copy have no effect for App pushes.
 M2. Unpinned tooling: "npm install -g eas-cli" (no version), actions pinned
     by tag (@v4) not SHA.
+    STATUS (PR #17, merged): on main, eas-cli pinned to 28.1.1 and actions
+    pinned by SHA; checkout uses persist-credentials: false. App copies open.
 M3. Android build quota exhausted (Release run 47477020214, Dev APK run
     47540348142). Operator must check Expo billing before retrying.
 M4. iOS internal build failed (run 47537923348): no internal-distribution
@@ -73,9 +78,12 @@ M6. google-services/Firebase, Supabase schema: 179 authenticated-callable
 LOW
 L1. inputs.profile is interpolated into run: (choice-validated, but pass via
     env for hygiene).
+    STATUS (PR #17, merged): fixed on main (BUILD_PROFILE env var).
 L2. No branch protection is reported (every branch "protected: false").
 L3. README on main is accurate to the workflows but cites commit hashes
     (1881b63, 3759b2d) that predate the current main (02480db).
+    STATUS: README now notes the snapshot predates later merges (PR #17).
+    main is now 356c248.
 
 =====================================================================
 2. BRANCH-BY-BRANCH
