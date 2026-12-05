@@ -37,10 +37,11 @@ export async function initiate(itemType: InitiateType, itemId: string) {
 }
 
 /** Send a free-form invitation with an optional approximate time. */
-export async function createOpenInitiation(details: string, plannedAt: string | null) {
+export async function createOpenInitiation(details: string, plannedAt: string | null, alarmRequested: boolean) {
   const { data, error } = await supabase.rpc("bm_initiate_custom", {
     details: details.trim(),
     planned_at: plannedAt,
+    alarm_requested: alarmRequested,
   });
   if (error) fail(error);
   // The database creates the partner's inbox item; this nudges the existing push sender.
