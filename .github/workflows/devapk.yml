@@ -35,11 +35,8 @@ jobs:
           corepack prepare yarn@4.19.0 --activate
           yarn --version
 
-      - name: Set up Expo and EAS
-        uses: expo/expo-github-action@v8
-        with:
-          eas-version: latest
-          token: ${{ secrets.EXPO_TOKEN }}
+      - name: Install EAS CLI
+        run: npm install --global eas-cli@latest
 
       - name: Install dependencies
         run: yarn install --immutable
@@ -48,4 +45,6 @@ jobs:
         run: yarn typecheck
 
       - name: Build separate Android APK
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         run: eas build --platform android --profile devapk --non-interactive --wait
