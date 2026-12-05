@@ -1,19 +1,32 @@
 # Voice setup and deployment
 
-This feature uses ElevenLabs Instant Voice Cloning (IVC). Each partner creates and controls only their own voice profile from their own recording.
+This feature uses ElevenLabs for fictional character voice design and owner-approved personal voice cloning. Each partner creates and controls only their own personal voice profile from their own recording.
 
-## Before the app can use it
+## App backend status
 
-1. Confirm the intended Brazen development Supabase project. Do not apply the migration to a different linked project.
-2. Apply `supabase/migrations/20261205000100_couple_experience.sql`.
-3. Deploy these Supabase Edge Functions:
-   - `create-voice-profile`
-   - `delete-voice-profile`
-   - `partner-greeting`
-4. Set the Edge Function secret `ELEVENLABS_API_KEY`. Never put this key in Expo app configuration, GitHub source, or a client-side environment variable.
-5. Build the Expo app after the migration and Edge Functions are deployed.
+The confirmed App backend is **BrazenMalice BE**. The database migration `20261205212407_couple_experience_voice_and_deadline_controls` has been applied and verified there.
 
-Supabase Edge Functions must have JWT verification enabled. The functions also validate the authenticated user and ensure a sample path belongs to the signed-in voice owner.
+Verified:
+- `bm_couple_preferences`, mutual position proposal and deadline lock tables exist.
+- All seven position/deadline RPCs exist; anonymous execution is denied and authenticated execution is granted.
+- `bm-voice-samples` and `bm-voice-greetings` are private storage buckets.
+- Row-level security is enabled on the new preferences table.
+
+Do not apply this migration to the separate `Brazen malice` project or another Supabase project.
+
+## Before the app can use voice features
+
+Deploy these Supabase Edge Functions to **BrazenMalice BE**:
+- `create-voice-profile`
+- `delete-voice-profile`
+- `design-character-voice`
+- `save-character-voice`
+- `preview-character-voice`
+- `partner-greeting`
+
+Configure the Edge Function secret `ELEVENLABS_API_KEY`. Never put this key in Expo app configuration, GitHub source, or a client-side environment variable. Voice endpoints return a configuration error until the secret is present.
+
+The functions require JWT verification and independently validate the authenticated user, active relationship membership, and voice ownership. The saved-character preview endpoint only previews a voice in the signed-in user's own library.
 
 ## Voice sample guidance
 
@@ -22,19 +35,22 @@ Supabase Edge Functions must have JWT verification enabled. The functions also v
 - MP3 at 192 kbps or higher is recommended.
 - ElevenLabs documents a minimum of 5 seconds per file and at least 10 seconds total for IVC.
 - The person whose voice is recorded must upload it from their own linked account and explicitly approve cloning in the app.
-- If ElevenLabs requires voice verification, the profile remains inactive until the provider verification is complete.
+- If ElevenLabs requires voice verification, the profile remains inactive until provider verification is complete.
 
-## Greetings
+## Greetings and character previews
 
 When a user has enabled app-open greetings, the app asks the server to generate a short greeting in the other partner's approved voice:
 - Wife's app: husband's voice says “Hello, wife.”
 - Husband's app: wife's voice says “Hello, husband.”
 
-Generated audio is stored in a private bucket and delivered through a short-lived signed URL. Turning off the greeting stops future generation. The voice owner can delete their profile and uploaded samples from the app.
+Generated audio is stored in a private bucket and delivered through a short-lived signed URL. Voice Labs also stores generated character previews privately and provides short-lived playback links. The saved character library is private to the account that created it.
+
+Turning off the greeting stops future generation. The voice owner can delete their personal voice profile and uploaded sample from the app.
 
 ## Privacy
 
-- Voice samples and generated greetings use private Supabase Storage buckets.
+- Voice samples, greetings and character previews use private Supabase Storage.
 - The ElevenLabs API key is used only by server-side Edge Functions.
-- Voice profile IDs are stored in the voice owner's private preference row.
+- Personal voice profile IDs are stored in the voice owner's private preference row.
 - A voice profile is never activated based on a partner uploading somebody else's sample.
+- Fictional character voices are stored in the creating partner's private settings, not in a shared editable library.
