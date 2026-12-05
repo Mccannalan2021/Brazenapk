@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - App
+      - hardening/security-performance-review
   workflow_dispatch:
     inputs:
       channel:
@@ -43,10 +44,10 @@ jobs:
       OTA_CHANNEL: ${{ matrix.channel }}
       OTA_MESSAGE: ${{ inputs.message || 'Brazen.Scott Android update' }}
     steps:
-      - name: Check out App branch
+      - name: Check out requested release branch
         uses: actions/checkout@v4
         with:
-          ref: App
+          ref: ${{ github.ref_name }}
 
       - name: Check Expo token
         run: |

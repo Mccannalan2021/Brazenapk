@@ -1,4 +1,3 @@
-/* global document */
 import * as DocumentPicker from "expo-document-picker";
 
 /** Web: download the JSON as a file. */
