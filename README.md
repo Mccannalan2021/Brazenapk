@@ -21,7 +21,7 @@ There is no demo data, subscription, advertising or payment.
 - Data, auth, storage and Edge Functions belong to the project's **Supabase Backend** app. App features use relationship-scoped tables with row-level security and backend functions; the live name-duel contract is in `docs/backend/contract-name-duels.md`.
 - Structured records (diary days, alerts, reminders and more) live in their own tables. Each couple has an engine version: couples on the current app still save them as notes (the backend copies them), and couples moved over with "Move us over" save straight to the tables and use one task/reward engine in both directions. The move is offered only to test couples until the owner opens it after the rebuild review.
 - Each screen loads only the data it shows (React Query) and shows a loading state until it arrives; balances always come from the server's ledger sums.
-- `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` point DEVELOPMENT, STAGING and PRODUCTION at the persistent development project. Never put a service-role key in the app.
+- `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` are the public client settings. Android OTA production requires separately configured production settings; do not assume older builds, web, Draftbit or other distributions are already isolated. Never put a service-role key in the app.
 - Web production: https://brazenmalice.quest. Staging: https://7e696bdd7e.draftbit.dev. Store builds and web publishes come from Draftbit **Publishing**; a new Publish is needed to ship changes. The GitHub Actions workflow can also build an installable Android debug APK and keep it as a downloadable artifact.
 
 ## Security notes
@@ -47,6 +47,7 @@ The **Android APK** workflow is started manually from GitHub Actions on the bran
 - `docs/features.md`: how each feature works.
 - `docs/backend/`: backend contracts and Scott's function.
 - `docs/HISTORY.md`: product decisions.
+- `docs/data-inventory.md` and `docs/privacy-policy.md`: engineering inventory and unpublished privacy draft.
 
 ## OTA release safety
 
