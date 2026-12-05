@@ -121,6 +121,68 @@ function GroupTitle({ title, color }: { title: string; color?: string }) {
   );
 }
 
+function RhythmChallenge({ disabled }: { disabled: boolean }) {
+  const [cueIndex, setCueIndex] = useState(0);
+  const [endsAt, setEndsAt] = useState<number | null>(null);
+  const [clock, setClock] = useState(Date.now());
+  const cues = [
+    "Choose a position from The Circle together, then both give it a green light.",
+    "Change to a comfortable position and take a moment to check in.",
+    "Pause for a kiss and each share one thing you are enjoying.",
+    "Try a slower rhythm and match each other's breathing.",
+    "Take a water break, stretch, and decide together what comes next.",
+    "Let the follower choose the next position or ask for a different pace.",
+    "Take two quiet minutes for closeness — no goals, just connection.",
+  ];
+  useEffect(() => {
+    if (endsAt === null) return;
+    const timer = setInterval(() => setClock(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [endsAt]);
+  const remaining = endsAt === null ? 0 : Math.max(0, Math.ceil((endsAt - clock) / 1000));
+  useEffect(() => {
+    if (endsAt !== null && remaining === 0) setEndsAt(null);
+  }, [endsAt, remaining]);
+  return (
+    <Card>
+      <View className="flex-row items-center justify-between gap-2">
+        <View className="flex-1 gap-1">
+          <Eyebrow>THE TWO-OF-US CHALLENGE</Eyebrow>
+          <Text className="text-h4">Shared rhythm</Text>
+        </View>
+        <View className="rounded-full bg-tertiary/15 px-3 py-1">
+          <Text className="text-caption text-tertiary">
+            {endsAt === null
+              ? "YOUR PACE"
+              : Math.floor(remaining / 60) + ":" + String(remaining % 60).padStart(2, "0")}
+          </Text>
+        </View>
+      </View>
+      <Text className="text-body leading-6">{cues[cueIndex]}</Text>
+      <View className="flex-row gap-2">
+        <View className="flex-1">
+          <Action
+            secondary
+            icon="Dices"
+            label="Next cue"
+            disabled={disabled}
+            onPress={() => setCueIndex((i) => (i + 1) % cues.length)}
+          />
+        </View>
+        <View className="flex-1">
+          <Action
+            icon={endsAt === null ? "Timer" : "Pause"}
+            label={endsAt === null ? "Start 2-min round" : "Stop timer"}
+            disabled={disabled}
+            onPress={() => setEndsAt((end) => end === null ? Date.now() + 120000 : null)}
+          />
+        </View>
+      </View>
+      <Hint>Prompts are invitations, not instructions. Either of you can skip, change pace, or stop.</Hint>
+    </Card>
+  );
+}
+
 function LiveVideo({ uri }: { uri: string }) {
   const player = useVideoPlayer(uri, (p) => {
     p.loop = false;
@@ -1045,21 +1107,7 @@ export function LiveScreen() {
     catalogLoaded: false,
     session: null,
   });
-  const [rhythmIndex, setRhythmIndex] = useState(0);
-  const [rhythmEndsAt, setRhythmEndsAt] = useState<number | null>(null);
   const ticket = useRef(0);
-  const rhythmCues = [
-    "Choose a position from The Circle together, then both give it a green light.",
-    "Change to a comfortable position and take a moment to check in.",
-    "Pause for a kiss and each share one thing you are enjoying.",
-    "Try a slower rhythm and match each other's breathing.",
-    "Take a water break, stretch, and decide together what comes next.",
-    "Let the follower choose the next position or ask for a different pace.",
-    "Take two quiet minutes for closeness — no goals, just connection.",
-  ];
-  const rhythmRemaining = rhythmEndsAt === null
-    ? 0
-    : Math.max(0, Math.ceil((rhythmEndsAt - now) / 1000));
   const sid = session?.id ?? null;
   // Toy link only while the session is live; leaving or ending it stops the wearer's toy.
   const toyLink = useToyLink(session?.status === "active" ? sid : null, me, partnerId);
@@ -1157,15 +1205,12 @@ export function LiveScreen() {
     if (!rid || !joined) return;
     return watchLive(rid, sid, () => void reload());
   }, [rid, joined, sid, reload]);
-  // Session clock and optional shared-round countdown.
+  // Coarse session clock; the one-second round timer lives in its own memoized subtree.
   useEffect(() => {
     if (session?.status !== "active") return;
-    const t = setInterval(() => setNow(Date.now()), rhythmEndsAt === null ? 30000 : 1000);
+    const t = setInterval(() => setNow(Date.now()), 30000);
     return () => clearInterval(t);
-  }, [session?.status, rhythmEndsAt]);
-  useEffect(() => {
-    if (rhythmEndsAt !== null && now >= rhythmEndsAt) setRhythmEndsAt(null);
-  }, [now, rhythmEndsAt]);
+  }, [session?.status]);
 
   const act = (task: () => Promise<unknown>) =>
     void a.run(async () => {
@@ -1256,41 +1301,7 @@ export function LiveScreen() {
               title={inControl ? partnerName + "’s heat" : "My heat"}
               onPick={(level) => send("level", { level })}
             />
-            <Card>
-              <View className="flex-row items-center justify-between gap-2">
-                <View className="flex-1 gap-1">
-                  <Eyebrow>THE TWO-OF-US CHALLENGE</Eyebrow>
-                  <Text className="text-h4">Shared rhythm</Text>
-                </View>
-                <View className="rounded-full bg-tertiary/15 px-3 py-1">
-                  <Text className="text-caption text-tertiary">
-                    {rhythmEndsAt === null
-                      ? "YOUR PACE"
-                      : Math.floor(rhythmRemaining / 60) + ":" + String(rhythmRemaining % 60).padStart(2, "0")}
-                  </Text>
-                </View>
-              </View>
-              <Text className="text-body leading-6">{rhythmCues[rhythmIndex]}</Text>
-              <View className="flex-row gap-2">
-                <View className="flex-1">
-                  <Action
-                    secondary
-                    icon="Dices"
-                    label="Next cue"
-                    disabled={busy}
-                    onPress={() => setRhythmIndex((i) => (i + 1) % rhythmCues.length)}
-                  />
-                </View>
-                <View className="flex-1">
-                  <Action
-                    icon={rhythmEndsAt === null ? "Timer" : "Pause"}
-                    label={rhythmEndsAt === null ? "Start 2-min round" : "Stop timer"}
-                    onPress={() => setRhythmEndsAt((end) => end === null ? Date.now() + 120000 : null)}
-                  />
-                </View>
-              </View>
-              <Hint>Prompts are invitations, not instructions. Either of you can skip, change pace, or stop.</Hint>
-            </Card>
+            <RhythmChallenge disabled={busy} />
             <ToyBar
               partnerName={partnerName}
               partnerToy={toyLink.partnerToy}
