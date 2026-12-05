@@ -3701,6 +3701,7 @@ export type Database = {
       };
       bm_profiles: {
         Row: {
+          ui_mode: string | null;
           display_name: string;
           email_notifications: boolean;
           in_app_notifications: boolean;
@@ -3716,6 +3717,7 @@ export type Database = {
           user_id: string;
         };
         Insert: {
+          ui_mode?: string | null;
           display_name?: string;
           email_notifications?: boolean;
           in_app_notifications?: boolean;
@@ -3731,6 +3733,7 @@ export type Database = {
           user_id: string;
         };
         Update: {
+          ui_mode?: string | null;
           display_name?: string;
           email_notifications?: boolean;
           in_app_notifications?: boolean;
