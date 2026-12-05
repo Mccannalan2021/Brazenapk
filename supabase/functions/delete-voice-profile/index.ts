@@ -30,9 +30,9 @@ Deno.serve(async (req) => {
     const removed=await fetch(`https://api.elevenlabs.io/v1/voices/${encodeURIComponent(voiceId)}`,{method:"DELETE",headers:{"xi-api-key":key}});
     if(!removed.ok&&removed.status!==404) return Response.json({error:"The voice provider could not delete this profile. Try again."},{status:removed.status,headers:cors});
   }
-  const samplePath=typeof settings.voiceSamplePath==="string"?settings.voiceSamplePath:"";
-  if(samplePath.startsWith(`${rid}/${data.user.id}/`))
-    await admin.storage.from("bm-voice-samples").remove([samplePath]);
+  const folder=`${rid}/${data.user.id}`;
+  const {data:files}=await admin.storage.from("bm-voice-samples").list(folder,{limit:1000});
+  if(files?.length) await admin.storage.from("bm-voice-samples").remove(files.map((f)=>`${folder}/${f.name}`));
   const next={...settings,voiceProfileId:null,voiceProfileOwnerId:null,voiceProfileApproved:false,
     voiceProfileRequiresVerification:false,voiceProfileApprovedAt:null,voiceSamplePath:"",voiceGreetingEnabled:false};
   const {error:saveError}=await admin.from("bm_couple_preferences").upsert({
