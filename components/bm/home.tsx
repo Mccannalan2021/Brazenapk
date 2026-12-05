@@ -533,7 +533,7 @@ export function HomeScreen() {
             onPress={() => setAfterDarkOpen(true)}
             className="h-11 w-11 items-center justify-center rounded-full border border-tertiary/50 bg-tertiary/10 active:bg-tertiary/20 web:hover:bg-tertiary/20 web:focus-visible:outline-none web:focus-visible:ring-2 web:focus-visible:ring-ring"
           >
-            <Text className="text-xl">🛡️</Text>
+            <Text className="text-xl">🧦</Text>
           </Pressable>
           <RefreshButton />
           <Pressable
