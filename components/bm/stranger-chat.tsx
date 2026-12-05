@@ -191,7 +191,7 @@ export function StrangerChatScreen() {
             onContentSizeChange={() => list.current?.scrollToEnd({ animated: false })}
             contentContainerClassName="p-5 gap-2 w-full max-w-2xl self-center grow"
             ListHeaderComponent={
-              <Card className="mb-3 gap-3" glow>
+              <Card glow><View className="mb-3 gap-3">
                 <View className="flex-row items-center justify-between gap-2">
                   <View className="flex-1 gap-0.5">
                     <Eyebrow>TONIGHT’S MEET-CUTE</Eyebrow>
