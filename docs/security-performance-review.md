@@ -1,6 +1,6 @@
 # Brazen security and performance hardening
 
-Branch: `hardening/security-performance-review` (based on `App`)
+Branch reviewed: `App` (the hardening work was originally developed on `hardening/security-performance-review`)
 
 ## Applied database hardening
 
@@ -15,7 +15,7 @@ Branch: `hardening/security-performance-review` (based on `App`)
 - The latest advisor result reported one anonymous-callable SECURITY DEFINER function. The worker above was the only SECURITY DEFINER function with effective anon execution in the checked public and bm_private schemas.
 - The advisor reported 179 authenticated-callable SECURITY DEFINER functions. The inventory found 161 in public (app RPC endpoints) and 18 in `bm_private`. Those 18 private helpers have explicit authenticated grants because they are referenced by relationship-scoped RLS policies and private-storage policies. Revoking them wholesale would break data isolation checks. The public RPCs still need a full per-function authorization test; the sampled email/push worker RPCs were already restricted to `service_role`.
 - No critical findings were returned.
-- Leaked-password protection remains disabled. It is an Auth project setting, not a database grant; enable it in Supabase Dashboard > Authentication > Security and then test signup, password reset, and password change. This connected toolset did not expose an Auth security-setting mutation action.
+- **Leaked-password protection is an accepted plan limitation, not a completed control.** The Supabase organization is on the Free plan, which does not include the built-in leaked-password screening feature; Supabase Pro and above is required. Do not list enabling it as a current Free-plan release gate or describe it as enabled. Revisit the decision if the organization upgrades. This does not replace strong password requirements or the other authentication safeguards.
 
 ## Performance baseline
 
@@ -44,14 +44,14 @@ Database statistics at review time:
 
 ## Remaining release gates
 
-1. Enable leaked-password protection in the Auth dashboard and test the full password lifecycle.
-2. Test two distinct partner accounts against private-media/storage policies and relationship-scoped RPCs.
-3. Capture EXPLAIN (ANALYZE, BUFFERS) for the baby-name board's internal SELECT and measure JSON payload size before optimizing.
-4. Benchmark startup and screen transitions on physical Android/iOS devices.
-5. Re-run typecheck and lint on the latest branch head, then run Expo Doctor and a fresh Android build.
+1. Test two distinct partner accounts against private-media/storage policies and relationship-scoped RPCs.
+2. Capture EXPLAIN (ANALYZE, BUFFERS) for the baby-name board's internal SELECT and measure JSON payload size before optimizing.
+3. Benchmark startup and screen transitions on physical Android/iOS devices.
+4. Run Expo Doctor and produce a fresh Android APK from the latest `App` branch head.
+5. Revisit leaked-password screening if the Supabase organization upgrades to Pro or above.
 
 ## Validation status
 
 - The first GitHub Actions quality run installed dependencies successfully, then found a pre-existing TypeScript error in the Arcade task progress bar (`width` inferred as a generic string instead of a percentage dimension). The progress width is now typed as a percentage template literal in `components/bm/home.tsx`.
-- The original run tested the earlier commit, so the corrected latest commit still needs a fresh CI run before merge.
+- The `App` branch's latest quality-gate run for commit `3b0171037df2be777abdd57fdee57659bf83567e` passed TypeScript and ESLint. This does not replace Expo Doctor, device testing, or a fresh APK build.
 - Live cron verification after the permission migration showed repeated successful runs of `bm-initiation-deadlines`; the regular `bm-reminders` job also continued succeeding.
