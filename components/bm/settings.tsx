@@ -197,6 +197,12 @@ export function AccountRows() {
             href={R.house}
           />
           <MenuRow
+            icon="HeartHandshake"
+            title="Live Play & controls"
+            subtitle="Shared stages, voice setup, notifications and deadline controls"
+            href={R.coupleExperience}
+          />
+          <MenuRow
             icon="SlidersHorizontal"
             title="Preferences"
             subtitle="Notifications and mood lighting"

@@ -39,6 +39,9 @@ import { installDiagnostics } from "@/lib/bm/diagnostics";
 import { QuoteHost } from "@/components/bm/quote";
 import { PresenceBeacon } from "@/components/bm/presence";
 import { ReminderKeeper } from "@/components/bm/reminders";
+import { DeadlineLockGuard } from "@/components/bm/deadline-lock-guard";
+import { DeadlineAlarmKeeper } from "@/components/bm/deadline-alarm-keeper";
+import { PartnerGreeting } from "@/components/bm/partner-greeting";
 import { UnreadBadge } from "@/components/bm/badge";
 import { STACK_SCREENS } from "@/lib/bm/routes";
 import * as SplashScreen from "expo-splash-screen";
@@ -106,8 +109,8 @@ function RootContent() {
       return;
     }
 
-    if (Platform.OS === "web" && typeof document !== "undefined") {
-      document.documentElement.classList.add("bg-background");
+    if (Platform.OS === "web" && typeof globalThis.document !== "undefined") {
+      globalThis.document.documentElement.classList.add("bg-background");
     }
     setIsColorSchemeLoaded(true);
     hasMounted.current = true;
@@ -166,6 +169,9 @@ function RootContent() {
             <QuoteHost />
             <PresenceBeacon />
             <ReminderKeeper />
+            <DeadlineLockGuard />
+            <DeadlineAlarmKeeper />
+            <PartnerGreeting />
             <UnreadBadge />
           </View>
           </BMProvider>
