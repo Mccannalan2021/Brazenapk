@@ -1,5 +1,5 @@
 -- Brazen couple experience, mutual position proposals, private voice storage and deadline unlock codes.
--- Apply only to the Brazen DEVELOPMENT project after confirming the intended Supabase connection.
+-- Applied to the confirmed BrazenMalice BE App backend on 2026-12-05. Do not apply to other Supabase projects.
 create extension if not exists pgcrypto with schema extensions;
 
 create table if not exists public.bm_couple_preferences (
