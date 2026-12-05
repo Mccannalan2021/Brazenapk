@@ -1,0 +1,254 @@
+import React, { useEffect, useRef, useState } from "react";
+import { AppState, Linking, Platform, Pressable, TextInput, View } from "react-native";
+import { Action, Card, Eyebrow, Hint, Text } from "./ui";
+
+const experiences = [
+  { name: "Morning Spark", emoji: "☀️", detail: "Start the day together", minutes: 10, cues: ["Share one thing you are looking forward to today.", "Make your partner a cup of their favorite drink.", "Choose a little moment to reconnect later."] },
+  { name: "Midday Connection", emoji: "💌", detail: "A quick moment for two", minutes: 5, cues: ["Send each other a thoughtful compliment.", "Share a favorite memory from this week.", "Ask what would make the rest of the day easier."] },
+  { name: "Flirt & Play", emoji: "✨", detail: "Lighthearted surprises", minutes: 15, cues: ["Invent a silly nickname for each other.", "Choose a song that reminds you of your partner.", "Take turns asking a playful question."] },
+  { name: "Date Night", emoji: "🌹", detail: "Make the evening yours", minutes: 30, cues: ["Plan your perfect imaginary date together.", "Take turns sharing a favorite memory.", "Pick a song and dance together if you both want to."] },
+  { name: "Slow Connection", emoji: "🕯️", detail: "Unhurried time together", minutes: 20, cues: ["Check in about what feels comfortable today.", "Sit together quietly for a moment.", "Share one thing you appreciate about each other."] },
+  { name: "Mystery Box", emoji: "🎲", detail: "Random shared challenges", minutes: 15, cues: ["Choose a mystery song for your partner.", "Try a two-minute drawing challenge.", "Each choose a small surprise for the other."] },
+  { name: "Midnight Ritual", emoji: "🌙", detail: "A private evening ritual", minutes: 30, cues: ["Dim the lights if you both prefer.", "Share something you have been meaning to say.", "Choose how you would both like to spend this time."] },
+  { name: "Wind Down", emoji: "🤍", detail: "Rest and reconnect", minutes: 10, cues: ["Take a water break together.", "Ask what would help your partner feel cared for.", "Share a good moment and settle in for the night."] },
+] as const;
+const CUSTOM = experiences.length;
+const music = [
+  { name: "Spotify", url: "https://open.spotify.com/" },
+  { name: "Apple Music", url: "https://music.apple.com/" },
+  { name: "YouTube Music", url: "https://music.youtube.com/" },
+] as const;
+const styles = ["Gentle", "Playful", "Direct"] as const;
+type GuideStyle = typeof styles[number];
+function suggestedIndex() {
+  const hour = new Date().getHours();
+  return hour < 6 ? 6 : hour < 11 ? 0 : hour < 16 ? 1 : hour < 19 ? 2 : hour < 22 ? 3 : 7;
+}
+
+export function GuidedExperiences() {
+  const [selected, setSelected] = useState(suggestedIndex);
+  const [minutes, setMinutes] = useState<number>(experiences[selected].minutes);
+  const [timed, setTimed] = useState(true);
+  const [random, setRandom] = useState(true);
+  const [guide, setGuide] = useState<GuideStyle>("Gentle");
+  const [musicChoice, setMusicChoice] = useState<number>(0);
+  const [ready, setReady] = useState(false);
+  const [phase, setPhase] = useState<"setup" | "active" | "paused" | "ended">("setup");
+  const [cue, setCue] = useState(0);
+  const [remaining, setRemaining] = useState(0);
+  const [error, setError] = useState("");
+  const deadline = useRef<number | null>(null);
+  const [customName, setCustomName] = useState("");
+  const [customCategories, setCustomCategories] = useState<number[]>([]);
+  const [customText, setCustomText] = useState("");
+  const [customMinutes, setCustomMinutes] = useState("");
+  const isCustom = selected === CUSTOM;
+  const ownCues = customText.split("\n").map(line => line.trim()).filter(Boolean).slice(0, 30);
+  const customCues = Array.from(new Set([...customCategories.flatMap(i => experiences[i].cues), ...ownCues]));
+  const preset = isCustom
+    ? { name: customName.trim() || "Custom Studio", emoji: "🎛️", cues: customCues }
+    : experiences[selected];
+  const effectiveMinutes = isCustom && customMinutes !== "" ? Number(customMinutes) : minutes;
+  const validDuration = !timed || (Number.isInteger(effectiveMinutes) && effectiveMinutes >= 1 && effectiveMinutes <= 180);
+  const canStart = preset.cues.length > 0 && validDuration;
+  function toggleCategory(index: number) {
+    setCustomCategories(prev => prev.includes(index) ? prev.filter(i => i !== index) : [...prev, index]);
+    setReady(false);
+  }
+  function moveCategory(index: number, direction: -1 | 1) {
+    setCustomCategories(prev => {
+      const next = [...prev];
+      const target = index + direction;
+      if (target < 0 || target >= next.length) return prev;
+      [next[index], next[target]] = [next[target], next[index]];
+      return next;
+    });
+    setReady(false);
+  }
+  const running = phase === "active" || phase === "paused";
+
+  useEffect(() => {
+    if (phase !== "active" || !timed) return;
+    const tick = () => {
+      if (deadline.current === null) return;
+      const seconds = Math.max(0, Math.ceil((deadline.current - Date.now()) / 1000));
+      setRemaining(seconds);
+      if (!seconds) { deadline.current = null; setPhase("ended"); }
+    };
+    tick();
+    const interval = setInterval(tick, 250);
+    return () => clearInterval(interval);
+  }, [phase, timed]);
+
+  useEffect(() => {
+    const sub = AppState.addEventListener("change", state => {
+      if (state !== "active" && phase === "active") {
+        if (deadline.current !== null) {
+          setRemaining(Math.max(0, Math.ceil((deadline.current - Date.now()) / 1000)));
+          deadline.current = null;
+        }
+        setReady(false);
+        setPhase("paused");
+      }
+    });
+    return () => sub.remove();
+  }, [phase]);
+
+  function select(index: number) {
+    setSelected(index); setMinutes(index === CUSTOM ? 30 : experiences[index].minutes); setCustomMinutes(""); setReady(false);
+  }
+  function start() {
+    if (!ready || !canStart) return;
+    setCue(random ? Math.floor(Math.random() * preset.cues.length) : 0);
+    setRemaining(effectiveMinutes * 60);
+    deadline.current = timed ? Date.now() + effectiveMinutes * 60000 : null;
+    setReady(false); setPhase("active");
+  }
+  function pause() {
+    if (deadline.current !== null) {
+      setRemaining(Math.max(0, Math.ceil((deadline.current - Date.now()) / 1000)));
+      deadline.current = null;
+    }
+    setReady(false); setPhase("paused");
+  }
+  function resume() {
+    if (!ready) return;
+    if (timed && remaining <= 0) { setPhase("ended"); return; }
+    deadline.current = timed ? Date.now() + remaining * 1000 : null;
+    setReady(false); setPhase("active");
+  }
+  function stop() {
+    deadline.current = null; setReady(false); setPhase("ended");
+  }
+  function nextCue() {
+    const count = preset.cues.length;
+    if (count <= 1) return;
+    setCue(i => random ? (i + 1 + Math.floor(Math.random() * (count - 1))) % count : (i + 1) % count);
+  }
+  async function openMusic() {
+    setError("");
+    setReady(false);
+    try { await Linking.openURL(music[musicChoice].url); }
+    catch { setError("Could not open the music service."); }
+  }
+  async function openBluetoothSettings() {
+    setError("");
+    setReady(false);
+    if (Platform.OS !== "android") return;
+    try {
+      await Linking.sendIntent("android.settings.BLUETOOTH_SETTINGS");
+    } catch {
+      try { await Linking.sendIntent("android.settings.SETTINGS"); }
+      catch { setError("Open your phone Settings and select Bluetooth manually."); }
+    }
+  }
+  function chip(label: string, on: boolean, press: () => void) {
+    return <Pressable key={label} accessibilityRole="button" accessibilityState={{ selected: on }} onPress={press}
+      className="rounded-full border px-4 py-2"
+      style={{ borderColor: on ? "#E784A6" : "#654054", backgroundColor: on ? "#6E2445" : "#24151F" }}>
+      <Text style={{ color: "#FFF0F3" }}>{label}</Text>
+    </Pressable>;
+  }
+  return (
+    <Card glow>
+      <View className="gap-4 rounded-3xl p-4" style={{ backgroundColor: "#190F18", borderColor: "#82425C", borderWidth: 1 }}>
+        <Eyebrow>LIVE PLAY · MIDNIGHT</Eyebrow>
+        <Text className="text-h2" style={{ color: "#FFF0F3" }}>Just the two of you</Text>
+        <Text style={{ color: "#DEB9C7" }}>Eight ready-made experiences, or create your own. Choose your own pace.</Text>
+        {!running && phase === "setup" && <>
+          <Text style={{ color: "#F4B9CC" }}>Suggested now: {experiences[suggestedIndex()].name}</Text>
+          <View className="flex-row flex-wrap gap-2">
+            {experiences.map((item, i) => <Pressable key={item.name} accessibilityRole="radio" accessibilityState={{ checked: selected === i }} onPress={() => select(i)}
+              className="w-[48%] grow gap-2 rounded-2xl border p-3"
+              style={{ borderColor: selected === i ? "#EA8FAF" : "#593344", backgroundColor: selected === i ? "#542039" : "#291A25" }}>
+              <Text className="text-h3">{item.emoji}</Text>
+              <Text className="text-h5" style={{ color: "#FFF0F3" }}>{item.name}</Text>
+              <Text className="text-caption" style={{ color: "#DEB9C7" }}>{item.detail}</Text>
+            </Pressable>)}
+          </View>
+          <Pressable accessibilityRole="radio" accessibilityState={{ checked: isCustom }} onPress={() => select(CUSTOM)}
+            className="gap-2 rounded-2xl border p-4" style={{ borderColor: isCustom ? "#EA8FAF" : "#936B58", backgroundColor: isCustom ? "#542039" : "#2B1B23" }}>
+            <Text className="text-h3" style={{ color: "#F2C6A6" }}>🎛️ Custom Studio</Text>
+            <Text style={{ color: "#DEB9C7" }}>Mix categories, build your own prompt collection and choose the order.</Text>
+          </Pressable>
+          {isCustom && <>
+            <Text style={{ color: "#FFF0F3" }}>Name your experience</Text>
+            <TextInput accessibilityLabel="Experience name" value={customName} onChangeText={v => { setCustomName(v); setReady(false); }}
+              maxLength={60} placeholder="Our night" placeholderTextColor="#B894A5" style={{ color: "#FFF0F3", borderColor: "#654054", borderWidth: 1, borderRadius: 12, padding: 12 }} />
+            <Text style={{ color: "#FFF0F3" }}>Pick any combination of categories</Text>
+            <View className="flex-row flex-wrap gap-2">{experiences.map((item, i) => chip(item.emoji + " " + item.name, customCategories.includes(i), () => toggleCategory(i)))}</View>
+            {customCategories.length > 0 && <>
+              <Text style={{ color: "#F4B9CC" }}>Category order</Text>
+              {customCategories.map((id, i) => <View key={id} className="flex-row items-center gap-2">
+                <Text className="flex-1" style={{ color: "#FFF0F3" }}>{i + 1}. {experiences[id].name}</Text>
+                <Pressable accessibilityRole="button" accessibilityLabel={"Move " + experiences[id].name + " up"} accessibilityState={{ disabled: i === 0 }} disabled={i === 0} onPress={() => moveCategory(i, -1)} className="rounded-lg border border-border px-3 py-2"><Text style={{ color: "#FFF0F3", opacity: i === 0 ? 0.4 : 1 }}>↑</Text></Pressable>
+                <Pressable accessibilityRole="button" accessibilityLabel={"Move " + experiences[id].name + " down"} accessibilityState={{ disabled: i === customCategories.length - 1 }} disabled={i === customCategories.length - 1} onPress={() => moveCategory(i, 1)} className="rounded-lg border border-border px-3 py-2"><Text style={{ color: "#FFF0F3", opacity: i === customCategories.length - 1 ? 0.4 : 1 }}>↓</Text></Pressable>
+              </View>)}
+            </>}
+            <Text style={{ color: "#FFF0F3" }}>Your own prompts (one per line)</Text>
+            <TextInput accessibilityLabel="Custom prompts" value={customText} onChangeText={v => { setCustomText(v); setReady(false); }} multiline maxLength={3000}
+              placeholder="Add your own shared activities or conversation ideas" placeholderTextColor="#B894A5" style={{ color: "#FFF0F3", borderColor: "#654054", borderWidth: 1, borderRadius: 12, padding: 12, minHeight: 100, textAlignVertical: "top" }} />
+            <Hint>{customCues.length + " prompts ready. Your own prompts are displayed after the chosen categories in ordered mode. Custom text stays in this screen's memory and is not sent to a voice service or backend."}</Hint>
+            {!customCues.length && <Hint>Select a category or add at least one prompt to begin.</Hint>}
+          </>}
+          <Text style={{ color: "#FFF0F3" }}>Session mode</Text>
+          <View className="flex-row flex-wrap gap-2">{chip("Timed", timed, () => { setTimed(true); setReady(false); })}{chip("Open-ended", !timed, () => { setTimed(false); setReady(false); })}</View>
+          {timed && <View className="flex-row flex-wrap gap-2">{[5, 10, 15, 20, 30, 45, 60].map(n => chip(n + " min", n === effectiveMinutes, () => { setMinutes(n); setCustomMinutes(""); setReady(false); }))}</View>}
+          {timed && isCustom && <>
+            <Text style={{ color: "#FFF0F3" }}>Or enter your own duration (1–180 minutes)</Text>
+            <TextInput accessibilityLabel="Custom duration in minutes" value={customMinutes} onChangeText={v => { setCustomMinutes(v.replace(/[^0-9]/g, "")); setReady(false); }} keyboardType="number-pad" maxLength={3}
+              placeholder={String(minutes)} placeholderTextColor="#B894A5" style={{ color: "#FFF0F3", borderColor: "#654054", borderWidth: 1, borderRadius: 12, padding: 12 }} />
+            {!validDuration && <Hint>Enter a whole number from 1 to 180.</Hint>}
+          </>}
+          <View className="flex-row flex-wrap gap-2">{chip("Shuffle prompts", random, () => { setRandom(true); setReady(false); })}{chip("In order", !random, () => { setRandom(false); setReady(false); })}</View>
+          <Text style={{ color: "#FFF0F3" }}>Text guide style</Text>
+          <View className="flex-row flex-wrap gap-2">{styles.map(s => chip(s, guide === s, () => { setGuide(s); setReady(false); }))}</View>
+          <Hint>Voice-agent playback is not connected in this version.</Hint>
+          <View className="gap-2 rounded-2xl border p-3" style={{ borderColor: "#654054", backgroundColor: "#291A25" }}>
+            <Text className="text-h5" style={{ color: "#FFF0F3" }}>🔊 Audio output</Text>
+            <Text style={{ color: "#DEB9C7" }}>Use your phone speaker, Bluetooth speaker or headphones. Your device manages the actual audio route.</Text>
+            {Platform.OS === "android" ? <>
+              <Action secondary label="Pair or connect Bluetooth speaker" onPress={() => void openBluetoothSettings()} />
+              <Hint>Pair your speaker in Bluetooth settings and enable Media audio if available. To switch output while music plays, use Media output in Quick Settings or your music app's media notification.</Hint>
+            </> : Platform.OS === "ios" ? <Hint>Pair your speaker in Settings → Bluetooth, then choose it using the audio output picker in Control Center.</Hint> : <Hint>Choose your speaker using your computer or browser's sound settings.</Hint>}
+            <Hint>Play a short piece of music to confirm your chosen output before beginning. Live Play cannot currently detect which speaker is connected. Check who can hear the audio before sharing private content.</Hint>
+          </View>
+          <Text style={{ color: "#FFF0F3" }}>Music</Text>
+          <View className="flex-row flex-wrap gap-2">{music.map((m, i) => chip(m.name, musicChoice === i, () => setMusicChoice(i)))}</View>
+          <Action secondary label="Open music service" onPress={() => void openMusic()} />
+          {error ? <Text style={{ color: "#F4B9CC" }}>{error}</Text> : null}
+          <Hint>Start your own playlist in the music app. Playback is not controlled by Live Play.</Hint>
+          <Hint>For two people using this device together. Both must agree before beginning; either may stop. This is a local experience, not a synchronized remote session.</Hint>
+          {chip(ready ? "Both ready ✓" : "Confirm both are ready", ready, () => setReady(v => !v))}
+          <Action label="Begin experience" disabled={!ready || !canStart} onPress={start} />
+        </>}
+        {running && <>
+          <Text className="text-h3" style={{ color: "#FFF0F3" }}>{preset.emoji + " " + preset.name}</Text>
+          <Text className="text-h1" style={{ color: "#F1A1B8" }}>{timed ? Math.floor(remaining / 60) + ":" + String(remaining % 60).padStart(2, "0") : "Your pace"}</Text>
+          {timed && <View className="h-2 overflow-hidden rounded-full" style={{ backgroundColor: "#452A39" }}><View className="h-2 rounded-full" style={{ backgroundColor: "#DE7095", width: (remaining / (effectiveMinutes * 60) * 100) + "%" as `${number}%` }} /></View>}
+          {phase === "active" ? <>
+            <Text style={{ color: "#F4B9CC" }}>{guide === "Gentle" ? "If you both feel like it…" : guide === "Playful" ? "A little challenge for two!" : "Your next optional prompt:"}</Text>
+            <Text className="text-h5" style={{ color: "#FFF0F3" }}>{preset.cues[cue]}</Text>
+            <Action secondary label="Skip / next prompt" onPress={nextCue} />
+            <Action secondary label="Pause and check in" onPress={pause} />
+          </> : <>
+            <Text style={{ color: "#FFF0F3" }}>Paused. Check in together before continuing.</Text>
+            {chip(ready ? "Both ready ✓" : "Confirm both are ready", ready, () => setReady(v => !v))}
+            <Action label="Resume" disabled={!ready} onPress={resume} />
+          </>}
+          <Action danger label="Stop experience" onPress={stop} />
+          {phase === "paused" && <>
+            {Platform.OS === "android" && <Action secondary label="Bluetooth speaker settings" onPress={() => void openBluetoothSettings()} />}
+            <Hint>If the speaker disconnects, keep the experience paused and check your device's audio output before resuming.</Hint>
+            {error ? <Text style={{ color: "#F4B9CC" }}>{error}</Text> : null}
+          </>}
+        </>}
+        {phase === "ended" && <>
+          <Text className="text-h3" style={{ color: "#FFF0F3" }}>Session complete</Text>
+          <Hint>Take a moment to check in. Nothing else is required.</Hint>
+          <Action label="Back to experiences" onPress={() => { setReady(false); setPhase("setup"); }} />
+        </>}
+      </View>
+    </Card>
+  );
+}

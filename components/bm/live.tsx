@@ -74,6 +74,7 @@ import {
 import { autoConnectToy, stopToy, toyReady, useToy, useToyLink } from "~/lib/bm/toy";
 import { ToyBar, ToySheet, useToySummary } from "./toy";
 import { R } from "~/lib/bm/routes";
+import { GuidedExperiences } from "./guided-experiences";
 import { loadCoupleSettings } from "~/lib/bm/couple-experience";
 
 type SendExtra = { code?: string; label?: string; level?: number; button_id?: string };
@@ -1485,6 +1486,8 @@ export function LiveScreen() {
       )}
       {joined && loading && <Busy />}
       <ErrorBox message={loadError} />
+
+      {joined && !loading && !session && !!catalog && <GuidedExperiences />}
 
       {joined && !loading && !session && !!catalog && (
         <Card glow>
