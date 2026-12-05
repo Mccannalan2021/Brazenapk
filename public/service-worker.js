@@ -1,5 +1,3 @@
-const CACHE_NAME = "brazen-scott-shell-v1";
-
 self.addEventListener("install", () => {
   self.skipWaiting();
 });
