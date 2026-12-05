@@ -64,7 +64,7 @@ export function VoiceLabsScreen() {
           {error ? <ErrorBox message={error} /> : null}
           {notice ? <Card><Text className="text-body">{notice}</Text></Card> : null}
           <Section title="Create an AI character">
-            <Card className="gap-3">
+            <Card>
               <Eyebrow>CHARACTER PROFILE</Eyebrow>
               <Text className="text-caption text-muted-foreground">Give the character a name and describe the voice, not a real person's identity. You can create fictional narrators, hosts and characters.</Text>
               <TextInput value={name} onChangeText={setName} placeholder="Character name (e.g. Nova)" placeholderTextColor="#888" className="rounded-xl border border-border bg-background px-3 py-3 text-foreground" />
@@ -88,7 +88,7 @@ export function VoiceLabsScreen() {
             </Card>
           </Section> : null}
           <Section title="Your private voices">
-            <Card className="gap-2">
+            <Card>
               <Text className="text-body font-medium">Husband and wife voice profiles</Text>
               <Text className="text-caption text-muted-foreground">Each partner uploads and approves only their own recording in Live Play & controls. Voice Labs does not let one partner clone the other's voice without their own approval.</Text>
               <Action label="Open partner voice setup" icon="Mic" secondary onPress={() => router.push("/experience")} />
