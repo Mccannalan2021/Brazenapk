@@ -1,4 +1,3 @@
-
 name: Android APK
 
 on:
@@ -8,7 +7,7 @@ on:
       - App
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: android-apk-${{ github.ref }}
@@ -16,7 +15,7 @@ concurrency:
 
 jobs:
   build:
-    name: Build installable debug APK
+    name: Build and publish Android APK
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
@@ -70,10 +69,22 @@ jobs:
         run: ./gradlew --no-daemon assembleDebug
         working-directory: android
 
-      - name: Upload APK
+      - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: brazenmalice-android-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
+
+      - name: Publish Android beta release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: android-beta-${{ github.run_number }}
+          name: Brazen.Scott Android Beta ${{ github.run_number }}
+          body: |
+            Installable Android debug build from the App branch.
+            This is a testing prerelease, not a Google Play production release.
+          draft: false
+          prerelease: true
+          files: android/app/build/outputs/apk/debug/app-debug.apk
