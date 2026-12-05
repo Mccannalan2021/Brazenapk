@@ -21,8 +21,8 @@ Offer a four-part journey, with the eight selectable stages below:
 
 1. **Build-up:** Romantic build-up and flirting; Kissing and affection.
 2. **Play:** Touch and intimacy; Position discovery; Intimate activity suggestions.
-3. **Pacing and anticipation:** Pacing and speed changes; Edging and anticipation.
-4. **Wind-down:** Relaxation and aftercare.
+3. **Climax / peak (optional):** Pacing and speed changes; Edging and anticipation. This phase is optional, partner-led and never a requirement to orgasm.
+4. **Wind-down / aftercare:** Relaxation and aftercare.
 
 The user may include or exclude any stage, arrange the chosen stages manually or let the app randomize their order, and set a total session length or an individual duration for each stage. A session can repeat a selected stage. The app should never assume that a particular stage, activity or climax is required.
 
