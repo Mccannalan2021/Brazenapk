@@ -12,7 +12,7 @@ import {
  */
 export function CastBridge() {
   const client = useRemoteMediaClient();
-  const [, refresh] = useState(0);
+  const [revision, refresh] = useState(0);
 
   useEffect(() => subscribeCastMedia(() => refresh((value) => value + 1)), []);
 
@@ -37,7 +37,7 @@ export function CastBridge() {
     return () => {
       active = false;
     };
-  }, [client]);
+  }, [client, revision]);
 
   return null;
 }
