@@ -1736,6 +1736,8 @@ export type Database = {
       };
       bm_initiations: {
         Row: {
+          alarm_requested: boolean;
+          deadline_notified_at: string | null;
           answer: string | null;
           answered_at: string | null;
           answered_by: string | null;
@@ -1751,6 +1753,8 @@ export type Database = {
           relationship_id: string;
         };
         Insert: {
+          alarm_requested?: boolean;
+          deadline_notified_at?: string | null;
           answer?: string | null;
           answered_at?: string | null;
           answered_by?: string | null;
@@ -5194,8 +5198,10 @@ export type Database = {
         };
       };
       bm_initiate_custom: {
-        Args: { details: string; planned_at?: string | null };
+        Args: { alarm_requested?: boolean; details: string; planned_at?: string | null };
         Returns: {
+          alarm_requested: boolean;
+          deadline_notified_at: string | null;
           answer: string | null;
           answered_at: string | null;
           answered_by: string | null;
