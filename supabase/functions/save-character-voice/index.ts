@@ -25,8 +25,10 @@ Deno.serve(async (req) => {
     .select("settings").eq("relationship_id",rid).eq("user_id",user.id).maybeSingle();
   if(settingsError) return Response.json({error:"Private Voice Labs settings could not be loaded."},{status:500,headers:cors});
   const current=existing?.settings&&typeof existing.settings==="object"?existing.settings:{};
-  const pending=Array.isArray((current as Record<string,unknown>).voiceLabPendingPreviews)
-    ?(current as Record<string,unknown>).voiceLabPendingPreviews as Record<string,unknown>:[];
+  const pendingValue=(current as Record<string,unknown>).voiceLabPendingPreviews;
+  const pending:Record<string,unknown>[]=Array.isArray(pendingValue)
+    ?pendingValue.filter((item):item is Record<string,unknown>=>!!item&&typeof item==="object"&&!Array.isArray(item))
+    :[];
   const selected=pending.find((item)=>item.generatedVoiceId===generatedVoiceId&&typeof item.expiresAt==="string"&&Date.parse(item.expiresAt)>Date.now());
   if(!selected||typeof selected.description!=="string"||typeof selected.language!=="string")
     return Response.json({error:"This voice preview has expired or does not belong to your account. Generate a fresh preview."},{status:403,headers:cors});
