@@ -8,6 +8,7 @@ import { MediaDutyHost } from "~/components/bm/media-duty";
 import { useTheme } from "~/theming/ThemeProvider";
 import LucideIcon from "~/lib/icons/LucideIcon";
 import { TABS } from "~/lib/bm/routes";
+import { useGuiCopy } from "~/lib/bm/gui-copy";
 
 /**
  * Tab bar from the route registry (contract B4): Lair, Good Girl, Tasks, Diary, Us — Penance stays
@@ -16,6 +17,7 @@ import { TABS } from "~/lib/bm/routes";
 export default function Layout() {
   const { theme } = useTheme();
   const insets = useSafeAreaInsets();
+  const copy = useGuiCopy();
   return (
     <PrivateGate>
       <Tabs
@@ -42,7 +44,7 @@ export default function Layout() {
               key={s.name}
               name={s.name}
               options={{
-                title: s.title,
+                title: copy?.resolveNavigation(s.title) ?? s.title,
                 href: s.hidden ? null : undefined,
                 tabBarIcon: ({ color, focused }) => (
                   <View
