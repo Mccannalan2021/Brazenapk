@@ -51,6 +51,7 @@ import {
   liveArchive,
   liveCatalog,
   liveEvents,
+  liveEventsAfter,
   liveMediaUrl,
   menuFor,
   openSession,
@@ -1027,6 +1028,7 @@ export function LiveScreen() {
   const [catalog, setCatalog] = useState<LiveCatalog | null>(null);
   const [session, setSession] = useState<LiveSession | null>(null);
   const [events, setEvents] = useState<LiveEvent[]>([]);
+  const eventsRef = useRef<LiveEvent[]>([]);
   const [archive, setArchive] = useState<LiveSession[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
@@ -1086,6 +1088,7 @@ export function LiveScreen() {
         const ev = open?.status === "active" ? await liveEvents(open.id) : [];
         if (t !== ticket.current) return;
         liveCache.current = { rid, catalogLoaded: true, session: open };
+        eventsRef.current = ev;
         setCatalog(cat);
         setSession(open);
         setEvents(ev);
@@ -1100,14 +1103,26 @@ export function LiveScreen() {
         const shouldRefreshArchive =
           !!previous && (!open || previous.id !== open.id ||
             (previous.status === "active" && open.status !== "active"));
-        const [ev, past] = await Promise.all([
-          open?.status === "active" ? liveEvents(open.id) : Promise.resolve([] as LiveEvent[]),
+        const eventRead =
+          open?.status !== "active"
+            ? Promise.resolve([] as LiveEvent[])
+            : previous?.id === open.id && previous.status === "active"
+              ? liveEventsAfter(open.id, eventsRef.current[eventsRef.current.length - 1]?.id ?? 0)
+              : liveEvents(open.id);
+        const [newEvents, past] = await Promise.all([
+          eventRead,
           shouldRefreshArchive ? liveArchive(rid) : Promise.resolve(null),
         ]);
         if (t !== ticket.current) return;
+        const ev =
+          open?.status === "active" && previous?.id === open.id && previous.status === "active"
+            ? [...eventsRef.current, ...newEvents].slice(-200)
+            : newEvents;
         liveCache.current.session = open;
+        eventsRef.current = ev;
         setSession(open);
-        setEvents(ev);
+        if (newEvents.length || previous?.id !== open?.id || open?.status !== "active")
+          setEvents(ev);
         if (past) setArchive(past);
         // A waiting invite becoming active is picked up above without reloading the catalog.
         if (sessionChanged) setLoadError("");
