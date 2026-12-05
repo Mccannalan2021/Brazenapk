@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Platform, Pressable, View } from "react-native";
-import * as Notifications from "expo-notifications";
+import { Pressable, View } from "react-native";
 import { Action, Field, Hint, Sheet, SmallButton, Text, formatWhen, useAction } from "./ui";
 import LucideIcon from "~/lib/icons/LucideIcon";
 import { useBM } from "~/lib/bm/provider";
@@ -17,7 +16,6 @@ import {
   createOpenInitiation,
 } from "~/lib/bm/initiate";
 import type { Tables } from "~/lib/bm-database";
-import { R } from "~/lib/bm/routes";
 
 /** A second tap this soon is folded into the first by the server, so the button rests. */
 const RESEND_AFTER_MS = 2 * 60 * 1000;
@@ -126,7 +124,7 @@ export function InitiateAnswerPanel({
   const invalidate = useInvalidate();
   const a = useAction();
   const n = initiations.find((x) => x.id === notice.item_id);
-  if (notice.kind !== "initiate" || !n || n.author_id === bm.session?.user.id) return null;
+  if (!["initiate", "initiate_deadline"].includes(notice.kind) || !n || n.author_id === bm.session?.user.id) return null;
   const answer = (value: InitiateAnswer) =>
     void a.run(async () => {
       await answerInitiation(n.id, value);
@@ -202,7 +200,6 @@ export function OpenInitiationComposer() {
   const [date, setDate] = useState("");
   const [time, setTime] = useState("");
   const [alarm, setAlarm] = useState(true);
-  const [alarmNote, setAlarmNote] = useState("");
 
   const send = () => void action.run(async () => {
     const clean = details.trim();
@@ -219,55 +216,19 @@ export function OpenInitiationComposer() {
         throw new Error("Keep the suggested time within the next 90 days.");
       plannedAt = planned.toISOString();
     }
-    await createOpenInitiation(clean, plannedAt);
+    await createOpenInitiation(clean, plannedAt, !!plannedAt && alarm);
     await invalidate("initiations", "notifications", "unread");
     setOpen(false);
     setDetails("");
     setDate("");
     setTime("");
-    setAlarmNote("");
-    if (plannedAt && alarm) {
-      try {
-        let permission = await Notifications.getPermissionsAsync();
-        if (permission.status !== "granted")
-          permission = await Notifications.requestPermissionsAsync();
-        if (permission.status !== "granted") {
-          setAlarmNote("Invitation sent. Notifications are off, so this phone could not set its alarm.");
-          return;
-        }
-        if (Platform.OS === "android") {
-          await Notifications.setNotificationChannelAsync("initiation-deadlines", {
-            name: "Plan reminders",
-            importance: Notifications.AndroidImportance.MAX,
-            sound: "default",
-            vibrationPattern: [0, 300, 150, 300],
-          });
-        }
-        await Notifications.scheduleNotificationAsync({
-          content: {
-            title: "Your planned time is coming up",
-            body: "A reminder you set for a shared plan.",
-            sound: "default",
-            data: { url: R.notifications },
-          },
-          trigger: {
-            type: Notifications.SchedulableTriggerInputTypes.DATE,
-            date: new Date(plannedAt),
-            ...(Platform.OS === "android" ? { channelId: "initiation-deadlines" } : {}),
-          },
-        });
-        setAlarmNote("Invitation sent and this phone has an alarm set.");
-      } catch {
-        setAlarmNote("Invitation sent, but this phone couldn't schedule the alarm. Check notification permissions.");
-      }
-    }
+
   });
 
   if (!bm.relationship?.partner_joined) return null;
   return (
     <View className="gap-2">
       <Action label="Write an open-ended invitation" icon="Send" secondary onPress={() => setOpen(true)} />
-      {!!alarmNote && <Hint>{alarmNote}</Hint>}
       <Sheet open={open} onClose={() => setOpen(false)} eyebrow="A new idea, together" title="What would you like to suggest?">
         <View className="gap-4">
           <Hint>Write it in your own words. Your partner gets the full message and can say Yes or Not now. A suggested time is only a rough plan, never pressure or automatic consent.</Hint>
@@ -289,7 +250,7 @@ export function OpenInitiationComposer() {
                 <Field label="Time" value={time} onChange={setTime} maxLength={5} placeholder="HH:MM" />
               </View>
             </View>
-            <Hint>Use your local time. Leave both blank if you'd rather keep it open.</Hint>
+            <Hint>Use your local time. Leave both blank if you'd rather keep it open. The alarm is a reminder, not a deadline anyone can be forced to meet.</Hint>
           </View>
           {!!date && !!time && (
             <Pressable
@@ -300,8 +261,8 @@ export function OpenInitiationComposer() {
             >
               <LucideIcon name={alarm ? "CheckSquare" : "Square"} className="h-5 w-5 text-primary" />
               <View className="flex-1 gap-0.5">
-                <Text className="text-body text-foreground">Set an alarm on this phone</Text>
-                <Text className="text-caption text-muted-foreground">A sound reminder at the suggested time. You can dismiss it.</Text>
+                <Text className="text-body text-foreground">Send an alarm to both phones</Text>
+                <Text className="text-caption text-muted-foreground">Only if your partner says Yes. Both phones get a sound reminder at the planned time.</Text>
               </View>
             </Pressable>
           )}
