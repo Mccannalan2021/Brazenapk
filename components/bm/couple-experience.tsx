@@ -174,7 +174,7 @@ export function CoupleExperienceScreen() {
           <Heading eyebrow="US · SHARED EXPERIENCE" title="Live Play & controls" subtitle="Build the experience together. Every stage is optional, and either partner can pause or stop at any time." />
           {error ? <ErrorBox message={error} /> : null}
           <Section title="Live Play journey">
-            <Card className="gap-2">
+            <Card>
               <Eyebrow>CHOOSE YOUR STAGES</Eyebrow>
               {STAGES.map((stage) => (
                 <ToggleRow key={stage.id} label={stage.label} detail={stage.group} value={settings.stages.includes(stage.id)} onChange={() => toggleStage(stage.id)} />
@@ -191,7 +191,7 @@ export function CoupleExperienceScreen() {
             </Card>
           </Section>
           <Section title="Partner voice">
-            <Card className="gap-3">
+            <Card>
               <Text className="text-body">Greeting preview: “{previewGreeting}”</Text>
               <ToggleRow label="Play a partner greeting when the app opens" value={settings.voiceGreetingEnabled} onChange={(v) => update("voiceGreetingEnabled", v)} detail="Each person controls greetings on their own device." />
               <ToggleRow label="I confirm this is my own voice and approve cloning for private partner greetings" value={voiceCloneConsent} onChange={setVoiceCloneConsent} detail="This consent applies only to your own voice profile. Your partner must approve their own voice separately." />
