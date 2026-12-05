@@ -133,7 +133,9 @@ export function CoupleExperienceScreen() {
       const ext = (asset.name.split(".").pop() || "m4a").replace(/[^a-z0-9]/gi, "").toLowerCase() || "m4a";
       const path = `${rid}/${uid}/${randomUUID()}.${ext}`;
       await uploadVoiceSample(rid, uid, path, bytes, asset.mimeType || "audio/mp4");
-      update("voiceSamplePath", path);
+      const nextSettings = { ...settings, voiceSamplePath: path };
+      setSettings(nextSettings);
+      await saveCoupleSettings(rid, uid, nextSettings as unknown as import("~/lib/bm-database").Json);
       if (voiceCloneConsent) {
         const result = await createVoiceProfile(rid, path);
         setVoiceStatus(result.message);
