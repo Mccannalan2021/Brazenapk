@@ -29,7 +29,7 @@
 - 103 of 103 public tables have row-level security enabled.
 - All 9 storage buckets are private, including the new voice-sample and voice-greeting buckets.
 - 13 Edge Functions are active; the six new voice functions have JWT verification enabled.
-- The seven new position/deadline RPCs deny anonymous EXECUTE and allow authenticated EXECUTE. The deadline-code table has RLS enabled with no client policies or table privileges, intentionally server-only.
+- The seven position/deadline RPCs plus the preference-merge RPC deny anonymous EXECUTE. The merge RPC only permits a client-side allowlist of settings; voice profile IDs, approval state and saved voice IDs remain server-managed. The deadline-code table has RLS enabled with no client policies or table privileges, intentionally server-only.
 - The `bm_gui_copy` table has RLS enabled and three husband/ownership policies; anonymous access is denied.
 - Supabase security advisor currently reports no anonymous-callable SECURITY DEFINER warning, 186 authenticated-callable SECURITY DEFINER warnings, 17 informational RLS-enabled/no-policy tables (16 internal tables and the server-only deadline-code table), and the existing leaked-password-protection warning.
 - Performance advisor reports no unindexed foreign keys after seven new FK indexes were added; it still reports 140 unused-index notices and one no-primary-key notice for internal `bm_backup.snapshot_rows`.
