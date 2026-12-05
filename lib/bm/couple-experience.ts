@@ -71,3 +71,9 @@ export async function deleteOwnVoiceProfile(relationshipId: string) {
   if (error) throw error;
   return data as { deleted: boolean };
 }
+
+export async function requestPartnerGreeting() {
+  const { data, error } = await experienceClient.functions.invoke("partner-greeting", { body: {} });
+  if (error) throw error;
+  return data as { url: string; greeting: string };
+}
