@@ -162,7 +162,7 @@ export function CoupleExperienceScreen() {
 
   const createUnlockCode = async () => {
     setCodeBusy(true); setError(""); setDeadlineCode("");
-    try { setDeadlineCode(await generateDeadlineCode()); }
+    try { const code = await generateDeadlineCode(); if (!code) throw new Error("No active deadline lock was found."); setDeadlineCode(code); }
     catch (e) { setError(e instanceof Error ? e.message : "Could not generate an unlock code."); }
     finally { setCodeBusy(false); }
   };
