@@ -81,12 +81,12 @@ The OTA workflow in this branch now selects channel-specific Supabase settings a
 Configure these GitHub Actions repository secrets before running the workflow:
 
 - `EXPO_TOKEN` — existing Expo access token.
-- `PREVIEW_SUPABASE_URL` — preview Supabase project URL.
-- `PREVIEW_SUPABASE_PUBLISHABLE_KEY` — preview publishable key.
+- `PREVIEW_SUPABASE_URL` — preview Supabase project URL (optional if the existing `EXPO_PUBLIC_SUPABASE_URL` secret is retained).
+- `PREVIEW_SUPABASE_PUBLISHABLE_KEY` — preview publishable key (optional if the existing `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` secret is retained).
 - `PRODUCTION_SUPABASE_URL` — production Supabase project URL.
 - `PRODUCTION_SUPABASE_PUBLISHABLE_KEY` — production publishable key.
 
-The existing unprefixed `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` secrets are no longer read by this OTA workflow. Do not copy the development project's credentials into the production secrets. Production publishing should remain blocked until a separate production project is active and independently verified.
+The existing unprefixed `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` secrets remain supported as a preview-only fallback for compatibility. They are never used as a fallback for production. Do not copy the development project's credentials into the production secrets. Production publishing should remain blocked until a separate production project is active and independently verified.
 
 ## Safety boundary for this change
 
