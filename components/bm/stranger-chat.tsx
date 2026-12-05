@@ -213,7 +213,7 @@ export function StrangerChatScreen() {
                     <Hint>Private role-play with your linked partner only. Either of you can pass on a scene or leave the game at any time.</Hint>
                   </>
                 ) : null}
-              </Card>
+              </View></Card>
             }
             ListEmptyComponent={
               <Card glow>
