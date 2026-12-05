@@ -68,6 +68,7 @@ export const R = {
   dateNight: "/date-night",
   strangerChat: "/stranger-chat",
   coupleExperience: "/experience",
+  voiceLabs: "/voice-labs",
   backups: "/backups",
 } as const;
 
@@ -149,6 +150,7 @@ export const ROUTES: RouteInfo[] = [
   { path: R.dateNight, title: "Date night", parent: R.settings },
   { path: R.strangerChat, title: "Chat with a stranger", parent: R.settings },
   { path: R.coupleExperience, title: "Live Play & controls", parent: R.settings },
+  { path: R.voiceLabs, title: "Voice Labs", parent: R.settings },
   { path: R.backups, title: "Safety copies", parent: R.settings },
 ];
 
