@@ -41,8 +41,14 @@ Deno.serve(async (req) => {
   if(!created.ok||typeof result.voice_id!=="string") return Response.json({error:result?.detail?.message??result?.detail??"ElevenLabs could not save the selected voice."},{status:created.status||502,headers:cors});
   const voices=Array.isArray((current as Record<string,unknown>).voiceLabCharacters)?(current as Record<string,unknown>).voiceLabCharacters as unknown[]:[];
   const remainingPending=pending.filter((item)=>item.generatedVoiceId!==generatedVoiceId);
-  const next={...current,voiceLabPendingPreviews:remainingPending,voiceLabCharacters:[...voices,{voiceId:result.voice_id,name,description:selected.description,language:selected.language,createdAt:new Date().toISOString(),createdBy:user.id}]};
-  const {error}=await admin.from("bm_couple_preferences").upsert({relationship_id:rid,user_id:user.id,settings:next,updated_at:new Date().toISOString()},{onConflict:"relationship_id,user_id"});
+  const {error}=await admin.rpc("bm_couple_preferences_merge",{
+    p_relationship_id:rid,
+    p_user_id:user.id,
+    p_settings:{
+      voiceLabPendingPreviews:remainingPending,
+      voiceLabCharacters:[...voices,{voiceId:result.voice_id,name,description:selected.description,language:selected.language,createdAt:new Date().toISOString(),createdBy:user.id}],
+    },
+  });
   if(error) return Response.json({error:"Voice saved by ElevenLabs but could not be linked to Brazen. Contact support before retrying."},{status:500,headers:cors});
   return Response.json({savedVoiceId:result.voice_id,name},{headers:cors});
 });
