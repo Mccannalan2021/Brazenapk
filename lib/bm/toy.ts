@@ -320,6 +320,12 @@ export function useToyLink(sid: string | null, me: string, partnerId: string | n
   const toyRef = useRef(toy);
   toyRef.current = toy;
 
+  function stopControl() {
+    channel.current = null;
+    lastCmd.current = null;
+    stopToy();
+  }
+
   const report = () => {
     const s = toyRef.current;
     void channel.current?.send({
@@ -341,12 +347,16 @@ export function useToyLink(sid: string | null, me: string, partnerId: string | n
     const ch = supabase.channel("bm-live:" + sid, {
       config: { private: true, broadcast: { self: false } },
     });
+    channel.current = ch;
+    setPartner(null);
     ch.on("broadcast", { event: "toy-cmd" }, ({ payload }) => {
+      if (channel.current !== ch) return;
       const p = payload as Partial<ToyCmd>;
       if (p?.to !== me || typeof p.level !== "number" || !isPattern(p.pattern)) return;
       applyRemote(p.level, p.pattern);
     })
       .on("broadcast", { event: "toy-state" }, ({ payload }) => {
+        if (channel.current !== ch) return;
         const p = payload as Partial<ToyReport>;
         if (!p || p.from === me || (partnerId && p.from !== partnerId)) return;
         setPartner({
@@ -360,13 +370,13 @@ export function useToyLink(sid: string | null, me: string, partnerId: string | n
       })
       .on("broadcast", { event: "toy-hello" }, () => report())
       .subscribe((status) => {
-        if (status === "SUBSCRIBED") {
+        if (status === "SUBSCRIBED" && channel.current === ch) {
           report();
           void ch.send({ type: "broadcast", event: "toy-hello", payload: {} });
         }
       });
-    channel.current = ch;
     const t = setInterval(() => {
+      if (channel.current !== ch) return;
       report();
       setNow(Date.now());
       const c = lastCmd.current;
@@ -380,9 +390,8 @@ export function useToyLink(sid: string | null, me: string, partnerId: string | n
     }, Math.min(RESEND_MS, STATE_MS));
     return () => {
       clearInterval(t);
-      channel.current = null;
+      stopControl();
       void supabase.removeChannel(ch);
-      stopToy();
     };
   }, [sid, me, partnerId]);
 
@@ -392,7 +401,7 @@ export function useToyLink(sid: string | null, me: string, partnerId: string | n
   }, [toy.status, toy.deviceIndex, toy.level, toy.pattern, toy.paused, toy.devices.length]);
 
   const command = (level: number, pattern: ToyPattern) => {
-    if (!partnerId) return;
+    if (!partnerId || !channel.current) return;
     lastCmd.current = { level, pattern };
     setPartner((p) => (p ? { ...p, level, pattern } : p));
     void channel.current?.send({
@@ -402,5 +411,5 @@ export function useToyLink(sid: string | null, me: string, partnerId: string | n
     });
   };
   const fresh = !!partner && now - partner.at < STATE_MS * 3;
-  return { partnerToy: fresh ? partner : null, command };
+  return { partnerToy: sid && fresh ? partner : null, command, stopControl };
 }

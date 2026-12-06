@@ -1,6 +1,8 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { AppState, Linking, Platform, Pressable, TextInput, View } from "react-native";
-import { Action, Card, Eyebrow, Hint, Text } from "./ui";
+import { useNavigation } from "expo-router";
+import { promptOrder } from "~/lib/bm/prompt-order";
+import { Action, Card, Eyebrow, Hint, NavigationRow, Text } from "./ui";
 
 const experiences = [
   { name: "Morning Spark", emoji: "☀️", detail: "Start the day together", minutes: 10, cues: ["Share one thing you are looking forward to today.", "Make your partner a cup of their favorite drink.", "Choose a little moment to reconnect later."] },
@@ -32,9 +34,14 @@ export function GuidedExperiences() {
   const [random, setRandom] = useState(true);
   const [guide, setGuide] = useState<GuideStyle>("Gentle");
   const [musicChoice, setMusicChoice] = useState<number>(0);
-  const [ready, setReady] = useState(false);
-  const [phase, setPhase] = useState<"setup" | "active" | "paused" | "ended">("setup");
+  const navigation = useNavigation();
+  const [readiness, setReadiness] = useState<[boolean, boolean]>([false, false]);
+  const ready = readiness[0] && readiness[1];
+  const clearReadiness = useCallback(() => setReadiness([false, false]), []);
+  const [phase, setPhase] = useState<"lobby" | "setup" | "active" | "paused" | "ended">("lobby");
   const [cue, setCue] = useState(0);
+  const upcomingCues = useRef<number[]>([]);
+  const pausedMs = useRef(0);
   const [remaining, setRemaining] = useState(0);
   const [error, setError] = useState("");
   const deadline = useRef<number | null>(null);
@@ -53,7 +60,7 @@ export function GuidedExperiences() {
   const canStart = preset.cues.length > 0 && validDuration;
   function toggleCategory(index: number) {
     setCustomCategories(prev => prev.includes(index) ? prev.filter(i => i !== index) : [...prev, index]);
-    setReady(false);
+    clearReadiness();
   }
   function moveCategory(index: number, direction: -1 | 1) {
     setCustomCategories(prev => {
@@ -63,7 +70,7 @@ export function GuidedExperiences() {
       [next[index], next[target]] = [next[target], next[index]];
       return next;
     });
-    setReady(false);
+    clearReadiness();
   }
   const running = phase === "active" || phase === "paused";
 
@@ -80,60 +87,61 @@ export function GuidedExperiences() {
     return () => clearInterval(interval);
   }, [phase, timed]);
 
+  const pause = useCallback(() => {
+    clearReadiness();
+    const end = deadline.current;
+    if (end !== null) {
+      pausedMs.current = Math.max(0, end - Date.now());
+      setRemaining(Math.ceil(pausedMs.current / 1000));
+      deadline.current = null;
+    }
+    const expired = end !== null && pausedMs.current === 0;
+    setPhase(current => current === "active" ? (expired ? "ended" : "paused") : current);
+  }, [clearReadiness]);
+
   useEffect(() => {
+    const removeBlur = navigation.addListener("blur", pause);
     const sub = AppState.addEventListener("change", state => {
-      if (state !== "active" && phase === "active") {
-        if (deadline.current !== null) {
-          setRemaining(Math.max(0, Math.ceil((deadline.current - Date.now()) / 1000)));
-          deadline.current = null;
-        }
-        setReady(false);
-        setPhase("paused");
-      }
+      if (state !== "active") pause();
     });
-    return () => sub.remove();
-  }, [phase]);
+    return () => { removeBlur(); sub.remove(); };
+  }, [navigation, pause]);
 
   function select(index: number) {
-    setSelected(index); setMinutes(index === CUSTOM ? 30 : experiences[index].minutes); setCustomMinutes(""); setReady(false);
+    setSelected(index); setMinutes(index === CUSTOM ? 30 : experiences[index].minutes); setCustomMinutes(""); clearReadiness();
   }
   function start() {
     if (!ready || !canStart) return;
-    setCue(random ? Math.floor(Math.random() * preset.cues.length) : 0);
+    upcomingCues.current = promptOrder(preset.cues.length, random);
+    setCue(upcomingCues.current.shift()!);
     setRemaining(effectiveMinutes * 60);
     deadline.current = timed ? Date.now() + effectiveMinutes * 60000 : null;
-    setReady(false); setPhase("active");
-  }
-  function pause() {
-    if (deadline.current !== null) {
-      setRemaining(Math.max(0, Math.ceil((deadline.current - Date.now()) / 1000)));
-      deadline.current = null;
-    }
-    setReady(false); setPhase("paused");
+    clearReadiness(); setPhase("active");
   }
   function resume() {
     if (!ready) return;
-    if (timed && remaining <= 0) { setPhase("ended"); return; }
-    deadline.current = timed ? Date.now() + remaining * 1000 : null;
-    setReady(false); setPhase("active");
+    if (timed && pausedMs.current <= 0) { setPhase("ended"); return; }
+    deadline.current = timed ? Date.now() + pausedMs.current : null;
+    clearReadiness(); setPhase("active");
   }
   function stop() {
-    deadline.current = null; setReady(false); setPhase("ended");
+    deadline.current = null; clearReadiness(); setPhase("ended");
   }
   function nextCue() {
     const count = preset.cues.length;
     if (count <= 1) return;
-    setCue(i => random ? (i + 1 + Math.floor(Math.random() * (count - 1))) % count : (i + 1) % count);
+    if (!upcomingCues.current.length) upcomingCues.current = promptOrder(count, random, cue);
+    setCue(upcomingCues.current.shift()!);
   }
   async function openMusic() {
     setError("");
-    setReady(false);
+    clearReadiness();
     try { await Linking.openURL(music[musicChoice].url); }
     catch { setError("Could not open the music service."); }
   }
   async function openBluetoothSettings() {
     setError("");
-    setReady(false);
+    clearReadiness();
     if (Platform.OS !== "android") return;
     try {
       await Linking.sendIntent("android.settings.BLUETOOTH_SETTINGS");
@@ -149,6 +157,18 @@ export function GuidedExperiences() {
       <Text style={{ color: "#FFF0F3" }}>{label}</Text>
     </Pressable>;
   }
+  const readinessControls = (
+    <View className="flex-row flex-wrap gap-2">
+      {(["Partner 1 ready", "Partner 2 ready"] as const).map((label, index) =>
+        chip(label, readiness[index], () => setReadiness(([first, second]) =>
+          index === 0 ? [!first, second] : [first, !second])),
+      )}
+    </View>
+  );
+  if (phase === "lobby") {
+    return <Card><NavigationRow icon="Heart" title="Guided experiences"
+      subtitle="Share one device and take turns with prompts." onPress={() => setPhase("setup")} /></Card>;
+  }
   return (
     <Card glow>
       <View className="gap-4 rounded-3xl p-4" style={{ backgroundColor: "#190F18", borderColor: "#82425C", borderWidth: 1 }}>
@@ -156,6 +176,7 @@ export function GuidedExperiences() {
         <Text className="text-h2" style={{ color: "#FFF0F3" }}>Just the two of you</Text>
         <Text style={{ color: "#DEB9C7" }}>Eight ready-made experiences, or create your own. Choose your own pace.</Text>
         {!running && phase === "setup" && <>
+          <Action secondary label="Back to Live lobby" onPress={() => { clearReadiness(); setPhase("lobby"); }} />
           <Text style={{ color: "#F4B9CC" }}>Suggested now: {experiences[suggestedIndex()].name}</Text>
           <View className="flex-row flex-wrap gap-2">
             {experiences.map((item, i) => <Pressable key={item.name} accessibilityRole="radio" accessibilityState={{ checked: selected === i }} onPress={() => select(i)}
@@ -173,7 +194,7 @@ export function GuidedExperiences() {
           </Pressable>
           {isCustom && <>
             <Text style={{ color: "#FFF0F3" }}>Name your experience</Text>
-            <TextInput accessibilityLabel="Experience name" value={customName} onChangeText={v => { setCustomName(v); setReady(false); }}
+            <TextInput accessibilityLabel="Experience name" value={customName} onChangeText={v => { setCustomName(v); clearReadiness(); }}
               maxLength={60} placeholder="Our night" placeholderTextColor="#B894A5" style={{ color: "#FFF0F3", borderColor: "#654054", borderWidth: 1, borderRadius: 12, padding: 12 }} />
             <Text style={{ color: "#FFF0F3" }}>Pick any combination of categories</Text>
             <View className="flex-row flex-wrap gap-2">{experiences.map((item, i) => chip(item.emoji + " " + item.name, customCategories.includes(i), () => toggleCategory(i)))}</View>
@@ -186,23 +207,23 @@ export function GuidedExperiences() {
               </View>)}
             </>}
             <Text style={{ color: "#FFF0F3" }}>Your own prompts (one per line)</Text>
-            <TextInput accessibilityLabel="Custom prompts" value={customText} onChangeText={v => { setCustomText(v); setReady(false); }} multiline maxLength={3000}
+            <TextInput accessibilityLabel="Custom prompts" value={customText} onChangeText={v => { setCustomText(v); clearReadiness(); }} multiline maxLength={3000}
               placeholder="Add your own shared activities or conversation ideas" placeholderTextColor="#B894A5" style={{ color: "#FFF0F3", borderColor: "#654054", borderWidth: 1, borderRadius: 12, padding: 12, minHeight: 100, textAlignVertical: "top" }} />
             <Hint>{customCues.length + " prompts ready. Your own prompts are displayed after the chosen categories in ordered mode. Custom text stays in this screen's memory and is not sent to a voice service or backend."}</Hint>
             {!customCues.length && <Hint>Select a category or add at least one prompt to begin.</Hint>}
           </>}
           <Text style={{ color: "#FFF0F3" }}>Session mode</Text>
-          <View className="flex-row flex-wrap gap-2">{chip("Timed", timed, () => { setTimed(true); setReady(false); })}{chip("Open-ended", !timed, () => { setTimed(false); setReady(false); })}</View>
-          {timed && <View className="flex-row flex-wrap gap-2">{[5, 10, 15, 20, 30, 45, 60].map(n => chip(n + " min", n === effectiveMinutes, () => { setMinutes(n); setCustomMinutes(""); setReady(false); }))}</View>}
+          <View className="flex-row flex-wrap gap-2">{chip("Timed", timed, () => { setTimed(true); clearReadiness(); })}{chip("Open-ended", !timed, () => { setTimed(false); clearReadiness(); })}</View>
+          {timed && <View className="flex-row flex-wrap gap-2">{[5, 10, 15, 20, 30, 45, 60].map(n => chip(n + " min", n === effectiveMinutes, () => { setMinutes(n); setCustomMinutes(""); clearReadiness(); }))}</View>}
           {timed && isCustom && <>
             <Text style={{ color: "#FFF0F3" }}>Or enter your own duration (1–180 minutes)</Text>
-            <TextInput accessibilityLabel="Custom duration in minutes" value={customMinutes} onChangeText={v => { setCustomMinutes(v.replace(/[^0-9]/g, "")); setReady(false); }} keyboardType="number-pad" maxLength={3}
+            <TextInput accessibilityLabel="Custom duration in minutes" value={customMinutes} onChangeText={v => { setCustomMinutes(v.replace(/[^0-9]/g, "")); clearReadiness(); }} keyboardType="number-pad" maxLength={3}
               placeholder={String(minutes)} placeholderTextColor="#B894A5" style={{ color: "#FFF0F3", borderColor: "#654054", borderWidth: 1, borderRadius: 12, padding: 12 }} />
             {!validDuration && <Hint>Enter a whole number from 1 to 180.</Hint>}
           </>}
-          <View className="flex-row flex-wrap gap-2">{chip("Shuffle prompts", random, () => { setRandom(true); setReady(false); })}{chip("In order", !random, () => { setRandom(false); setReady(false); })}</View>
+          <View className="flex-row flex-wrap gap-2">{chip("Shuffle prompts", random, () => { setRandom(true); clearReadiness(); })}{chip("In order", !random, () => { setRandom(false); clearReadiness(); })}</View>
           <Text style={{ color: "#FFF0F3" }}>Text guide style</Text>
-          <View className="flex-row flex-wrap gap-2">{styles.map(s => chip(s, guide === s, () => { setGuide(s); setReady(false); }))}</View>
+          <View className="flex-row flex-wrap gap-2">{styles.map(s => chip(s, guide === s, () => { setGuide(s); clearReadiness(); }))}</View>
           <Hint>Voice-agent playback is not connected in this version.</Hint>
           <View className="gap-2 rounded-2xl border p-3" style={{ borderColor: "#654054", backgroundColor: "#291A25" }}>
             <Text className="text-h5" style={{ color: "#FFF0F3" }}>🔊 Audio output</Text>
@@ -218,8 +239,8 @@ export function GuidedExperiences() {
           <Action secondary label="Open music service" onPress={() => void openMusic()} />
           {error ? <Text style={{ color: "#F4B9CC" }}>{error}</Text> : null}
           <Hint>Start your own playlist in the music app. Playback is not controlled by Live Play.</Hint>
-          <Hint>For two people using this device together. Both must agree before beginning; either may stop. This is a local experience, not a synchronized remote session.</Hint>
-          {chip(ready ? "Both ready ✓" : "Confirm both are ready", ready, () => setReady(v => !v))}
+          <Hint>On this device, each partner taps their own ready button. Either partner can pause or stop.</Hint>
+          {readinessControls}
           <Action label="Begin experience" disabled={!ready || !canStart} onPress={start} />
         </>}
         {running && <>
@@ -229,11 +250,11 @@ export function GuidedExperiences() {
           {phase === "active" ? <>
             <Text style={{ color: "#F4B9CC" }}>{guide === "Gentle" ? "If you both feel like it…" : guide === "Playful" ? "A little challenge for two!" : "Your next optional prompt:"}</Text>
             <Text className="text-h5" style={{ color: "#FFF0F3" }}>{preset.cues[cue]}</Text>
-            <Action secondary label="Skip / next prompt" onPress={nextCue} />
+            {preset.cues.length > 1 && <Action secondary label="Skip / next prompt" onPress={nextCue} />}
             <Action secondary label="Pause and check in" onPress={pause} />
           </> : <>
             <Text style={{ color: "#FFF0F3" }}>Paused. Check in together before continuing.</Text>
-            {chip(ready ? "Both ready ✓" : "Confirm both are ready", ready, () => setReady(v => !v))}
+            {readinessControls}
             <Action label="Resume" disabled={!ready} onPress={resume} />
           </>}
           <Action danger label="Stop experience" onPress={stop} />
@@ -246,7 +267,7 @@ export function GuidedExperiences() {
         {phase === "ended" && <>
           <Text className="text-h3" style={{ color: "#FFF0F3" }}>Session complete</Text>
           <Hint>Take a moment to check in. Nothing else is required.</Hint>
-          <Action label="Back to experiences" onPress={() => { setReady(false); setPhase("setup"); }} />
+          <Action label="Back to experiences" onPress={() => { clearReadiness(); setPhase("setup"); }} />
         </>}
       </View>
     </Card>

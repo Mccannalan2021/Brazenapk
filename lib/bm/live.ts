@@ -427,7 +427,10 @@ export function watchLive(rid: string, sid: string | null, onChange: () => void)
       },
       onChange,
     );
-  channel.subscribe();
+  channel.subscribe((status) => {
+    // Recover changes made between the initial read and subscription, or during a reconnect.
+    if (status === "SUBSCRIBED" && channel) onChange();
+  });
   return () => {
     if (channel) void supabase.removeChannel(channel);
     channel = null;

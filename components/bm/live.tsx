@@ -71,7 +71,7 @@ import {
   type LiveSession,
   type LiveSide,
 } from "~/lib/bm/live";
-import { autoConnectToy, stopToy, toyReady, useToy, useToyLink } from "~/lib/bm/toy";
+import { autoConnectToy, toyReady, useToy, useToyLink } from "~/lib/bm/toy";
 import { ToyBar, ToySheet, useToySummary } from "./toy";
 import { R } from "~/lib/bm/routes";
 import { GuidedExperiences } from "./guided-experiences";
@@ -1110,8 +1110,10 @@ export function LiveScreen() {
   });
   const ticket = useRef(0);
   const sid = session?.id ?? null;
+  const stopAction = useAction();
+  const [stoppedSession, setStoppedSession] = useState<string | null>(null);
   // Toy link only while the session is live; leaving or ending it stops the wearer's toy.
-  const toyLink = useToyLink(session?.status === "active" ? sid : null, me, partnerId);
+  const toyLink = useToyLink(session?.status === "active" && sid !== stoppedSession ? sid : null, me, partnerId);
   const toySummary = useToySummary();
   const myToy = useToy();
   // Reconnects a toy this device used before, so the wearer doesn't redo setup every night.
@@ -1225,6 +1227,36 @@ export function LiveScreen() {
   const side: LiveSide = inControl ? "controller" : "follower";
   const busy = a.busy;
 
+  function stopSession(id: string) {
+    toyLink.stopControl();
+    setStoppedSession(id);
+    setToyOpen(false);
+    setPlayOpen(false);
+    void stopAction.run(async () => {
+      try {
+        await safeword(id);
+      } finally {
+        await reload();
+      }
+    });
+  }
+
+  if (active && sid && sid === stoppedSession) {
+    return (
+      <Page>
+        <Card>
+          <Text accessibilityRole="header" className="text-h3">Live Play stopped on this device</Text>
+          <Hint>{stopAction.error
+            ? "The shared stop hasn’t been confirmed. Check your connection and try again."
+            : "Waiting for confirmation that the shared session has ended."}</Hint>
+          <ErrorBox message={stopAction.error || loadError} />
+          <Action danger label={stopAction.busy ? "Stopping…" : "Retry shared stop"}
+            disabled={stopAction.busy} onPress={() => stopSession(sid)} />
+        </Card>
+      </Page>
+    );
+  }
+
   // ——— Active session: a full-screen, no-scroll chat. ———
   if (active && !!catalog && !!session) {
     const pendingTheirs = !!session.pending_requested_by && session.pending_requested_by !== me;
@@ -1278,13 +1310,7 @@ export function LiveScreen() {
                 accessibilityLabel={
                   "Safeword: " + catalog.safeword.label + ". Ends the session for both of you."
                 }
-                disabled={busy}
-                onPress={() => {
-                  stopToy();
-                  act(async () => {
-                    await safeword(session.id);
-                  });
-                }}
+                onPress={() => stopSession(session.id)}
                 className="h-11 flex-row items-center gap-1.5 rounded-full bg-destructive px-4 active:opacity-80 web:focus-visible:outline-none web:focus-visible:ring-2 web:focus-visible:ring-ring"
               >
                 <LucideIcon name="OctagonX" className="h-4 w-4 text-destructive-foreground" />
