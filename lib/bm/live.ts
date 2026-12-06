@@ -222,8 +222,15 @@ export const requestSwitch = async (sid: string) =>
   assertResult(await client.rpc("bm_live_request_control_switch", { session_id: sid }));
 export const answerSwitch = async (sid: string, accept: boolean) =>
   assertResult(await client.rpc("bm_live_answer_control", { session_id: sid, accept }));
-export const safeword = async (sid: string) =>
-  assertResult(await client.rpc("bm_live_stop", { session_id: sid }));
+export async function safeword(sid: string) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 10000);
+  try {
+    return assertResult(await client.rpc("bm_live_stop", { session_id: sid }).abortSignal(controller.signal));
+  } finally {
+    clearTimeout(timeout);
+  }
+}
 export const endLive = async (sid: string) =>
   assertResult(await client.rpc("bm_live_end", { session_id: sid }));
 /**
@@ -427,7 +434,10 @@ export function watchLive(rid: string, sid: string | null, onChange: () => void)
       },
       onChange,
     );
-  channel.subscribe();
+  channel.subscribe((status) => {
+    // Recover changes made between the initial read and subscription, or during a reconnect.
+    if (status === "SUBSCRIBED" && channel) onChange();
+  });
   return () => {
     if (channel) void supabase.removeChannel(channel);
     channel = null;
