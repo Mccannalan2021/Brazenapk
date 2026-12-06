@@ -17,7 +17,7 @@ import { Image } from "expo-image";
 import { VideoView, useVideoPlayer } from "expo-video";
 import { CastButton } from "react-native-google-cast";
 import { selectCastMedia } from "~/lib/bm/cast";
-import { router, useFocusEffect } from "expo-router";
+import { router, useFocusEffect, useIsFocused } from "expo-router";
 import { Input } from "~/components/ui/input";
 import { useTheme } from "~/theming/ThemeProvider";
 import {
@@ -1189,6 +1189,9 @@ function CustomButtons({
   );
 }
 
+// Keep a requested stop in effect if the user leaves and reopens this route before confirmation.
+let lastLocallyStoppedSession: string | null = null;
+
 export function LiveScreen() {
   const bm = useBM();
   const a = useAction();
@@ -1220,9 +1223,11 @@ export function LiveScreen() {
   const ticket = useRef(0);
   const sid = session?.id ?? null;
   const stopAction = useAction();
-  const [stoppedSession, setStoppedSession] = useState<string | null>(null);
+  const focused = useIsFocused();
+  const [stoppedSession, setStoppedSession] = useState(lastLocallyStoppedSession);
   // Toy link only while the session is live; leaving or ending it stops the wearer's toy.
-  const toyLink = useToyLink(session?.status === "active" && sid !== stoppedSession ? sid : null, me, partnerId);
+  const canControl = focused && session?.status === "active" && sid !== stoppedSession;
+  const toyLink = useToyLink(canControl ? sid : null, me, partnerId);
   const toySummary = useToySummary();
   const myToy = useToy();
   // Reconnects a toy this device used before, so the wearer doesn't redo setup every night.
@@ -1338,14 +1343,16 @@ export function LiveScreen() {
 
   function stopSession(id: string) {
     toyLink.stopControl();
+    lastLocallyStoppedSession = id;
     setStoppedSession(id);
     setToyOpen(false);
     setPlayOpen(false);
     void stopAction.run(async () => {
       try {
         await safeword(id);
+        stopAction.setMessage("The shared session has ended.");
       } finally {
-        await reload();
+        void reload();
       }
     });
   }
@@ -1355,12 +1362,16 @@ export function LiveScreen() {
       <Page>
         <Card>
           <Text accessibilityRole="header" className="text-h3">Live Play stopped on this device</Text>
-          <Hint>{stopAction.error
+          <Hint>{stopAction.message || (stopAction.error
             ? "The shared stop hasn’t been confirmed. Check your connection and try again."
-            : "Waiting for confirmation that the shared session has ended."}</Hint>
+            : "Waiting for confirmation that the shared session has ended.")}</Hint>
           <ErrorBox message={stopAction.error || loadError} />
-          <Action danger label={stopAction.busy ? "Stopping…" : "Retry shared stop"}
-            disabled={stopAction.busy} onPress={() => stopSession(sid)} />
+          {stopAction.message ? (
+            <Action secondary label="Refresh Live lobby" onPress={() => void reload()} />
+          ) : (
+            <Action danger label={stopAction.busy ? "Stopping…" : "Retry shared stop"}
+              disabled={stopAction.busy} onPress={() => stopSession(sid)} />
+          )}
         </Card>
       </Page>
     );
