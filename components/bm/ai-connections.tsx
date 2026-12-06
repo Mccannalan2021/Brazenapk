@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { Linking, Platform, View } from "react-native";
+import { AppState, Linking, Platform, View } from "react-native";
 import * as Clipboard from "expo-clipboard";
 import { router, useLocalSearchParams, type Href } from "expo-router";
 import { FunctionsHttpError } from "@supabase/supabase-js";
@@ -17,6 +17,7 @@ import {
 } from "./ui";
 import { supabase } from "~/lib/bm/client";
 import { useBM } from "~/lib/bm/provider";
+import { AI_PROVIDERS, connectionPlan, mcpEndpoint, type AIProvider } from "~/lib/bm/ai-connect";
 
 type Grant = {
   client_id: string;
@@ -25,39 +26,6 @@ type Grant = {
   created_at: string;
 };
 
-type ClientGuide = {
-  name: string;
-  note: string;
-  url: string;
-  action: string;
-};
-
-const GUIDES: ClientGuide[] = [
-  {
-    name: "ChatGPT",
-    note: "Add Scott.AI as a custom MCP server in Plugins. Your account or workspace needs custom server access.",
-    url: "https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt",
-    action: "Open ChatGPT setup guide",
-  },
-  {
-    name: "Claude",
-    note: "Claude supports remote MCP connectors. Add Scott.AI from Customize → Connectors.",
-    url: "https://claude.ai/customize/connectors",
-    action: "Open Claude connectors",
-  },
-  {
-    name: "Gemini",
-    note: "Remote MCP is available through the Gemini API. The Gemini chat app does not currently offer a custom MCP setup screen.",
-    url: "https://ai.google.dev/gemini-api/docs/function-calling",
-    action: "Open Gemini API guide",
-  },
-  {
-    name: "Meta Muse",
-    note: "Muse Code can use remote MCP servers through its server settings. This is separate from the Meta AI chat app.",
-    url: "https://dev.meta.ai/docs/muse-code/extending",
-    action: "Open Muse Code guide",
-  },
-];
 const SUPABASE_OAUTH_GUIDE = "https://supabase.com/docs/guides/auth/oauth-server/getting-started";
 
 function isOAuthDisabled(error: unknown) {
@@ -70,7 +38,7 @@ export function AIConnectionsScreen() {
   const bm = useBM();
   const action = useAction();
   const supabaseBase = process.env.EXPO_PUBLIC_SUPABASE_URL?.replace(/\/$/, "") ?? "";
-  const mcpAddress = supabaseBase ? supabaseBase + "/functions/v1/bm-mcp" : "";
+  const mcpAddress = mcpEndpoint(supabaseBase);
   const supabaseProjectId = supabaseBase.match(/^https?:\/\/([^.]+)/)?.[1] ?? "";
   const setupPrompt =
     `Please connect to my Scott.AI app through its remote MCP server.\n` +
@@ -78,7 +46,7 @@ export function AIConnectionsScreen() {
     `Supabase project ID: ${supabaseProjectId}\n\n` +
     "Use the server's OAuth sign-in and discovery flow. I will approve access in Scott.AI. " +
     "Do not ask me for a Supabase password, API key, or service-role key. Once connected, " +
-    "confirm that the Scott.AI tools are available.";
+    "confirm that the Scott.AI tools are available. Call app_help to learn the available actions, their inputs and permissions.";
   const [grants, setGrants] = useState<Grant[]>([]);
   const [busy, setBusy] = useState(true);
   const [oauthReady, setOauthReady] = useState(false);
@@ -94,12 +62,16 @@ export function AIConnectionsScreen() {
     error: boolean;
   } | null>(null);
 
+  const [connecting, setConnecting] = useState<string | null>(null);
   const userId = bm.session?.user.id;
+  const canConnect = !!userId && !!mcpAddress && oauthReady && dynamicRegistrationReady && mcpReady && !busy && !loadError;
   const load = useCallback(async () => {
-    if (!userId) return;
+    if (!userId) { setBusy(false); setGrants([]); return; }
     setBusy(true);
     setLoadError("");
     setDynamicRegistrationReady(false);
+    setOauthReady(false);
+    setMcpReady(false);
     try {
       const { data, error } = await supabase.auth.oauth.listGrants();
       if (error) throw error;
@@ -166,6 +138,16 @@ export function AIConnectionsScreen() {
     if (bm.ready) void load();
   }, [bm.ready, load]);
 
+  // A browser/provider may return to the app after OAuth approval. Refresh verified grants,
+  // never infer a connection from opening an external URL.
+  useEffect(() => {
+    if (!bm.ready || !userId) return;
+    const sub = AppState.addEventListener("change", (state) => {
+      if (state === "active") void load();
+    });
+    return () => sub.remove();
+  }, [bm.ready, userId, load]);
+
   async function revoke(grant: Grant) {
     await action.run(async () => {
       const { error } = await supabase.auth.oauth.revokeGrant({ clientId: grant.client_id });
@@ -227,6 +209,31 @@ export function AIConnectionsScreen() {
         message: "Couldn’t open that guide. Check your browser and try again.",
         error: true,
       });
+    }
+  }
+
+  async function connectProvider(provider: AIProvider) {
+    if (!canConnect || connecting) return;
+    setConnecting(provider.id);
+    setLinkFeedback(null);
+    try {
+      const plan = connectionPlan(provider, mcpAddress);
+      // Start both operations from the tap itself, so browsers can preserve user activation.
+      // Only the public endpoint (not a token, API key or user ID) is copied.
+      const copying = Clipboard.setStringAsync(plan.copy).then(() => true, () => false);
+      const opening = plan.url ? Linking.openURL(plan.url).then(() => true, () => false) : Promise.resolve(true);
+      const [copiedOk, opened] = await Promise.all([copying, opening]);
+      const message = !opened
+        ? copiedOk ? "Address copied, but the provider could not open. Open it manually and paste the address." : "Couldn’t open the provider or copy the address. Use the server details below."
+        : !copiedOk ? "Copy was blocked. Use the server details below if you need the address."
+        : provider.mode === "copy" ? "MCP address copied. Paste it into your chosen client and approve its sign-in request."
+        : provider.mode === "install" ? "Installation page opened. Review the prefilled server and approve sign-in on your desktop."
+        : "Address copied. Paste it in the provider’s custom MCP setup and approve the sign-in request.";
+      setLinkFeedback({ url: provider.id, message, error: !opened || !copiedOk });
+    } catch {
+      setLinkFeedback({ url: provider.id, message: "Couldn’t start setup. Refresh and try again.", error: true });
+    } finally {
+      setConnecting(null);
     }
   }
 
@@ -301,7 +308,7 @@ export function AIConnectionsScreen() {
             <View className="gap-2">
               <Text className="text-h4">Ready to connect</Text>
               <Text className="text-body text-muted-foreground leading-6">
-                No assistants are connected yet. Add Scott.AI using the server details below, then
+                No assistants are connected yet. Choose your assistant below, then
                 review and approve the request in your account.
               </Text>
             </View>
@@ -343,11 +350,49 @@ export function AIConnectionsScreen() {
         </Card>
       </Section>
 
+      <Section title="Choose your assistant">
+        <Card glow>
+          <Text className="text-h4">Connect in one tap</Text>
+          <Hint>
+            Choose your assistant. We copy the public MCP address and open setup, or open a prefilled
+            desktop installer where supported. You still review and approve the connection with your
+            chosen provider. No connection is granted simply by opening a link.
+          </Hint>
+          {!canConnect && <Hint>Finish the connection status checks above before starting setup.</Hint>}
+        </Card>
+        <View className="gap-3">
+          {AI_PROVIDERS.map((client) => (
+            <Card key={client.id}>
+              <View className="flex-row items-start gap-3">
+                <View className="h-10 w-10 items-center justify-center rounded-xl bg-secondary">
+                  <Text className="text-h5">{client.mark}</Text>
+                </View>
+                <View className="flex-1 gap-1">
+                  <Text className="text-h4">{client.name}</Text>
+                  <Text className="text-body text-muted-foreground leading-6">{client.note}</Text>
+                </View>
+              </View>
+              <Action
+                icon={client.mode === "copy" ? "Copy" : "ExternalLink"}
+                label={connecting === client.id ? "Opening…" : client.action}
+                disabled={!canConnect || !!connecting}
+                onPress={() => void connectProvider(client)}
+              />
+              {!!client.guide && <SmallButton icon="ExternalLink" label="Setup instructions" onPress={() => void openGuide(client.guide)} />}
+              {(linkFeedback?.url === client.id || (!!client.guide && linkFeedback?.url === client.guide)) ? (
+                linkFeedback.error ? <ErrorBox message={linkFeedback.message} /> :
+                  <Text className="text-body text-secondary-foreground">{linkFeedback.message}</Text>
+              ) : null}
+            </Card>
+          ))}
+        </View>
+      </Section>
+
       {oauthReady && dynamicRegistrationReady && mcpReady && (
         <Section title="Your server details">
           <Card glow>
             <Text className="text-h4">Add Scott.AI to your assistant</Text>
-            <Text className="text-body text-muted-foreground leading-6">Connect in three steps:</Text>
+            <Text className="text-body text-muted-foreground leading-6">Manual setup and troubleshooting:</Text>
             <View className="gap-2 rounded-2xl border border-border p-4">
               <Text className="text-body leading-6">1. Choose your assistant below and open its MCP settings.</Text>
               <Text className="text-body leading-6">2. Add the server address shown here.</Text>
@@ -406,37 +451,6 @@ export function AIConnectionsScreen() {
         </Section>
       )}
 
-      <Section title="Choose your assistant">
-        <View className="gap-3">
-          {GUIDES.map((client) => (
-            <Card key={client.name}>
-              <View className="flex-row items-start gap-3">
-                <View className="h-10 w-10 items-center justify-center rounded-xl bg-secondary">
-                  <Text className="text-h5">{client.name === "Meta Muse" ? "M" : "✦"}</Text>
-                </View>
-                <View className="flex-1 gap-1">
-                  <Text className="text-h4">{client.name}</Text>
-                  <Text className="text-body text-muted-foreground leading-6">{client.note}</Text>
-                </View>
-              </View>
-              <SmallButton
-                icon="ExternalLink"
-                label={client.action}
-                onPress={() => void openGuide(client.url)}
-              />
-              {linkFeedback?.url === client.url ? (
-                linkFeedback.error ? (
-                  <ErrorBox message={linkFeedback.message} />
-                ) : (
-                  <Text className="text-body text-secondary-foreground">
-                    {linkFeedback.message}
-                  </Text>
-                )
-              ) : null}
-            </Card>
-          ))}
-        </View>
-      </Section>
 
       <Card>
         <Text className="text-h5">Before you connect</Text>

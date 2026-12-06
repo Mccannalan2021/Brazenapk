@@ -49,6 +49,7 @@ jobs:
           node scripts/test-stability-regressions.cjs
           node scripts/test-performance.cjs
           node scripts/test-mcp-create.cjs
+          node scripts/test-ai-connect.cjs
 
       - name: TypeScript
         run: yarn typecheck

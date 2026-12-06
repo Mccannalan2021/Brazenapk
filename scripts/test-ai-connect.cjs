@@ -1,0 +1,33 @@
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const vm = require("node:vm");
+const ts = require("typescript");
+const src = fs.readFileSync(path.join(__dirname, "../lib/bm/ai-connect.ts"), "utf8");
+const ex = {};
+vm.runInNewContext(ts.transpileModule(src, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText, { exports: ex, URL });
+const { mcpEndpoint, AI_PROVIDERS, connectionPlan } = ex;
+const base = "https://example.supabase.co", endpoint = base + "/functions/v1/bm-mcp";
+assert.equal(mcpEndpoint(base), endpoint);
+assert.equal(mcpEndpoint(base + "/"), endpoint);
+for (const bad of ["http://example.com", "https://token@example.com", base + "?key=abc", base + "#fragment", base + "/other", ""]) assert.equal(mcpEndpoint(bad), "");
+for (const p of AI_PROVIDERS) {
+  const plan = connectionPlan(p, endpoint);
+  assert.equal(plan.copy, endpoint);
+  assert.throws(() => connectionPlan(p, endpoint + "?token=private"), /HTTPS/);
+  assert.throws(() => connectionPlan(p, "https://token@example.com/functions/v1/bm-mcp"), /HTTPS/);
+}
+const get = id => AI_PROVIDERS.find(p => p.id === id);
+assert.equal(connectionPlan(get("chatgpt"), endpoint).url, "https://chatgpt.com/plugins");
+assert.equal(connectionPlan(get("claude"), endpoint).url, "https://claude.ai/customize/connectors");
+assert.equal(connectionPlan(get("other"), endpoint).url, "");
+const vscode = new URL(connectionPlan(get("vscode"), endpoint).url);
+assert.equal(vscode.hostname, "vscode.dev");
+const config = JSON.parse(decodeURIComponent(vscode.searchParams.get("url").split("?")[1]));
+assert.equal(config.url, endpoint);
+assert.equal(config.type, "http");
+const cursor = new URL(connectionPlan(get("cursor"), endpoint).url);
+assert.equal(cursor.hostname, "cursor.com");
+assert.equal(JSON.parse(Buffer.from(cursor.searchParams.get("config"), "base64").toString()).url, endpoint);
+assert.equal(AI_PROVIDERS.length, 6);
+console.log("AI provider launch, HTTPS validation, secret exclusion and installer encoding checks passed.");
