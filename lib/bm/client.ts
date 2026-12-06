@@ -2,7 +2,7 @@ import "react-native-url-polyfill/auto";
 import { createClient } from "@supabase/supabase-js";
 import { authStorage } from "./storage";
 import type { Database } from "../bm-database";
-import { recordingFetch } from "./diagnostics";
+import { clearFunctionActivity, recordingFetch } from "./diagnostics";
 import { noteStatus } from "./poll";
 export const configured = Boolean(
   process.env.EXPO_PUBLIC_SUPABASE_URL && process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
@@ -37,6 +37,14 @@ export const supabase =
       global: { fetch: pacedFetch },
     },
   );
+if (!cache.bmSupabaseClient) {
+  let lastUserId: string | undefined;
+  supabase.auth.onAuthStateChange((_event, session) => {
+    const userId = session?.user.id;
+    if (userId !== lastUserId || !userId) clearFunctionActivity();
+    lastUserId = userId;
+  });
+}
 cache.bmSupabaseClient = supabase;
 export function assertResult<R extends { error: { message: string } | null }>(
   result: R,
