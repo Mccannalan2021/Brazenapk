@@ -74,7 +74,12 @@ jobs:
           EXPO_UPDATES_CHANNEL: devapk
 
       - name: Compile Android APK with embedded JavaScript
-        run: ./gradlew --no-daemon assembleRelease
+        shell: bash
+        run: |
+          set -euo pipefail
+          jvm_args="$(sed -n 's/^org\.gradle\.jvmargs[[:space:]]*=[[:space:]]*//p' gradle.properties | tail -n 1)"
+          jvm_args="$(printf '%s\n' "$jvm_args" | sed -E 's/(^|[[:space:]])-Xmx[^[:space:]]+//g; s/(^|[[:space:]])-XX:MaxMetaspaceSize=[^[:space:]]+//g')"
+          ./gradlew --no-daemon --max-workers=2 "-Dorg.gradle.jvmargs=$jvm_args -Xmx4g -XX:MaxMetaspaceSize=1g" assembleRelease
         working-directory: android
         env:
           EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL }}
