@@ -4,6 +4,7 @@ import * as Notifications from "expo-notifications";
 import { useBM } from "~/lib/bm/provider";
 import { useData } from "~/lib/bm/data";
 import { loadCoupleSettings } from "~/lib/bm/couple-experience";
+import { penanceState } from "~/lib/bm/submissions";
 
 function isQuiet(now: Date, start: string, end: string) {
   const parse = (v: string) => {
@@ -19,6 +20,7 @@ function isQuiet(now: Date, start: string, end: string) {
 export function DeadlineAlarmKeeper() {
   const bm = useBM();
   const tasks = useData("tasks");
+  const penances = useData("penance", "records");
   const uid = bm.session?.user.id ?? "";
   const rid = bm.relationship?.relationship_id ?? "";
   const [refreshTick, setRefreshTick] = useState(0);
@@ -32,7 +34,7 @@ export function DeadlineAlarmKeeper() {
   }, []);
 
   useEffect(() => {
-    if (!uid || !rid || !tasks.ready || Platform.OS === "web") return;
+    if (!uid || !rid || !tasks.ready || !penances.ready || Platform.OS === "web") return;
     let alive = true;
     void (async () => {
       try {
@@ -67,6 +69,8 @@ export function DeadlineAlarmKeeper() {
           return d?.kind === "deadline_warning" ? [String(d.key)] : [];
         }));
         const habits = new Map(tasks.habits.map((h) => [h.id, h]));
+        const wifeId = bm.relationship?.members?.find((m) => m.role === "wife")?.user_id ?? "";
+        const husbandId = bm.relationship?.members?.find((m) => m.role === "husband")?.user_id ?? "";
         const desiredKeys = new Set<string>();
         const overdueKeys = new Set(existingOverdueAlarms.flatMap((n) => {
           const d = n.content.data as Record<string, unknown> | undefined;
@@ -113,6 +117,53 @@ export function DeadlineAlarmKeeper() {
             });
           }
         }
+
+        // Penance alerts follow the same due-time schedule. Payment alone is not enough:
+        // the husband's latest verdict must be accepted before the penance is considered clear.
+        if (uid === wifeId) {
+          for (const punishment of penances.punishments) {
+            if (!punishment.active || punishment.assigned_to !== uid || !punishment.due_at) continue;
+            const completed = penances.completions.some((row) => row.punishment_id === punishment.id);
+            const state = penanceState(penances.notes, punishment.id, completed, { wifeId, husbandId }).state;
+            if (state === "accepted") continue;
+            const due = new Date(punishment.due_at).getTime();
+            if (!Number.isFinite(due)) continue;
+            if (due <= Date.now()) {
+              const overdueKey = "penance:" + punishment.id + ":" + due;
+              desiredOverdueKeys.add(overdueKey);
+              if (!overdueKeys.has(overdueKey)) {
+                await Notifications.scheduleNotificationAsync({
+                  content: {
+                    title: "Penance deadline passed",
+                    body: "An assigned deadline has passed and is awaiting completion or approval.",
+                    sound: "default",
+                    data: { kind: "deadline_overdue_alarm", key: overdueKey, punishmentId: punishment.id, url: "/punishments" },
+                  },
+                  trigger: null,
+                });
+              }
+            }
+            for (const minutes of warnings) {
+              const fireAt = due - minutes * 60_000;
+              if (fireAt <= Date.now()) continue;
+              if (isQuiet(new Date(fireAt), start, end)) continue;
+              const key = "penance:" + punishment.id + ":" + due + ":" + minutes;
+              desiredKeys.add(key);
+              if (keys.has(key)) continue;
+              await Notifications.scheduleNotificationAsync({
+                content: {
+                  title: minutes === 0 ? "Penance deadline reached" : "Penance deadline approaching",
+                  body: minutes === 0 ? "A penance deadline has arrived." : "An agreed penance deadline is approaching.",
+                  sound: "default",
+                  data: { kind: "deadline_warning", key, punishmentId: punishment.id, minutesBefore: minutes, url: "/punishments" },
+                },
+                trigger: Platform.OS === "android"
+                  ? { type: Notifications.SchedulableTriggerInputTypes.DATE, date: new Date(fireAt), channelId: "deadline-alerts" }
+                  : { type: Notifications.SchedulableTriggerInputTypes.DATE, date: new Date(fireAt) },
+              });
+            }
+          }
+        }
         await Promise.all([
           ...existingDeadlineNotices.filter((n) => {
             const data = n.content.data as Record<string, unknown> | undefined;
@@ -128,7 +179,7 @@ export function DeadlineAlarmKeeper() {
       }
     })();
     return () => { alive = false; };
-  }, [uid, rid, tasks.ready, tasks.habits, tasks.occurrences, refreshTick]);
+  }, [uid, rid, tasks.ready, tasks.habits, tasks.occurrences, penances.ready, penances.punishments, penances.completions, penances.notes, bm.relationship?.members, refreshTick]);
 
   return null;
 }
