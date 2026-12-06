@@ -130,7 +130,7 @@ begin
           where c.punishment_id=p.id
         )
         or coalesce((
-          select substring(n.body from '"verdict"\\s*:\\s*"([^"]+)"')
+          select substring(n.body from '"verdict":"([^"]+)"')
           from public.bm_notes n
           where n.relationship_id=v_rid
             and n.author_id=v_husband
