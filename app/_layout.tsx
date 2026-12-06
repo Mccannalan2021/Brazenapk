@@ -10,7 +10,8 @@ import {
 import { Stack } from "expo-router/stack";
 import { StatusBar } from "expo-status-bar";
 import * as React from "react";
-import { Platform, View } from "react-native";
+import { AppState, Platform, View } from "react-native";
+import * as Updates from "expo-updates";
 import { useColorScheme } from "@/lib/useColorScheme";
 import { ThemeProvider, useTheme } from "@/theming/ThemeProvider";
 import darkTheme from "@/theming/themes/dark";
@@ -60,6 +61,32 @@ export {
 
 function RootContent() {
   usePushTaps();
+  // Native ON_LOAD handles cold starts. On resume, fetch compatible OTA updates
+  // without forcing a reload that could interrupt a session or unsaved edits.
+  React.useEffect(() => {
+    if (__DEV__ || Platform.OS === "web" || !Updates.isEnabled) return;
+    let previous = AppState.currentState;
+    let lastCheck = Date.now();
+    let busy = false;
+    const subscription = AppState.addEventListener("change", (next) => {
+      const resumed = previous !== "active" && next === "active";
+      previous = next;
+      if (!resumed || busy || Date.now() - lastCheck < 60_000) return;
+      busy = true;
+      lastCheck = Date.now();
+      void (async () => {
+        try {
+          const result = await Updates.checkForUpdateAsync();
+          if (result.isAvailable) await Updates.fetchUpdateAsync();
+        } catch {
+          // Offline or unavailable updates must not interrupt the app.
+        } finally {
+          busy = false;
+        }
+      })();
+    });
+    return () => subscription.remove();
+  }, []);
   const hasMounted = React.useRef(false);
   const [portalContainer, setPortalContainer] = React.useState<View | null>(null);
   const { isDarkColorScheme, setColorScheme } = useColorScheme();
