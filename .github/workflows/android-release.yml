@@ -9,6 +9,8 @@ on:
       - 'yarn.lock'
       - 'app.config.js'
       - 'eas.json'
+      - '.github/workflows/android-release.yml'
+      - '.github/scripts/prepare-apk-build.mjs'
   workflow_dispatch:
     inputs:
       profile:
@@ -68,9 +70,12 @@ jobs:
         uses: actions/setup-node@v5
         with:
           node-version: 22
+          package-manager-cache: false
 
       - name: Enable Corepack
-        run: corepack enable
+        run: |
+          corepack enable
+          yarn --version
 
       - name: Prepare Draftbit dependencies
         run: |
