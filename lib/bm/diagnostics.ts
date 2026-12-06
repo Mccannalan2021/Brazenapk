@@ -42,6 +42,9 @@ export type Diagnostics = {
 
 export type FunctionActivity = { name: string; at: string; status: number; durationMs: number };
 const functionActivity: FunctionActivity[] = [];
+export function clearFunctionActivity() {
+  functionActivity.length = 0;
+}
 export function recentFunctionActivity(): FunctionActivity[] {
   return functionActivity.map((entry) => ({ ...entry }));
 }
