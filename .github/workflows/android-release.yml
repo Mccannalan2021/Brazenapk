@@ -1,4 +1,4 @@
-name: Android Release (EAS)
+name: Android Release (EAS local)
 
 on:
   push:
@@ -41,9 +41,10 @@ jobs:
       PRODUCTION_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.PRODUCTION_SUPABASE_PUBLISHABLE_KEY }}
     steps:
       - name: Check out App branch
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           ref: App
+          persist-credentials: false
 
       - name: Check required secrets
         shell: bash
@@ -81,7 +82,7 @@ jobs:
           fi
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
           node-version: 22
 
@@ -100,7 +101,7 @@ jobs:
         run: yarn install --no-immutable
 
       - name: Install EAS CLI
-        run: npm install --global eas-cli
+        run: npm install --global eas-cli@28.2.0
 
       - name: Verify EAS project configuration
         run: eas project:info --non-interactive
@@ -114,11 +115,31 @@ jobs:
             -o /dev/null
           echo "Supabase URL and publishable key accepted by Auth."
 
-      - name: Sync Supabase client settings to selected EAS environment
-        shell: bash
-        run: |
-          eas env:set --name EXPO_PUBLIC_SUPABASE_URL --value "$EXPO_PUBLIC_SUPABASE_URL" --environment "$BUILD_PROFILE" --visibility plaintext --non-interactive
-          eas env:set --name EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY --value "$EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY" --environment "$BUILD_PROFILE" --visibility plaintext --non-interactive
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
 
-      - name: Build Android artifact
-        run: eas build --platform android --profile "$BUILD_PROFILE" --non-interactive --wait
+      - name: Build Android artifact locally
+        run: |
+          mkdir -p "$RUNNER_TEMP/brazen-artifacts"
+          if [[ "$BUILD_PROFILE" == "production" ]]; then
+            extension=aab
+          else
+            extension=apk
+          fi
+          eas build --platform android --profile "$BUILD_PROFILE" --local --non-interactive --output "$RUNNER_TEMP/brazen-artifacts/brazen.$extension"
+
+      - name: Verify artifact
+        run: |
+          test -s "$RUNNER_TEMP/brazen-artifacts/brazen.apk" || test -s "$RUNNER_TEMP/brazen-artifacts/brazen.aab"
+          unzip -t "$RUNNER_TEMP"/brazen-artifacts/brazen.*
+          sha256sum "$RUNNER_TEMP"/brazen-artifacts/brazen.*
+
+      - name: Upload Android artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: brazen-android-${{ env.BUILD_PROFILE }}
+          path: ${{ runner.temp }}/brazen-artifacts/
+          if-no-files-found: error
