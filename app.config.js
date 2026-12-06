@@ -108,7 +108,7 @@ module.exports = {
   updates: {
     url: "https://u.expo.dev/5f85ad4f-0842-4cb5-8f81-248a4c0fcab6",
     checkAutomatically: "ON_LOAD",
-    fallbackToCacheTimeout: 0
+    fallbackToCacheTimeout: isDevApk ? 3000 : 0
   },
   runtimeVersion: { policy: "appVersion" },
   web: {
