@@ -46,6 +46,9 @@ jobs:
       - name: TypeScript
         run: yarn typecheck
 
+      - name: Expo Doctor
+        run: npx expo-doctor
+
       - name: ESLint
         if: always()
         run: yarn lint

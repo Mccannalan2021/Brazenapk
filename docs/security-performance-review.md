@@ -1,3 +1,20 @@
+## Current backend update — 2026-12-05
+
+The current App backend was rechecked after the Live Play, Voice Labs and GUI editor upgrades.
+
+- **Project:** `BrazenMalice BE` (`ponctxvihhgtkxeyczcu`), region `us-east-1`, status healthy. The separate `Brazen malice` project was not changed.
+- **Database:** 103 public tables, all 103 have RLS enabled. The earlier 98-table baseline increased through the two feature migrations and no existing table was dropped.
+- **Storage:** all 9 buckets are private, including the new `bm-voice-samples` and `bm-voice-greetings` buckets.
+- **Edge Functions:** 13 active functions. The six new voice endpoints are deployed with JWT verification enabled: `create-voice-profile`, `delete-voice-profile`, `design-character-voice`, `save-character-voice`, `preview-character-voice`, and `partner-greeting`.
+- **Native runtime:** Expo SDK 57.0.34, React Native 0.86.3, Reanimated 4.5.1 and Worklets 0.10.1. Expo Doctor passes 21/21 checks. App version is 6.0.54 and `runtimeVersion` follows `appVersion`, preventing SDK 56 binaries from receiving incompatible Hermes/React Native OTA updates.
+- **Position/deadline RPCs:** seven new RPCs are present. Anonymous EXECUTE is denied; authenticated EXECUTE is granted. The deadline-code table has RLS enabled, no client policies, and no anon/authenticated table privileges by design; only the SECURITY DEFINER RPCs can access it. The preferences table is read-only to authenticated clients; a key-whitelisted merge RPC prevents clients from writing server-owned voice profile fields.
+- **GUI copy:** `bm_gui_copy` has RLS enabled and three role/ownership policies. Anonymous SELECT is denied; authenticated table access is still filtered by the husband-only policies.
+- **Performance:** seven missing FK indexes were added for the new feature tables. The current advisor reports no unindexed foreign-key findings. It still reports 140 unused-index notices and one no-primary-key notice on internal `bm_backup.snapshot_rows`; these are not a safe drop list.
+- **Security advisor:** no anonymous-callable SECURITY DEFINER warning is currently reported. It reports 187 authenticated-callable SECURITY DEFINER functions (179 in the previous baseline plus eight new, deliberately authenticated RPCs), 17 informational RLS-enabled/no-policy tables (16 internal-schema tables plus the server-only deadline-code table), and the existing leaked-password-protection warning.
+- **Secret dependency:** the deployed voice functions require the server-side Edge Function secret `ELEVENLABS_API_KEY`. Secret presence was not inspectable through the available Supabase connection; verify it in the Supabase Dashboard before expecting voice generation to work.
+
+The migrations were additive. No existing relationship records were rewritten or deleted. The other linked Supabase project was left untouched.
+
 # Brazen security and performance hardening
 
 Branch reviewed: `App` (the hardening work was originally developed on `hardening/security-performance-review`)

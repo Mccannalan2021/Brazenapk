@@ -11,8 +11,8 @@ import { TABS } from "~/lib/bm/routes";
 import { useGuiCopy } from "~/lib/bm/gui-copy";
 
 /**
- * Tab bar from the route registry (contract B4): Lair, Good Girl, Tasks, Diary, Us — Penance stays
- * a hidden tab and lives under each demand on Good Girl.
+ * Tab bar from the route registry: Lair, Good Girl, Tasks, Penance, Diary and Us.
+ * Rewards stays a hidden destination under Tasks, rather than taking up another bottom-tab slot.
  */
 export default function Layout() {
   const { theme } = useTheme();

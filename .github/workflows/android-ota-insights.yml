@@ -50,8 +50,12 @@ jobs:
       - name: Install EAS CLI
         run: npm install --global eas-cli
 
+      - name: Read current app runtime version
+        id: runtime
+        run: echo "value=$(node -e 'process.stdout.write(require("./app.config.js").version)')" >> "$GITHUB_OUTPUT"
+
       - name: Read production channel adoption
-        run: eas channel:insights --channel production --runtime-version 6.0.53 --json --non-interactive
+        run: eas channel:insights --channel production --runtime-version "${{ steps.runtime.outputs.value }}" --json --non-interactive
 
       - name: Read preview channel adoption
-        run: eas channel:insights --channel preview --runtime-version 6.0.53 --json --non-interactive
+        run: eas channel:insights --channel preview --runtime-version "${{ steps.runtime.outputs.value }}" --json --non-interactive

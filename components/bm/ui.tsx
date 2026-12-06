@@ -520,7 +520,7 @@ export function Toggle({
     </Pressable>
   );
 }
-/** Tabs and entry screens have no back arrow (Penance is a hidden tab, so it gets one). */
+/** Visible tabs and entry screens have no back arrow; Penance has its own visible tab. */
 export function useIsRoot() {
   return ROOT_PATHS.has(usePathname());
 }
@@ -669,7 +669,7 @@ const MENU_WIDGETS: MenuWidget[] = [
   { id: "live", title: "Live", icon: "Radio", href: R.live },
   { id: "circle", title: "The Circle", icon: "Orbit", href: R.positions },
   { id: "penance", title: "Penance", icon: "Gavel", href: R.punishments },
-  { id: "tasks", title: "Tasks", icon: "ListTodo", href: R.habits },
+  { id: "tasks", title: "Tasks", icon: "ListTodo", href: R.tasks },
   { id: "diary", title: "Diary", icon: "BookHeart", href: R.history },
   { id: "rewards", title: "Rewards", icon: "Gift", href: R.rewards },
   { id: "inbox", title: "Inbox", icon: "Inbox", href: R.notifications },
@@ -679,7 +679,8 @@ const MENU_WIDGETS: MenuWidget[] = [
   { id: "calendar", title: "Calendar", icon: "CalendarDays", href: R.calendar },
   { id: "settings", title: "Settings", icon: "SlidersHorizontal", href: R.preferences },
 ];
-const DEFAULT_WIDGETS = ["live", "circle", "penance", "diary"];
+const LEGACY_DEFAULT_WIDGETS = ["live", "circle", "penance", "diary"];
+const DEFAULT_WIDGETS = ["live", "circle", "inbox", "date"];
 function WidgetDock() {
   const bm = useBM();
   const uid = bm.session?.user.id;
@@ -703,7 +704,10 @@ function WidgetDock() {
             const valid = parsed.filter((id): id is string =>
               typeof id === "string" && MENU_WIDGETS.some((widget) => widget.id === id)
             );
-            setSelected(valid);
+            const wasPreviousDefault =
+              valid.length === LEGACY_DEFAULT_WIDGETS.length &&
+              valid.every((id, index) => id === LEGACY_DEFAULT_WIDGETS[index]);
+            setSelected(wasPreviousDefault ? [...DEFAULT_WIDGETS] : valid);
           }
         }
       } catch {
