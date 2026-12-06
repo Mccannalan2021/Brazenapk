@@ -1,11 +1,28 @@
 name: Publish compatible Live Play preview
 on:
   workflow_dispatch: {}
+defaults:
+  tools:
+    node: "22"
+    corepack: true
 jobs:
   update:
-    type: update
-    params:
-      channel: preview
-      platform: android
-      environment: preview
-      message: Live Play Midnight and Custom Studio
+    name: Validate and publish Android Live Play preview
+    environment: preview
+    steps:
+      - uses: eas/checkout
+      - name: Verify the legacy preview target
+        run: |
+          node -e 'const c = require("./app.config"); if (c.version !== "6.0.53" || c.runtimeVersion.policy !== "appVersion" || c.extra.eas.projectId !== "5f85ad4f-0842-4cb5-8f81-248a4c0fcab6") process.exit(1)'
+          test -n "$EXPO_PUBLIC_SUPABASE_URL" && test -n "$EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY"
+          curl --fail --silent --show-error -H "apikey: $EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY" "$EXPO_PUBLIC_SUPABASE_URL/auth/v1/settings" -o /dev/null
+      - name: Prepare dependencies with Yarn 4
+        run: |
+          mkdir -p "$HOME/.yarn"
+          if [ ! -e "$HOME/.yarn/patches" ]; then ln -s "$PWD/.yarn/patches" "$HOME/.yarn/patches"; fi
+          node .github/scripts/prepare-apk-build.mjs
+          corepack yarn install --no-immutable
+      - name: Check TypeScript
+        run: corepack yarn typecheck
+      - name: Publish Android preview
+        run: npm exec --yes --package=eas-cli@28.1.1 -- eas update --platform android --channel preview --environment preview --message "Live Play Midnight and Custom Studio" --non-interactive
