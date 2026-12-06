@@ -8,6 +8,14 @@ export type Update = { date: string; items: string[] };
 
 export const UPDATES: Update[] = [
   {
+    date: "2026-12-06",
+    items: [
+      "The web app opens reliably again and downloads less on the first visit.",
+      "The Lair loads fewer records at startup and refreshes less when you switch back to the app.",
+      "The Inbox keeps unread items at the top and lets you load older notifications as you need them.",
+    ],
+  },
+  {
     date: "2026-12-04",
     items: [
       "Live now uses lighter background refreshes, appends only new chat events, and pauses fallback polling when the app is in the background.",

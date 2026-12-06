@@ -5,12 +5,12 @@ import { assertResult, configured, errorMessage, supabase } from "./client";
 import type { Tables } from "../bm-database";
 import { CUSTOM_TITLE_KEYS, cleanTitle, husbandTitle, wifeTitle } from "./titles";
 import { syncPushRegistration, unregisterThisDevice } from "./push";
-import { WATCHED_TABLES, markDirty } from "./records";
+import { RECORD_SCOPES, WATCHED_TABLES, markDirty } from "./records";
 import type { SetName } from "./data";
 import { appInFront, pollDelay } from "./poll";
 import {
   accountKey,
-  dataKey,
+  dataSetKey,
   queryClient,
   resetRecords,
   setRecordsLive,
@@ -76,19 +76,20 @@ async function sessionRevoked() {
   }
 }
 /** Realtime tables outside the record cache, and the data sets each one changes. */
-const LIVE_SETS: Record<string, SetName[]> = {
-  bm_habit_occurrences: ["tasks", "ledger", "balances", "needs", "pet"],
+type LiveSet = SetName | "lairTaskList";
+const LIVE_SETS: Record<string, LiveSet[]> = {
+  bm_habit_occurrences: ["tasks", "ledger", "balances", "needs", "pet", "lairTaskList"],
   bm_reward_claims: ["rewards", "ledger", "balances", "needs", "pet", "rewardStatus"],
   bm_punishment_completions: ["penance", "needs"],
   // Initiations aren't streamed: every tap and answer also writes an inbox item.
   bm_notifications: ["notifications", "unread", "initiations"],
   // Switched couples: her Pet Tokens and her pet (contract B12).
-  bm_pet_token_ledger: ["tokens", "balances", "pet"],
+  bm_pet_token_ledger: ["tokens", "reminderPayouts", "balances", "pet"],
   bm_pets: ["pet"],
   bm_pet_settings: ["pet"],
   // Switched couples: the Dom/sub flow (contract B3).
   bm_focus: ["flow"],
-  bm_safeword_pauses: ["flow", "tasks"],
+  bm_safeword_pauses: ["flow", "tasks", "lairTaskList"],
   bm_today_order: ["flow"],
   bm_check_in_questions: ["flow"],
   bm_petitions: ["petitions", "needs", "tasks"],
@@ -96,7 +97,7 @@ const LIVE_SETS: Record<string, SetName[]> = {
   bm_reward_proposals: ["proposals", "needs", "rewards", "balances", "ledger", "rewardStatus"],
   // Every change is also a diary event: catches what isn't streamed itself (new tasks and
   // rewards, bonuses and docks).
-  bm_activity: ["activity", "ledger", "balances", "tasks", "rewards", "penance", "rewardStatus"],
+  bm_activity: ["activity", "ledger", "reminderPayouts", "balances", "tasks", "rewards", "penance", "rewardStatus", "lairTaskList"],
 };
 export function BMProvider({ children }: { children: React.ReactNode }) {
   const [inviteCode, setInviteCode] = useState("");
@@ -114,6 +115,7 @@ export function BMProvider({ children }: { children: React.ReactNode }) {
   const hadRelationship = useRef(false);
   /** When membership (bm_relationship_context) was last asked for, by a load or the logout check. */
   const contextAt = useRef(0);
+  const identityAt = useRef(0);
   const dissolving = useRef(false);
   /** Sign this device out because the relationship is gone; data is cleared by the auth listener. */
   const dissolve = useCallback(async () => {
@@ -167,6 +169,7 @@ export function BMProvider({ children }: { children: React.ReactNode }) {
       }
     }
     if (ticket !== generation.current || uid !== userRef.current) return;
+    identityAt.current = Date.now();
     if (!context && hadRelationship.current) {
       // The space was closed (by either partner): log out here too, never linger.
       void dissolve();
@@ -252,6 +255,7 @@ export function BMProvider({ children }: { children: React.ReactNode }) {
       setSession(next);
       if (changed) {
         hadRelationship.current = false;
+        identityAt.current = 0;
         setInviteCode("");
         setInviteExpiresAt("");
         generation.current++;
@@ -290,6 +294,7 @@ export function BMProvider({ children }: { children: React.ReactNode }) {
     void reload();
     // Every 30 s while the app is in front, slower while the server struggles (lib/bm/poll.ts).
     let alive = true;
+    let inactiveAt = 0;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const tick = () => {
       if (!alive) return;
@@ -302,15 +307,29 @@ export function BMProvider({ children }: { children: React.ReactNode }) {
     const sub = AppState.addEventListener("change", (state) => {
       if (state === "active") {
         supabase.auth.startAutoRefresh();
-        void refresh({ full: true });
-      } else supabase.auth.stopAutoRefresh();
+        const uid = userRef.current;
+        if (inactiveAt && Date.now() - inactiveAt >= 60_000) wantFullRecords();
+        inactiveAt = 0;
+        if (Date.now() - identityAt.current >= 30_000) void reload();
+        if (uid) {
+          const staleAt = Date.now() - 30_000;
+          void queryClient.refetchQueries({
+            queryKey: accountKey(uid),
+            type: "active",
+            predicate: (q) => q.state.isInvalidated || q.state.dataUpdatedAt <= staleAt,
+          }, { cancelRefetch: false });
+        }
+      } else {
+        if (!inactiveAt) inactiveAt = Date.now();
+        supabase.auth.stopAutoRefresh();
+      }
     });
     return () => {
       alive = false;
       clearTimeout(timer);
       sub.remove();
     };
-  }, [session?.user.id, reload, refresh]);
+  }, [session?.user.id, reload]);
   // Fast mutual-logout check: a tiny membership read every 10 s while the app is in front (the
   // 30 s load counts as one; slower while the server struggles), plus an instant broadcast from
   // the backend (`space_dissolved` on private topic bm-rel:{relationship}) once it ships.
@@ -329,6 +348,10 @@ export function BMProvider({ children }: { children: React.ReactNode }) {
         busy = false;
       }
     };
+    const resume = AppState.addEventListener("change", (state) => {
+      // The full identity read can already have started on a long resume.
+      if (state === "active" && Date.now() - contextAt.current > 500) void check();
+    });
     const timer = setInterval(() => {
       if (appInFront() && Date.now() - contextAt.current >= pollDelay(10_000) - 500) void check();
     }, 10000);
@@ -341,6 +364,7 @@ export function BMProvider({ children }: { children: React.ReactNode }) {
           void supabase.removeChannel(channel);
       });
     return () => {
+      resume.remove();
       clearInterval(timer);
       void supabase.removeChannel(channel);
     };
@@ -351,15 +375,19 @@ export function BMProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!uid || !rid) return;
     let timer: ReturnType<typeof setTimeout> | null = null;
-    const pending = new Set<SetName>();
+    let channelActive = true;
+    const pending = new Set<LiveSet>();
     const flush = () => {
       timer = null;
       const sets = [...pending];
       pending.clear();
       for (const set of sets)
-        void queryClient.invalidateQueries({ queryKey: dataKey(uid, rid, set) });
+        void queryClient.invalidateQueries({
+          queryKey: dataSetKey(uid, rid, set),
+          exact: set === "records",
+        });
     };
-    const mark = (sets: SetName[]) => {
+    const mark = (sets: LiveSet[]) => {
       sets.forEach((s) => pending.add(s));
       if (!timer) timer = setTimeout(flush, 400);
     };
@@ -371,7 +399,8 @@ export function BMProvider({ children }: { children: React.ReactNode }) {
         () => {
           markDirty(table);
           // Penance verdicts, reminder decisions and asks also change what's waiting on whom.
-          mark(["records", "needs"]);
+          const scopes = Object.keys(RECORD_SCOPES) as (keyof typeof RECORD_SCOPES)[];
+          mark([...scopes.filter((scope) => (RECORD_SCOPES[scope] as readonly string[]).includes(table)), "needs"]);
         },
       );
     for (const [table, sets] of Object.entries(LIVE_SETS))
@@ -398,10 +427,10 @@ export function BMProvider({ children }: { children: React.ReactNode }) {
         threads,
       );
     channel.subscribe((status) => {
-      // A read made before the channel was up is redone in full once it connects (lib/bm/query.ts).
-      setRecordsLive(status === "SUBSCRIBED");
+      if (channelActive) setRecordsLive(status === "SUBSCRIBED");
     });
     return () => {
+      channelActive = false;
       setRecordsLive(false);
       if (timer) clearTimeout(timer);
       void supabase.removeChannel(channel);

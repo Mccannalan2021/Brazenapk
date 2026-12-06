@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "./client";
 import { useBM } from "./provider";
@@ -373,11 +373,11 @@ const isCardKey = (uid: string, rid: string) => (key: readonly unknown[]) =>
   typeof key[3] === "string" &&
   key[3].startsWith("babyName:");
 
-/** The whole game in one read: polled every 30 s while the screen is in front. */
-export function useBabyNames(active = true) {
+/** Realtime keeps the board fresh between reconciliation reads. */
+export function useBabyNames(active = true, live = false) {
   const s = useScope();
   const key = boardKey(s.uid, s.rid);
-  const poll = usePoll(30_000, () => {
+  const poll = usePoll(live ? 120_000 : 30_000, () => {
     if (!active) return;
     // Coming back to the screen: catch up if the board is 45 s old or something marked it dirty.
     void queryClient.refetchQueries(
@@ -448,9 +448,13 @@ export function placeName(names: BabyName[], n: BabyName): BabyName[] {
  */
 export function useBabyNamesLive() {
   const s = useScope();
+  const [connected, setConnected] = useState("");
+  const key = s.uid + ":" + s.rid;
   useEffect(() => {
     if (!s.uid || !s.rid) return;
     let timer: ReturnType<typeof setTimeout> | null = null;
+    let joined = false;
+    let active = true;
     const bump = () => {
       if (timer) return;
       timer = setTimeout(() => {
@@ -486,12 +490,21 @@ export function useBabyNamesLive() {
           bump();
         },
       )
-      .subscribe();
+      .subscribe((status) => {
+        if (!active) return;
+        const live = status === "SUBSCRIBED";
+        setConnected(live ? key : "");
+        if (!live) return;
+        if (joined) bump();
+        joined = true;
+      });
     return () => {
+      active = false;
       if (timer) clearTimeout(timer);
       void supabase.removeChannel(channel);
     };
-  }, [s.uid, s.rid]);
+  }, [s.uid, s.rid, key]);
+  return !!s.uid && !!s.rid && connected === key;
 }
 
 /* ───────────────────────────── Small helpers for the screens ───────────────────────────── */

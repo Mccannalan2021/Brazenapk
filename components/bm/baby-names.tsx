@@ -96,9 +96,9 @@ export function BabyNamesTab({ focus, onFocused }: { focus?: string; onFocused?:
   const bm = useBM();
   const rel = bm.relationship;
   const partner = rel?.role === "wife" ? husbandTitle(rel) : wifeTitle(rel);
-  const board = useBabyNames();
+  const live = useBabyNamesLive();
+  const board = useBabyNames(true, live);
   const cache = useBabyNamesCache();
-  useBabyNamesLive();
   const [pane, setPane] = useState<Pane>("discover");
   const [nameQuery, setNameQuery] = useState("");
   const [nameGender, setNameGender] = useState<"all" | Gender>("all");

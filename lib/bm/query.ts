@@ -1,6 +1,6 @@
 import { AppState, Platform } from "react-native";
 import { QueryClient, focusManager } from "@tanstack/react-query";
-import { type RecordCache, loadRecords, recordNotes } from "./records";
+import { RECORD_SCOPES, type RecordCache, loadRecords, markDirty, recordNotes } from "./records";
 import { pollDelay, serverStruggling } from "./poll";
 
 /**
@@ -14,7 +14,7 @@ export const queryClient = new QueryClient({
       staleTime: 10_000,
       refetchInterval: () => pollDelay(30_000),
       refetchIntervalInBackground: false,
-      // App activation re-reads everything through the provider (records in full), so focus doesn't.
+      // The provider refreshes stale active queries on resume.
       refetchOnWindowFocus: false,
       // A struggling server isn't asked again at once; the next poll retries.
       retry: (failures) => failures < 2 && !serverStruggling(),
@@ -34,86 +34,70 @@ if (Platform.OS !== "web")
 export const accountKey = (uid: string) => ["bm", uid] as const;
 export const dataKey = (uid: string, rid: string, set: string) => ["bm", uid, rid, set] as const;
 
-/**
- * Structured records are read incrementally: realtime marks the tables that changed and the next
- * read fetches only those (everything when asked for in full, after the channel (re)connects, or
- * every ten minutes as a safety net). Without a confirmed channel the full re-read runs at most once a minute, not
- * on every poll. The first read waits briefly for the channel so a cold start reads every table
- * once, not twice. Reads run one at a time per account.
- */
-const FIRST_READ_WAIT = 2500;
+/** Subsets share their parent key so existing writes refresh their projections. */
+export function dataSetKey(uid: string, rid: string, set: string) {
+  if (set === "currentTasks") return [...dataKey(uid, rid, "tasks"), "current"] as const;
+  if (set !== "records" && Object.hasOwn(RECORD_SCOPES, set))
+    return [...dataKey(uid, rid, "records"), set] as const;
+  return dataKey(uid, rid, set);
+}
+
+/** Share table reads across record scopes. Reconcile after realtime reconnects and periodically. */
 const LIVE_FULL_EVERY = 10 * 60_000;
 const OFFLINE_FULL_EVERY = 60_000;
-const store = {
-  key: "",
-  cache: null as RecordCache | null,
-  chain: Promise.resolve() as Promise<unknown>,
-  live: false,
-  full: false,
-  fullAt: 0,
-  generation: 0,
-  /** Settles once the channel reports any status (or the wait runs out). */
-  channel: gate(),
-};
-function gate() {
-  let open = () => {};
-  const promise = new Promise<void>((resolve) => {
-    open = resolve;
-  });
-  return { promise, open };
+type RecordScope = keyof typeof RECORD_SCOPES;
+
+function createRecordStore(key = "") {
+  return {
+    key,
+    cache: null as RecordCache | null,
+    chain: Promise.resolve() as Promise<unknown>,
+    live: false,
+    readWhileOffline: false,
+  };
 }
+let store = createRecordStore();
 
 /** Forget everything read for the previous account. */
 export function resetRecords() {
-  store.generation++;
-  store.key = "";
-  store.cache = null;
-  store.chain = Promise.resolve();
-  store.live = false;
-  store.full = false;
-  store.fullAt = 0;
-  store.channel = gate();
-}
-/** Realtime confirmed (or lost) for record tables. */
-export function setRecordsLive(live: boolean) {
-  // Anything written while the channel was down is caught by re-reading everything once.
-  if (live && !store.live && store.cache) store.full = true;
-  store.live = live;
-  store.channel.open();
-}
-/** The next records read re-reads every table. */
-export function wantFullRecords() {
-  store.full = true;
+  store = createRecordStore();
 }
 
-export async function readRecordsFor(uid: string, rid: string) {
-  const key = uid + ":" + rid;
-  if (store.key !== key) {
-    store.key = key;
-    store.cache = null;
+/** Realtime confirmed (or lost) for record tables. */
+export function setRecordsLive(live: boolean) {
+  if (live && !store.live && store.readWhileOffline) {
+    wantFullRecords();
+    store.readWhileOffline = false;
   }
-  const ticket = store.generation;
-  const next = store.chain.then(async () => {
-    let prev = store.key === key ? store.cache : null;
-    if (!prev) {
-      await Promise.race([
-        store.channel.promise,
-        new Promise((resolve) => setTimeout(resolve, FIRST_READ_WAIT)),
-      ]);
-      prev = store.key === key ? store.cache : null;
-    }
-    const since = Date.now() - store.fullAt;
-    const all =
-      store.full || !prev || since > LIVE_FULL_EVERY || (!store.live && since > OFFLINE_FULL_EVERY);
-    store.full = false;
-    const cache = await loadRecords(rid, prev, all);
-    if (ticket === store.generation && store.key === key) {
-      store.cache = cache;
-      if (all) store.fullAt = Date.now();
-    }
-    return cache;
+  store.live = live;
+}
+
+/** The next read reconciles every requested table. */
+export function wantFullRecords() {
+  RECORD_SCOPES.records.forEach(markDirty);
+}
+
+export async function readRecordsFor(uid: string, rid: string, name: RecordScope) {
+  const key = uid + ":" + rid;
+  // The channel can subscribe before the first query.
+  if (!store.key) store.key = key;
+  else if (store.key !== key) store = createRecordStore(key);
+  const current = store;
+  const scope = RECORD_SCOPES[name] as readonly string[];
+  const next = current.chain.then(async () => {
+    if (!current.live) current.readWhileOffline = true;
+    const cache = await loadRecords(
+      rid,
+      current.cache,
+      scope,
+      current.live ? LIVE_FULL_EVERY : OFFLINE_FULL_EVERY,
+    );
+    current.cache = cache;
+    return {
+      notes: recordNotes(cache, scope),
+      loveNotes: scope.includes("bm_notes") ? cache.loveNotes : [],
+    };
   });
-  store.chain = next.catch(() => undefined);
-  const cache = await next;
-  return { notes: recordNotes(cache), loveNotes: cache.loveNotes };
+  current.chain = next.catch(() => undefined);
+  return next;
 }

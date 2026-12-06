@@ -31,6 +31,15 @@ export const RECORD_TABLE_NAMES = Object.values(RECORD_TABLES) as RecordTable[];
 /** Everything the record cache depends on (completions are reminder ticks). */
 export const WATCHED_TABLES = [...RECORD_TABLE_NAMES, "bm_reminder_completions", "bm_notes"];
 
+export const RECORD_SCOPES = {
+  records: WATCHED_TABLES,
+  lairRecords: ["bm_penance_submissions", "bm_penance_reviews", "bm_questions", "bm_question_replies"],
+  submissionRecords: ["bm_task_submissions"],
+  reminderRecords: ["bm_reminders", "bm_reminder_approvals", "bm_reminder_completions"],
+  ruleRecords: ["bm_diary_days", "bm_alerts", "bm_experiences", "bm_permission_requests", "bm_permission_answers", "bm_permission_reports", "bm_notes"],
+} as const;
+
+
 const toNote = (type: RecordType, row: RecordRow, done?: string[]): Note => ({
   id: row.id,
   relationship_id: row.relationship_id,
@@ -87,7 +96,11 @@ async function reminderDone(rid: string) {
       .order("day")
       .range(from, to),
   );
-  for (const r of rows) out.set(r.reminder_id, [...(out.get(r.reminder_id) ?? []), r.day]);
+  for (const { reminder_id, day } of rows) {
+    const days = out.get(reminder_id);
+    if (days) days.push(day);
+    else out.set(reminder_id, [day]);
+  }
   return out;
 }
 
@@ -96,7 +109,7 @@ export type RecordCache = {
   tables: Map<RecordTable, RecordRow[]>;
   done: Map<string, string[]>;
   loveNotes: Note[];
-  at: number;
+  readAt: Map<string, number>;
 };
 
 /**
@@ -106,13 +119,18 @@ export type RecordCache = {
 export async function loadRecords(
   rid: string,
   prev: RecordCache | null,
-  full: boolean,
+  scope: readonly string[],
+  maxAge: number,
 ): Promise<RecordCache> {
-  const fresh = full || !prev || prev.rid !== rid;
-  const want = new Set<string>(fresh ? WATCHED_TABLES : [...dirty]);
+  const now = Date.now();
+  const want = new Set(scope.filter((table) => {
+    const at = prev?.readAt.get(table);
+    return dirty.has(table) || at === undefined || now - at >= maxAge;
+  }));
+  if (prev && !want.size) return prev;
   for (const t of want) dirty.delete(t);
   try {
-    const tables = new Map(fresh ? [] : prev!.tables);
+    const tables = new Map(prev?.tables);
     const readNotes = want.has("bm_notes");
     const [rows, done, loveNotes] = await Promise.all([
       Promise.all(
@@ -120,9 +138,9 @@ export async function loadRecords(
           async (t) => [t, await readTable(t, rid)] as const,
         ),
       ),
-      want.has("bm_reminders") || want.has("bm_reminder_completions")
+      want.has("bm_reminder_completions")
         ? reminderDone(rid)
-        : Promise.resolve(prev!.done),
+        : Promise.resolve(prev?.done ?? new Map<string, string[]>()),
       readNotes
         ? pages<Note>(
             (from, to) =>
@@ -137,10 +155,12 @@ export async function loadRecords(
                 error: { message: string } | null;
               }>,
           )
-        : Promise.resolve(prev!.loveNotes),
+        : Promise.resolve(prev?.loveNotes ?? []),
     ]);
     for (const [t, list] of rows) tables.set(t, list);
-    return { rid, tables, done, loveNotes, at: Date.now() };
+    const readAt = new Map(prev?.readAt);
+    for (const table of want) readAt.set(table, now);
+    return { rid, tables, done, loveNotes, readAt };
   } catch (e) {
     for (const t of want) dirty.add(t);
     throw e;
@@ -148,10 +168,10 @@ export async function loadRecords(
 }
 
 /** Love notes plus every structured record, as notes, in id order (as bm_notes was read). */
-export function recordNotes(cache: RecordCache | null): Note[] {
-  if (!cache) return [];
-  const out: Note[] = [...cache.loveNotes];
+export function recordNotes(cache: RecordCache, scope: readonly string[]): Note[] {
+  const out: Note[] = scope.includes("bm_notes") ? [...cache.loveNotes] : [];
   for (const [table, rows] of cache.tables) {
+    if (!scope.includes(table)) continue;
     const type = TABLE_TYPES[table];
     for (const row of rows)
       out.push(

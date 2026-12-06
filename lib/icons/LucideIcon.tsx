@@ -1,4 +1,4 @@
-import * as icons from 'lucide-react-native/icons';
+import * as icons from './registry';
 import type { LucideProps } from 'lucide-react-native';
 import { cssInterop } from 'nativewind';
 import React, { memo } from 'react';

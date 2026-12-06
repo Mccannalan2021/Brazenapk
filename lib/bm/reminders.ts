@@ -7,7 +7,6 @@ import { type Note, insertNote, isStructuredNote, notesOfType, updateNote } from
 import { calendarData, dayKey } from "./calendar";
 import { ALERT_OPTIONS, alertData } from "./alerts";
 import { permissionTodo } from "./permission";
-import type { LedgerRow } from "./points";
 import type { IconName } from "../icons/LucideIcon";
 import { R, isAppLink, pathTo } from "./routes";
 import { isThreadNotice } from "./threads";
@@ -328,7 +327,7 @@ function recentCalendar(data: Snapshot, who: string | undefined, days: number) {
 }
 
 /** What reminderPrompts() reads (besides records): the Reminders screen asks for these. */
-export const PROMPT_SETS: SetName[] = ["tasks", "penance", "rewards", "balances", "unread"];
+export const PROMPT_SETS: SetName[] = ["tasks", "penance", "rewards", "balances", "unread", "ruleRecords"];
 
 export function reminderPrompts(c: ReminderCtx): Prompt[] {
   const { data, me, husband, partner } = c;
@@ -907,7 +906,7 @@ export const linkedTask = (auto: string | undefined) =>
 /** Any reminder tied to the app (menu task or a prompt) completes itself; no hand ticks. */
 export const isLinked = (auto: string | undefined) => !!auto;
 
-/** The data sets a self-ticking reminder or task needs to judge itself (records are always read). */
+/** The data sets a self-ticking reminder or task needs to judge itself including record-backed rules. */
 export function autoSets(auto: string | undefined): SetName[] {
   if (!auto) return [];
   if (auto.startsWith("habit:")) return ["tasks"];
@@ -929,6 +928,16 @@ export function autoSets(auto: string | undefined): SetName[] {
     case "task:fantasy":
     case "task:set-task":
       return ["activity"];
+    case "calendar":
+    case "task:calendar":
+    case "permission":
+    case "task:permission":
+    case "note-reply":
+    case "alert-reply":
+    case "task:love-note":
+    case "task:notify":
+    case "task:experience":
+      return ["ruleRecords"];
     case "task:check-in":
     case "task:live":
       return ["signals"];
@@ -976,25 +985,23 @@ export type ReminderDraft = Pick<DailyReminder, "title" | "details" | "time" | "
 
 /**
  * Both partners' reminders, plus the data their self-ticking rules need. `extra` adds the sets the
- * caller shows itself (the Lair's "paid today" needs the ledger; the Reminders screen's ideas read
- * everything).
+ * caller shows itself, including today's payouts or the Reminders screen's ideas.
  */
 export function useReminders(extra: SetName[] = []) {
   const bm = useBM();
-  const rec = useData("records");
+  const rec = useData("reminderRecords");
   const me = bm.session?.user.id;
   // Every stored reminder, and the list everyone sees (younger duplicates folded away).
   const allRows = notesOfType(rec.notes, "daily-reminder", parseReminder);
   const rows = mergeTwins(allRows);
-  // Locked reminders pay Pet Tokens, so payouts come from that ledger too.
   const more = useData(
     ...uniqSets([
       ...extra,
-      ...(extra.includes("ledger") ? (["tokens"] as SetName[]) : []),
       ...allRows.filter((r) => r.data.status === "active").flatMap((r) => autoSets(r.data.auto)),
     ]),
   );
   const data = snapshotOf(rec, more);
+  if ("notes" in more) data.notes = [...rec.notes, ...more.notes].sort((a, b) => a.id.localeCompare(b.id));
   const partnerId = bm.relationship?.members.find((m) => m.user_id !== me)?.user_id;
   const husbandId = bm.relationship?.members.find((m) => m.role === "husband")?.user_id;
   const wifeId = bm.relationship?.members.find((m) => m.role === "wife")?.user_id;
@@ -1156,9 +1163,7 @@ export function useReminders(extra: SetName[] = []) {
     wifeId,
     approvals,
     standing,
-    ledger: data.ledger as LedgerRow[],
-    /** Every payout line (points and Pet Tokens) — for `awarded`. */
-    payouts: [...data.ledger, ...data.tokens] as { idempotency_key: string }[],
+    payouts: data.reminderPayouts,
     save,
     decide,
     toggle,

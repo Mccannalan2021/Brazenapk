@@ -49,6 +49,17 @@ jobs:
       - name: Expo Doctor
         run: npx expo-doctor
 
+      - name: Export and smoke-test web
+        env:
+          CI: '1'
+          EXPO_PUBLIC_SUPABASE_URL: https://brazen-perf-test.supabase.co
+          EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_synthetic_fixture
+        run: |
+          yarn expo export --platform web --output-dir "$RUNNER_TEMP/brazen-web"
+          npm install --prefix "$RUNNER_TEMP/brazen-browser" --no-package-lock --no-audit --no-fund playwright@1.65.2
+          "$RUNNER_TEMP/brazen-browser/node_modules/.bin/playwright" install --with-deps chromium
+          NODE_PATH="$RUNNER_TEMP/brazen-browser/node_modules" node scripts/test-web-export.cjs "$RUNNER_TEMP/brazen-web"
+
       - name: ESLint
         if: always()
         run: yarn lint

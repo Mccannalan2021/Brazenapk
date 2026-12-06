@@ -66,7 +66,7 @@ export function HomeScreen() {
     }, [refreshDesire]),
   );
   const ids = useCoupleIds();
-  const d = useData("tasks", "penance", "balances", "needs", "unread", "records");
+  const d = useData("currentTasks", "penance", "balances", "needs", "unread", "lairRecords");
   // Her balance: the ledger sum from the server (bm_balances).
   const points = d.balances?.wife?.points ?? 0;
   // Good Girl is hers; the tasks she sets him (switched couples) are on His rewards.
@@ -81,9 +81,10 @@ export function HomeScreen() {
     .filter((o) => reviewOf(o) === "pending" && herTask(o.assigned_to))
     .sort((a, b) => (a.completed_at ?? "").localeCompare(b.completed_at ?? ""));
   const overdue = occurrences.filter((o) => !o.completed_at && new Date(o.due_at) < new Date());
+  const completedPenance = new Set(d.completions.map((c) => c.punishment_id));
   const penance = d.punishments.map((p) => {
-    const done = d.completions.some((c) => c.punishment_id === p.id);
-    return { p, done, state: penanceState(d.notes, p.id, done, ids).state };
+    const done = completedPenance.has(p.id);
+    return { p, done, state: done ? penanceState(d.notes, p.id, true, ids).state : "open" };
   });
   const toServe = penance.filter((x) => x.p.active && x.p.assigned_to && !x.done);
   const penanceSentBack = penance.filter((x) => x.state === "revise").length;
@@ -113,7 +114,7 @@ export function HomeScreen() {
   );
   const questions = openQuestions(d.notes, myId);
   // The ledger says which locked reminders already paid today.
-  const reminders = useReminders(["ledger"]);
+  const reminders = useReminders(["reminderPayouts"]);
   const myReminders = todayList(
     reminders.rows,
     reminders.ctx,

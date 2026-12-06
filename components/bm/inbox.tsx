@@ -1,4 +1,4 @@
-import React, { useEffect } from "react";
+import React, { useEffect, useMemo } from "react";
 import { Pressable, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { ErrorBox, Heading, Hint, Text, formatWhen, useAction, plural } from "./ui";
@@ -7,7 +7,7 @@ import { useBM } from "~/lib/bm/provider";
 import { useData, useInvalidate } from "~/lib/bm/data";
 import { assertResult, supabase } from "~/lib/bm/client";
 import type { Tables } from "~/lib/bm-database";
-import { isThreadNotice } from "~/lib/bm/threads";
+import { markInboxSeen, useInbox } from "~/lib/bm/inbox";
 import { ReviewPanel, reviewOf } from "./review";
 import { FeedList, RowButton } from "./feed-parts";
 import { R, inboxRoute, to } from "~/lib/bm/routes";
@@ -15,18 +15,13 @@ import { initiationRoute } from "~/lib/bm/initiate";
 import { InitiateAnswerPanel } from "./initiate";
 
 type Notice = Tables<"bm_notifications">;
-/** One row of the feed: an inbox notification (updates and permission live in Notify partner's threads). */
-type FeedItem = { kind: "notice"; key: string; at: string; unread: boolean; notice: Notice };
-
-async function markSeen(list: Notice[]) {
-  for (const n of list)
-    assertResult(await supabase.rpc("bm_mark_notification_read", { notification_id: n.id }));
-}
-
 /** The inbox: conversations, then one feed of notifications, unread first, with Send on top. */
 export function InboxScreen() {
   const bm = useBM();
-  const d = useData("notifications", "tasks", "penance", "rewards", "initiations");
+  const d = useData("tasks", "rewards", "initiations");
+  const uid = bm.session?.user.id ?? "";
+  const rid = bm.relationship?.relationship_id ?? "";
+  const inbox = useInbox(uid, rid, bm.profile?.in_app_notifications !== false);
   const invalidate = useInvalidate();
   const seen = () => invalidate("notifications", "unread");
   const a = useAction();
@@ -43,23 +38,19 @@ export function InboxScreen() {
         }),
       );
   }, [params.compose, params.thread, params.kind]);
-  const showNotices = bm.profile?.in_app_notifications !== false;
-  const notices = showNotices ? d.notifications : [];
-  // Updates and permission asks live in Notify partner's threads, not here.
-  const feed = notices.filter((n) => !isThreadNotice(n));
-  const unread = feed.filter((n) => !n.read_at);
+  const unread = inbox.unread;
   const husband = bm.relationship?.role === "husband";
   const title = "Your inbox";
-  const data: FeedItem[] = feed
-    .map((n) => ({
-      kind: "notice" as const,
-      key: "notice:" + n.id,
-      at: n.created_at,
-      unread: !n.read_at,
-      notice: n,
-    }))
-    // What still needs you comes first: unread items, then the newest.
-    .sort((x, y) => Number(y.unread) - Number(x.unread) || y.at.localeCompare(x.at));
+  const data = useMemo(() => {
+    const notices = new Map(unread.map((notice) => [notice.id, notice]));
+    for (const page of inbox.history)
+      for (const notice of page)
+        if (!notices.has(notice.id)) notices.set(notice.id, notice);
+    return [...notices.values()];
+  }, [unread, inbox.history]);
+  const occurrences = useMemo(() => new Map(d.occurrences.map((row) => [row.id, row])), [d.occurrences]);
+  const habits = useMemo(() => new Map(d.habits.map((row) => [row.id, row])), [d.habits]);
+  const rewards = useMemo(() => new Map(d.rewards.map((row) => [row.id, row])), [d.rewards]);
   const subtitle = husband
     ? "What she’s done and what’s waiting on your verdict. Tap one to deal with it."
     : "New orders and reminders. Read them, then obey them.";
@@ -68,13 +59,13 @@ export function InboxScreen() {
   /** Items about his tasks and rewards (switched couples) open His rewards; the rest as before. */
   function routeFor(n: Notice, pending: boolean) {
     if (n.item_type === "habit") {
-      const occ = d.occurrences.find((o) => o.id === n.item_id);
-      const habit = d.habits.find((h) => h.id === (occ?.habit_id ?? n.item_id));
+      const occ = occurrences.get(n.item_id);
+      const habit = habits.get(occ?.habit_id ?? n.item_id);
       if (husbandId && habit?.assigned_to === husbandId)
         return occ && pending ? to(R.favours, { item: occ.id }) : R.favours;
     }
     if (n.item_type === "reward") {
-      const reward = d.rewards.find((r) => r.id === n.item_id);
+      const reward = rewards.get(n.item_id);
       if (husbandId && reward?.assigned_to === husbandId) return to(R.favours, { tab: "favours" });
     }
     // "Going to do it now" and its answer open the item itself.
@@ -87,11 +78,15 @@ export function InboxScreen() {
     return inboxRoute(n.item_type, pending, n.item_id);
   }
   return (
-    <FeedList<FeedItem>
-      status={d}
+    <FeedList<Notice>
+      status={{
+        ready: d.ready && inbox.ready,
+        error: d.error || inbox.error,
+        retry: async () => { await Promise.all([d.retry(), inbox.retry()]); },
+      }}
       loadingHeader={<Heading title={title} subtitle={subtitle} />}
       data={data}
-      keyExtractor={(x) => x.key}
+      keyExtractor={(x) => x.id}
       onRefresh={() => void pull.run(() => bm.refresh())}
       refreshing={pull.busy}
       contentContainerClassName="pt-3 px-5 pb-12 w-full max-w-2xl self-center gap-3"
@@ -107,29 +102,38 @@ export function InboxScreen() {
                 disabled={a.busy}
                 onPress={() =>
                   void a.run(async () => {
-                    await markSeen(unread);
-                    await seen();
+                    try {
+                      await markInboxSeen(rid, unread.map((notice) => notice.id));
+                    } finally {
+                      await seen();
+                    }
                   })
                 }
               />
             </View>
           )}
-          <ErrorBox message={d.error || bm.error || a.error} />
+          <ErrorBox message={d.error || inbox.error || bm.error || a.error} />
         </>
       }
       empty="All caught up. Suspiciously well-behaved."
-      footer={null}
-      renderItem={({ item: row }) => {
-        const item = row.notice;
+      footer={inbox.hasOlder ? (
+        <RowButton
+          icon="ChevronDown"
+          label={inbox.loadingOlder ? "Loading older notifications…" : "Load older notifications"}
+          disabled={inbox.loadingOlder}
+          onPress={() => void inbox.loadOlder()}
+        />
+      ) : null}
+      renderItem={({ item }) => {
         // Review requests point at an occurrence: answer it right here, or show it's done.
         const occurrence =
           item.item_type === "habit" && item.kind === "review_requested"
-            ? d.occurrences.find((o) => o.id === item.item_id)
+            ? occurrences.get(item.item_id)
             : undefined;
         const verdict = occurrence ? reviewOf(occurrence) : null;
         // Only whoever set the task judges it.
         const canReview = verdict === "pending" && occurrence?.assigned_to !== me;
-        const taskTitle = d.habits.find((h) => h.id === occurrence?.habit_id)?.title ?? item.title;
+        const taskTitle = (occurrence ? habits.get(occurrence.habit_id)?.title : undefined) ?? item.title;
         // An answered "going to do it now" no longer asks for an answer.
         const answered =
           item.kind === "initiate" && !!d.initiations.find((x) => x.id === item.item_id)?.answer;

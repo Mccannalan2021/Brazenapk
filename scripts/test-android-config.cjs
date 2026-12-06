@@ -29,6 +29,10 @@ try {
   assert.equal(production.android.googleServicesFile, "./google-services.json");
   assert.equal(production.extra.androidRemotePushEnabled, true);
   assert.equal(production.extra.androidRemotePushDisabled, undefined);
+  const cast = production.plugins.find((plugin) =>
+    Array.isArray(plugin) && plugin[0] === "react-native-google-cast"
+  );
+  assert.equal(cast?.[1].androidPlayServicesCastFrameworkVersion, "22.2.0");
 
   const dev = config("devapk");
   assert.equal(dev.android.package, "brazen.scott.dev");
@@ -49,7 +53,7 @@ try {
     () => config("devapk", invalidFile),
     /must include a Firebase client for brazen\.scott\.dev/
   );
-  console.log("Android production and isolated dev Firebase configuration checks passed.");
+  console.log("Android Cast and isolated dev Firebase configuration checks passed.");
 } finally {
   delete process.env.APP_VARIANT;
   delete process.env.BRAZEN_DEV_GOOGLE_SERVICES_FILE;

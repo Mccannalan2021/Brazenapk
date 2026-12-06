@@ -6,6 +6,8 @@ on:
       - App
     paths:
       - app.config.js
+      - metro.config.js
+      - plugins/**
       - package.json
       - yarn.lock
       - assets/images/brazen-heart-check.png
@@ -26,6 +28,7 @@ jobs:
     timeout-minutes: 45
     env:
       DRAFTBIT_GITHUB_APK_BUILD: '1'
+      EXPO_UPDATES_CHANNEL: preview
 
     steps:
       - name: Check out the app
@@ -77,15 +80,34 @@ jobs:
           EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
           EXPO_UPDATES_CHANNEL: preview
 
-      - name: Build APK
-        run: ./gradlew --no-daemon assembleDebug
+      - name: Build ARM64 beta APK
+        run: |
+          ./gradlew --no-daemon assembleRelease -PreactNativeArchitectures=arm64-v8a \
+            '-Pandroid.packagingOptions.excludes=lib/armeabi-v7a/**,lib/x86/**,lib/x86_64/**'
         working-directory: android
+        env:
+          CI: '1'
+          EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL }}
+          EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
+
+      - name: Verify embedded bundle and ABI
+        shell: bash
+        run: |
+          apk=android/app/build/outputs/apk/release/app-release.apk
+          unzip -Z1 "$apk" > apk-contents.txt
+          grep -qx 'assets/index.android.bundle' apk-contents.txt
+          grep -q '^lib/arm64-v8a/' apk-contents.txt
+          if grep -Eq '^lib/(armeabi-v7a|x86|x86_64)/' apk-contents.txt; then
+            echo "::error::The ARM64 APK includes a second CPU architecture."
+            exit 1
+          fi
+          cp "$apk" brazen-scott-arm64-v8a.apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: brazenmalice-android-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: brazen-scott-arm64-v8a
+          path: brazen-scott-arm64-v8a.apk
           if-no-files-found: error
           retention-days: 14
 
@@ -95,8 +117,9 @@ jobs:
           tag_name: android-beta-${{ github.run_number }}
           name: Brazen.Scott Android Beta ${{ github.run_number }}
           body: |
-            Installable Android debug build from the App branch.
-            This is a testing prerelease, not a Google Play production release.
+            Installable ARM64 Android beta from the App branch.
+            This prerelease runs in release mode and includes the JavaScript bundle.
+            For an emulator or a different CPU architecture, use a matching development build.
           draft: false
           prerelease: true
-          files: android/app/build/outputs/apk/debug/app-debug.apk
+          files: brazen-scott-arm64-v8a.apk

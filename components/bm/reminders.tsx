@@ -71,7 +71,7 @@ const blank: ReminderDraft = { title: "", details: "", time: "", repeat: "daily"
 
 export function RemindersScreen() {
   // Ideas read most of the app; the ledger says which locked reminders already paid today.
-  const r = useReminders([...PROMPT_SETS, "ledger"]);
+  const r = useReminders([...PROMPT_SETS, "reminderPayouts"]);
   // His tasks (set by her, on /favours) live apart from his reminders; she gets a link to them.
   const fav = useFavours();
   const params = useLocalSearchParams<{ add?: string }>();
@@ -1300,7 +1300,7 @@ export function ReminderKeeper() {
   const bm = useBM();
   // Only the data the linked rules in play need (records plus, say, tasks or the inbox).
   const r = useReminders();
-  const fav = useFavours();
+  const fav = useFavours({ keeper: true });
   const busy = useRef(new Set<string>()).current;
   const running = useRef(false);
   const role = bm.relationship?.role as "husband" | "wife" | undefined;

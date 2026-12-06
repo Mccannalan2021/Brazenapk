@@ -115,7 +115,7 @@ const stateOf = (o: Tables<"bm_habit_occurrences">): HisTaskState =>
  * His tasks and rewards. `totals` also reads his ledger for the "earned · spent" line. Nothing may
  * be written before `loaded`.
  */
-export function useFavours(opts: { totals?: boolean } = {}) {
+export function useFavours(opts: { totals?: boolean; keeper?: boolean } = {}) {
   const bm = useBM();
   const invalidate = useInvalidate();
   const me = bm.session?.user.id;
@@ -123,11 +123,9 @@ export function useFavours(opts: { totals?: boolean } = {}) {
   const husbandId = bm.relationship?.members.find((m) => m.role === "husband")?.user_id;
   const wifeId = bm.relationship?.members.find((m) => m.role === "wife")?.user_id;
   const isWife = !!me && me === wifeId;
-  // The records feed his linked tasks' auto rules.
-  const rec = useData("records");
-  const engine = useData(
-    ...((["tasks", "rewards", "balances", ...(opts.totals ? ["ledger"] : [])]) as SetName[]),
-  );
+  const engineSets: SetName[] = opts.keeper ? ["currentTasks"] : ["tasks", "rewards", "balances"];
+  if (opts.totals) engineSets.push("ledger");
+  const engine = useData(...engineSets);
   // Whatever wasn't asked for (or hasn't arrived) reads as empty, never undefined.
   const ed = snapshotOf(engine);
 
@@ -151,7 +149,7 @@ export function useFavours(opts: { totals?: boolean } = {}) {
       ...new Set(tasks.filter((t) => t.active).flatMap((t) => autoSets(t.auto))),
     ] as SetName[]),
   );
-  const data = snapshotOf(rec, engine, rules);
+  const data = snapshotOf(engine, rules);
   const hisCtx: ReminderCtx = {
     data,
     signals: data.signals,
@@ -164,11 +162,14 @@ export function useFavours(opts: { totals?: boolean } = {}) {
   };
   const today = dayKey(new Date());
   const live = (t: HisTask) => me === husbandId && autoDone(t.auto, hisCtx);
+  const todayOccurrences = new Map<string, (typeof ed.occurrences)[number]>();
+  for (const occurrence of ed.occurrences) {
+    if (!todayOccurrences.has(occurrence.habit_id) && dayKey(new Date(occurrence.due_at)) === today)
+      todayOccurrences.set(occurrence.habit_id, occurrence);
+  }
   const todayTasks: HisTaskItem[] = tasks.flatMap((t) => {
     if (!t.active) return [];
-    const occurrence =
-      ed.occurrences.find((o) => o.habit_id === t.id && dayKey(new Date(o.due_at)) === today) ??
-      null;
+    const occurrence = todayOccurrences.get(t.id);
     if (!occurrence) return [];
     const state = stateOf(occurrence);
     const open = state === "open" || state === "returned";
@@ -235,7 +236,7 @@ export function useFavours(opts: { totals?: boolean } = {}) {
         else spent -= l.amount;
       }
   }
-  const loaded = rec.ready && engine.ready && rules.ready;
+  const loaded = engine.ready && rules.ready;
 
   const ensure = (who: "wife" | "husband") => {
     if (!rid || !me) throw new Error("Sign in again to keep going.");
@@ -415,9 +416,9 @@ export function useFavours(opts: { totals?: boolean } = {}) {
     claim,
     give,
     loaded,
-    error: rec.error || engine.error || rules.error,
+    error: engine.error || rules.error,
     retry: async () => {
-      await Promise.all([rec.retry(), engine.retry(), rules.retry()]);
+      await Promise.all([engine.retry(), rules.retry()]);
     },
   };
 }

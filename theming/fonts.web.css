@@ -1,0 +1,35 @@
+@font-face {
+  font-family: "Inter_400Regular";
+  src: url("/fonts/Inter_400Regular.woff2") format("woff2");
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Inter_500Medium";
+  src: url("/fonts/Inter_500Medium.woff2") format("woff2");
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Inter_600SemiBold";
+  src: url("/fonts/Inter_600SemiBold.woff2") format("woff2");
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "PlayfairDisplay_600SemiBold";
+  src: url("/fonts/PlayfairDisplay_600SemiBold.woff2") format("woff2");
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "PlayfairDisplay_700Bold";
+  src: url("/fonts/PlayfairDisplay_700Bold.woff2") format("woff2");
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "PlayfairDisplay_700Bold_Italic";
+  src: url("/fonts/PlayfairDisplay_700Bold_Italic.woff2") format("woff2");
+  font-display: swap;
+}

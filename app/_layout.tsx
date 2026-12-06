@@ -15,19 +15,7 @@ import { useColorScheme } from "@/lib/useColorScheme";
 import { ThemeProvider, useTheme } from "@/theming/ThemeProvider";
 import darkTheme from "@/theming/themes/dark";
 import lightTheme from "@/theming/themes/light";
-import {
-  useFonts,
-  Inter_300Light,
-  Inter_400Regular,
-  Inter_500Medium,
-  Inter_600SemiBold,
-  Inter_700Bold,
-} from "@expo-google-fonts/inter";
-import {
-  PlayfairDisplay_600SemiBold,
-  PlayfairDisplay_700Bold,
-  PlayfairDisplay_700Bold_Italic,
-} from "@expo-google-fonts/playfair-display";
+import { useAppFonts } from "@/theming/useAppFonts";
 import { PortalHost } from "@rn-primitives/portal";
 import { WebPortalContext } from "@/components/WebPortalContext";
 
@@ -69,18 +57,8 @@ function RootContent() {
   const { theme, setTheme } = useTheme();
   const [isColorSchemeLoaded, setIsColorSchemeLoaded] = React.useState(false);
 
-  // Load bundled fonts in parallel, but do not hold the first screen behind font IO.
-  // React Native uses its fallback font briefly, then re-renders with the custom faces.
-  useFonts({
-    Inter_300Light,
-    Inter_400Regular,
-    Inter_500Medium,
-    Inter_600SemiBold,
-    Inter_700Bold,
-    PlayfairDisplay_600SemiBold,
-    PlayfairDisplay_700Bold,
-    PlayfairDisplay_700Bold_Italic,
-  });
+  // Native fonts load in parallel. Web loads the WOFF2 faces used on the current route.
+  useAppFonts();
   const navigationTheme: NavigationTheme = React.useMemo(() => {
     const navigationThemeBase = isDarkColorScheme ? NavigationDarkTheme : NavigationDefaultTheme;
     const baseColors = navigationThemeBase.colors;
@@ -175,7 +153,7 @@ function RootContent() {
             <PresenceBeacon />
             <ReminderKeeper />
             <DeadlineLockGuard />
-            <DeadlineAlarmKeeper />
+            {Platform.OS !== "web" ? <DeadlineAlarmKeeper /> : null}
             <PartnerGreeting />
             <UnreadBadge />
             {Platform.OS !== "web" ? <CastBridge /> : null}

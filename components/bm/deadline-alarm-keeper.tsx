@@ -1,9 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AppState, Platform } from "react-native";
+import { useQuery } from "@tanstack/react-query";
 import * as Notifications from "expo-notifications";
 import { useBM } from "~/lib/bm/provider";
 import { useData } from "~/lib/bm/data";
-import { loadCoupleSettings } from "~/lib/bm/couple-experience";
+import { coupleSettingsKey, loadCoupleSettings } from "~/lib/bm/couple-experience";
 
 function isQuiet(now: Date, start: string, end: string) {
   const parse = (v: string) => {
@@ -18,34 +19,43 @@ function isQuiet(now: Date, start: string, end: string) {
 
 export function DeadlineAlarmKeeper() {
   const bm = useBM();
-  const tasks = useData("tasks");
+  const tasks = useData("currentTasks");
   const uid = bm.session?.user.id ?? "";
   const rid = bm.relationship?.relationship_id ?? "";
   const [refreshTick, setRefreshTick] = useState(0);
+  const queue = useRef(Promise.resolve());
+  const settings = useQuery({
+    queryKey: coupleSettingsKey(rid, uid),
+    enabled: !!uid && !!rid,
+    queryFn: () => loadCoupleSettings(rid, uid),
+    staleTime: 60_000,
+    refetchInterval: 5 * 60_000,
+  });
 
   useEffect(() => {
-    const timer = setInterval(() => setRefreshTick((value) => value + 1), 60_000);
     const subscription = AppState.addEventListener("change", (state) => {
       if (state === "active") setRefreshTick((value) => value + 1);
     });
-    return () => { clearInterval(timer); subscription.remove(); };
+    return () => subscription.remove();
   }, []);
 
   useEffect(() => {
-    if (!uid || !rid || !tasks.ready || Platform.OS === "web") return;
+    if (!uid || !rid || !tasks.ready || settings.data === undefined) return;
+    const raw = settings.data;
+    const prefs = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : null;
     let alive = true;
-    void (async () => {
+    queue.current = queue.current.then(async () => {
       try {
-        const prefs = await loadCoupleSettings(rid, uid) as Record<string, unknown> | null;
         if (!alive) return;
         const scheduled = await Notifications.getAllScheduledNotificationsAsync();
+        if (!alive) return;
         const existingDeadlineNotices = scheduled.filter((n) => (n.content.data as Record<string, unknown> | undefined)?.kind === "deadline_warning");
         if (prefs?.deadlineWarningsEnabled === false) {
           await Promise.all(existingDeadlineNotices.map((n) => Notifications.cancelScheduledNotificationAsync(n.identifier)));
           return;
         }
         const warnings = Array.isArray(prefs?.deadlineWarnings)
-          ? (prefs!.deadlineWarnings as unknown[]).filter((n): n is number => typeof n === "number" && n >= 0 && n <= 1440)
+          ? prefs.deadlineWarnings.filter((n): n is number => typeof n === "number" && n >= 0 && n <= 1440)
           : [180, 120, 60, 0];
         const start = typeof prefs?.quietStart === "string" ? prefs.quietStart : "22:00";
         const end = typeof prefs?.quietEnd === "string" ? prefs.quietEnd : "07:00";
@@ -60,7 +70,7 @@ export function DeadlineAlarmKeeper() {
           });
         }
         const granted = (await Notifications.getPermissionsAsync()).status === "granted";
-        if (!granted) return;
+        if (!granted || !alive) return;
         const keys = new Set(existingDeadlineNotices.flatMap((n) => {
           const d = n.content.data as Record<string, unknown> | undefined;
           return d?.kind === "deadline_warning" ? [String(d.key)] : [];
@@ -79,6 +89,7 @@ export function DeadlineAlarmKeeper() {
             const key = occurrence.id + ":" + due + ":" + minutes;
             desiredKeys.add(key);
             if (keys.has(key)) continue;
+            if (!alive) return;
             await Notifications.scheduleNotificationAsync({
               content: {
                 title: minutes === 0 ? "Deadline reached" : "Deadline approaching",
@@ -92,6 +103,7 @@ export function DeadlineAlarmKeeper() {
             });
           }
         }
+        if (!alive) return;
         await Promise.all(existingDeadlineNotices.filter((n) => {
           const data = n.content.data as Record<string, unknown> | undefined;
           return !desiredKeys.has(String(data?.key ?? ""));
@@ -99,9 +111,9 @@ export function DeadlineAlarmKeeper() {
       } catch {
         // Reminders are best-effort; the task list remains available if OS permissions are off.
       }
-    })();
+    });
     return () => { alive = false; };
-  }, [uid, rid, tasks.ready, tasks.habits, tasks.occurrences, refreshTick]);
+  }, [uid, rid, tasks.ready, tasks.habits, tasks.occurrences, settings.data, refreshTick]);
 
   return null;
 }

@@ -103,7 +103,7 @@ export function SubmissionView({
   title: string;
 }) {
   const bm = useBM();
-  const d = useData("records");
+  const d = useData("submissionRecords");
   const her = wifeTitle(bm.relationship);
   const his = husbandTitle(bm.relationship);
   const herTask = bm.relationship?.members.find((m) => m.role === "wife")?.user_id === occurrence.assigned_to;

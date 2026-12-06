@@ -26,7 +26,7 @@ import { husbandTitle, wifeTitle } from "~/lib/bm/titles";
 import { R, to } from "~/lib/bm/routes";
 import { liveBucket, rowDeadline, tierLabel } from "~/lib/bm/demands";
 import { DeadlineMeta, deadlineText } from "./countdown";
-import { actorName, describeEvent, tidyActivity } from "./diary";
+import { actorName, describeEvent, isNoteEvent, tidyActivity } from "./diary";
 
 /** One row of rpc('bm_task_list') (contract B4). */
 type TaskRow = {
@@ -46,15 +46,30 @@ const BUCKET: Record<string, string> = { overdue: "Overdue", today: "Today", pen
 
 /** Sorts by his Today order (bm_flow_status().today_order holds habit ids); unlisted ones keep server order. */
 function ordered(rows: TaskRow[], order: string[]) {
-  const rank = (t: TaskRow) => {
-    const i = order.indexOf(t.habit_id);
-    const j = order.indexOf(t.occurrence_id);
-    return i >= 0 ? i : j >= 0 ? j : order.length;
-  };
+  const ranks = new Map<string, number>();
+  order.forEach((id, i) => {
+    if (!ranks.has(id)) ranks.set(id, i);
+  });
+  const rank = (t: TaskRow) => ranks.get(t.habit_id) ?? ranks.get(t.occurrence_id) ?? order.length;
   return rows
     .map((t, i) => ({ t, i }))
     .sort((a, b) => rank(a.t) - rank(b.t) || a.i - b.i)
     .map((x) => x.t);
+}
+
+let tryLairFilterAfter = 0;
+
+async function readTodayDemands(scope: "hers" | "mine") {
+  if (Date.now() >= tryLairFilterAfter) {
+    const result = await supabase.rpc("bm_task_list", { scope, filter: "lair" });
+    if (result.error?.code !== "22023" || result.error.message !== "Unknown list") {
+      return (assertResult(result) ?? []) as unknown as TaskRow[];
+    }
+    // Older backends use the same bucket rules through the general task list.
+    tryLairFilterAfter = Date.now() + 10 * 60_000;
+  }
+  return (assertResult(await supabase.rpc("bm_task_list", { scope, filter: "all" })) ??
+    []) as unknown as TaskRow[];
 }
 
 /**
@@ -70,15 +85,13 @@ export function TodayDemands() {
   const his = husbandTitle(bm.relationship);
   const flow = useData("flow");
   const [sorting, setSorting] = useState(false);
-  const poll = usePoll(30000);
+  const scope = husband ? "hers" : "mine";
+  const poll = usePoll(60_000);
   const q = useQuery({
-    queryKey: dataKey(uid, rid, "taskList:" + (husband ? "hers" : "mine") + ":all"),
+    queryKey: [...dataKey(uid, rid, "lairTaskList"), scope],
     enabled: !!uid && !!rid,
     refetchInterval: poll,
-    queryFn: async () =>
-      (assertResult(
-        await supabase.rpc("bm_task_list", { scope: husband ? "hers" : "mine", filter: "all" }),
-      ) ?? []) as unknown as TaskRow[],
+    queryFn: () => readTodayDemands(scope),
   });
   // Demands only: her little tasks live on the Tasks tab, never under "demands today".
   const rows = ordered(
@@ -229,14 +242,17 @@ function OrderSheet({ rows, onClose, her }: { rows: TaskRow[]; onClose: () => vo
 /** His Lair: what she did most recently (her activity, newest first; contract B7 "her latest reports"). */
 export function HerLatest() {
   const bm = useBM();
-  const d = useData("activity", "records");
+  const d = useData("activity");
   const her = wifeTitle(bm.relationship);
   const wifeId = bm.relationship?.members.find((m) => m.role === "wife")?.user_id;
-  if (!d.ready) return <Loading error={d.error} onRetry={d.retry} rows={1} />;
-  const events = tidyActivity(
-    d.activity.filter((e) => e.actor_id === wifeId),
-    d.notes,
-  ).slice(0, 4);
+  const activity = d.activity.filter((e) => e.actor_id === wifeId);
+  const records = useData(...(activity.some(isNoteEvent) ? ["records" as const] : []));
+  if (!d.ready || !records.ready)
+    return <Loading error={d.error || records.error} onRetry={async () => {
+      await Promise.all([d.retry(), records.retry()]);
+    }} rows={1} />;
+  const notes = records.notes ?? [];
+  const events = tidyActivity(activity, notes).slice(0, 4);
   return (
     <Section
       title={her + "’s latest"}
@@ -249,7 +265,7 @@ export function HerLatest() {
               event.payload && typeof event.payload === "object" && !Array.isArray(event.payload)
                 ? event.payload
                 : {};
-            const e = describeEvent(event, typeof payload.title === "string" ? payload.title : "", d.notes);
+            const e = describeEvent(event, typeof payload.title === "string" ? payload.title : "", notes);
             return (
               <View key={event.id} className="flex-row items-center gap-3 px-4 py-3">
                 <LucideIcon name={e.icon} className="h-4 w-4 text-secondary-foreground" />

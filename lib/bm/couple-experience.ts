@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "../bm-database";
 import { assertResult, supabase } from "./client";
+import { dataKey, queryClient } from "./query";
 
 type FeatureDatabase = Omit<Database, "public"> & {
   public: Omit<Database["public"], "Tables" | "Functions"> & {
@@ -26,6 +27,8 @@ type FeatureDatabase = Omit<Database, "public"> & {
 };
 export const experienceClient = supabase as unknown as SupabaseClient<FeatureDatabase>;
 
+export const coupleSettingsKey = (rid: string, uid: string) => dataKey(uid, rid, "coupleSettings");
+
 export async function loadCoupleSettings(relationshipId: string, userId: string) {
   const row = assertResult(await experienceClient.from("bm_couple_preferences")
     .select("settings").eq("relationship_id", relationshipId).eq("user_id", userId).maybeSingle());
@@ -37,6 +40,7 @@ export async function saveCoupleSettings(relationshipId: string, userId: string,
     p_user_id: userId,
     p_settings: settings,
   }));
+  void queryClient.invalidateQueries({ queryKey: coupleSettingsKey(relationshipId, userId) });
 }
 export async function uploadVoiceSample(relationshipId: string, userId: string, path: string, bytes: ArrayBuffer, mimeType: string) {
   const { error } = await experienceClient.storage.from("bm-voice-samples").upload(path, bytes, {

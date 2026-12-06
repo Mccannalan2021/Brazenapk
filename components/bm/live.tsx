@@ -15,7 +15,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Image } from "expo-image";
 import { VideoView, useVideoPlayer } from "expo-video";
-import { CastButton } from "react-native-google-cast";
+import { CastButton } from "./cast-button";
 import { selectCastMedia } from "~/lib/bm/cast";
 import { router, useFocusEffect, useIsFocused } from "expo-router";
 import { Input } from "~/components/ui/input";

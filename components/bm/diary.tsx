@@ -435,7 +435,7 @@ const DIARY_NOTE_TYPES = new Set([
   "permission-report",
   UNLOCK_NOTE,
 ]);
-const isNoteEvent = (a: Activity) => a.item_type === "note" || a.event_type.startsWith("note");
+export const isNoteEvent = (a: Activity) => a.item_type === "note" || a.event_type.startsWith("note");
 /**
  * Latest notes seen by these helpers, so a caller that doesn't pass notes to tidyActivity still
  * hides internal records once describeEvent has run (pass `notes` to be exact on first render).

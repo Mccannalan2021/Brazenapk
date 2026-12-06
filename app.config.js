@@ -110,8 +110,12 @@ module.exports = {
     ["expo-build-properties", { android: { usesCleartextTraffic: false } }],
     "./plugins/withIntifaceLoopback",
     withMediaRouterCompatibility,
-    ["react-native-google-cast", { receiverAppId: "CC1AD845" }],
-    ["expo-router", {}]
+    ["react-native-google-cast", {
+      receiverAppId: "CC1AD845",
+      // Newer Cast releases require newer Kotlin metadata than this Expo runtime supports.
+      androidPlayServicesCastFrameworkVersion: "22.2.0",
+    }],
+    ["expo-router", { asyncRoutes: { web: "production", default: false } }]
   ],
   scheme: isDevApk ? ["brazenmalice-dev", "brazenmalice", "brazenmallice"] : ["brazenmalice", "brazenmallice"],
   owner: "almc00039s-team",

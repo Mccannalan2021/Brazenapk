@@ -4,8 +4,9 @@ import { assertResult, errorMessage, supabase } from "./client";
 import type { Database, Tables } from "../bm-database";
 import { useBM } from "./provider";
 import type { Note } from "./records";
-import { dataKey, queryClient, readRecordsFor } from "./query";
+import { dataSetKey, queryClient, readRecordsFor } from "./query";
 import { usePoll } from "./poll";
+import { dayKey } from "./calendar";
 
 /**
  * Scoped server state (contract A5): every screen asks for the data sets it shows with
@@ -99,6 +100,7 @@ export type Snapshot = {
   /** The newest 30 diary events. */
   activity: Tables<"bm_activity">[];
   ledger: Tables<"bm_points_ledger">[];
+  reminderPayouts: { idempotency_key: string }[];
   /** Her Pet Tokens history (switched couples), oldest first. */
   tokens: Tables<"bm_pet_token_ledger">[];
   /** Her pet from the server (switched couples). */
@@ -126,11 +128,17 @@ export type Snapshot = {
 /** Data sets and the snapshot fields each one fills. */
 export const SETS = {
   tasks: ["habits", "occurrences"],
+  currentTasks: ["habits", "occurrences"],
   rewards: ["rewards", "claims"],
   penance: ["punishments", "completions"],
   records: ["notes", "loveNotes"],
+  lairRecords: ["notes"],
+  submissionRecords: ["notes"],
+  reminderRecords: ["notes"],
+  ruleRecords: ["notes"],
   activity: ["activity"],
   ledger: ["ledger"],
+  reminderPayouts: ["reminderPayouts"],
   tokens: ["tokens"],
   pet: ["pet"],
   flow: ["flow"],
@@ -158,6 +166,7 @@ export const EMPTY_SNAPSHOT: Snapshot = {
   loveNotes: [],
   activity: [],
   ledger: [],
+  reminderPayouts: [],
   tokens: [],
   pet: null,
   flow: null,
@@ -184,20 +193,16 @@ export function snapshotOf(...parts: Partial<Snapshot>[]): Snapshot {
 
 type TableName = keyof Database["public"]["Tables"];
 /** A whole relationship collection, read in bounded pages. */
-async function allRows<N extends TableName>(table: N, rid: string, order = "id") {
+async function allRows<N extends TableName>(table: N, rid: string, order = "id", filter?: string) {
   const all: Tables<N>[] = [];
   // PostgREST's default maximum is 1,000 rows. Fetching the largest safe page halves
   // round trips for larger collections such as habit occurrences and inbox notifications.
   const pageSize = 1000;
   for (let offset = 0; ; offset += pageSize) {
-    const page = assertResult(
-      await supabase
-        .from(table)
-        .select("*")
-        .filter("relationship_id", "eq", rid)
-        .order(order)
-        .range(offset, offset + pageSize - 1),
-    ) as unknown as Tables<N>[];
+    let query = supabase.from(table).select("*").filter("relationship_id", "eq", rid).order(order);
+    if (order !== "id") query = query.order("id");
+    if (filter) query = query.or(filter);
+    const page = assertResult(await query.range(offset, offset + pageSize - 1)) as unknown as Tables<N>[];
     all.push(...page);
     if (page.length < pageSize) return all;
   }
@@ -320,16 +325,24 @@ function parseNeeds(v: unknown): NeedsRow[] {
 }
 
 type Who = { uid: string; rid: string };
+
+async function readTasks(rid: string, currentOnly = false) {
+  const start = new Date();
+  start.setHours(0, 0, 0, 0);
+  // Keep future and overdue open tasks, today's tasks, and any past review still pending.
+  const filter = currentOnly
+    ? `completed_at.is.null,due_at.gte.${start.toISOString()},review_status.in.(pending,returned)`
+    : undefined;
+  const [habits, occurrences] = await Promise.all([
+    allRows("bm_habits", rid),
+    refreshHabitSchedule(rid).then(() => allRows("bm_habit_occurrences", rid, "id", filter)),
+  ]);
+  return { habits, occurrences };
+}
+
 const FETCH: { [K in SetName]: (w: Who) => Promise<Pick<Snapshot, FieldOf<K>>> } = {
-  tasks: async ({ rid }) => {
-    // Schedule refresh is rate-limited; task rows themselves are still polled normally.
-    await refreshHabitSchedule(rid);
-    const [habits, occurrences] = await Promise.all([
-      allRows("bm_habits", rid),
-      allRows("bm_habit_occurrences", rid),
-    ]);
-    return { habits, occurrences };
-  },
+  tasks: ({ rid }) => readTasks(rid),
+  currentTasks: ({ rid }) => readTasks(rid, true),
   rewards: async ({ rid }) => {
     const [rewards, claims] = await Promise.all([
       allRows("bm_rewards", rid),
@@ -344,7 +357,11 @@ const FETCH: { [K in SetName]: (w: Who) => Promise<Pick<Snapshot, FieldOf<K>>> }
     ]);
     return { punishments, completions };
   },
-  records: ({ uid, rid }) => readRecordsFor(uid, rid),
+  records: ({ uid, rid }) => readRecordsFor(uid, rid, "records"),
+  lairRecords: ({ uid, rid }) => readRecordsFor(uid, rid, "lairRecords"),
+  submissionRecords: ({ uid, rid }) => readRecordsFor(uid, rid, "submissionRecords"),
+  reminderRecords: ({ uid, rid }) => readRecordsFor(uid, rid, "reminderRecords"),
+  ruleRecords: ({ uid, rid }) => readRecordsFor(uid, rid, "ruleRecords"),
   activity: async ({ rid }) => ({
     activity:
       assertResult(
@@ -358,6 +375,19 @@ const FETCH: { [K in SetName]: (w: Who) => Promise<Pick<Snapshot, FieldOf<K>>> }
       ) ?? [],
   }),
   ledger: async ({ rid }) => ({ ledger: await allRows("bm_points_ledger", rid) }),
+  reminderPayouts: async ({ rid }) => {
+    const key = "reminder:%:" + dayKey(new Date());
+    const [points, tokens] = await Promise.all([
+      supabase.from("bm_points_ledger").select("idempotency_key")
+        .eq("relationship_id", rid).like("idempotency_key", key),
+      supabase.from("bm_pet_token_ledger").select("idempotency_key")
+        .eq("relationship_id", rid).like("idempotency_key", key),
+    ]);
+    const payouts = [...(assertResult(points) ?? []), ...(assertResult(tokens) ?? [])];
+    return { reminderPayouts: payouts.flatMap((row) =>
+      row.idempotency_key ? [{ idempotency_key: row.idempotency_key }] : [],
+    ) };
+  },
   tokens: async ({ rid }) => ({ tokens: await allRows("bm_pet_token_ledger", rid) }),
   pet: async () => ({ pet: parsePetStatus(assertResult(await supabase.rpc("bm_pet_status"))) }),
   flow: async () => ({ flow: parseFlow(assertResult(await supabase.rpc("bm_flow_status"))) }),
@@ -488,7 +518,7 @@ export function useData<K extends SetName>(...sets: K[]): Data<K> {
     for (const set of sets)
       void qc.refetchQueries(
         {
-          queryKey: dataKey(uid, rid, set),
+          queryKey: dataSetKey(uid, rid, set),
           exact: true,
           predicate: (q) => q.state.isInvalidated || q.state.dataUpdatedAt < old,
         },
@@ -515,7 +545,7 @@ export function useData<K extends SetName>(...sets: K[]): Data<K> {
   );
   const result = useQueries({
     queries: sets.map((set) => ({
-      queryKey: dataKey(uid, rid, set),
+      queryKey: dataSetKey(uid, rid, set),
       queryFn: () => FETCH[set]({ uid, rid }),
       enabled,
       refetchInterval: poll,
@@ -525,7 +555,7 @@ export function useData<K extends SetName>(...sets: K[]): Data<K> {
   const retry = useCallback(
     async () => {
       await Promise.all(
-        sets.map((set) => qc.refetchQueries({ queryKey: dataKey(uid, rid, set), exact: true })),
+        sets.map((set) => qc.refetchQueries({ queryKey: dataSetKey(uid, rid, set), exact: true })),
       );
     },
     [qc, uid, rid, sig],
@@ -537,7 +567,7 @@ export function useData<K extends SetName>(...sets: K[]): Data<K> {
 export async function invalidate(uid: string | undefined, rid: string | undefined, sets: SetName[]) {
   if (!uid || !rid) return;
   await Promise.all(
-    sets.map((set) => queryClient.invalidateQueries({ queryKey: dataKey(uid, rid, set) })),
+    sets.map((set) => queryClient.invalidateQueries({ queryKey: dataSetKey(uid, rid, set) })),
   );
 }
 
