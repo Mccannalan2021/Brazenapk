@@ -42,7 +42,14 @@ jobs:
       - name: Validate native dependencies
         working-directory: android
         run: |
-          ./gradlew --no-daemon :app:dependencyInsight --dependency androidx.mediarouter:mediarouter --configuration debugRuntimeClasspath
+          set -euo pipefail
+          ./gradlew --no-daemon :app:dependencyInsight --dependency com.google.android.gms:play-services-cast-framework --configuration debugRuntimeClasspath | tee /tmp/brazen-cast-deps.txt
+          grep -Eq '^com.google.android.gms:play-services-cast-framework:22\.3\.1([[:space:]]|$)' /tmp/brazen-cast-deps.txt
+          ./gradlew --no-daemon :app:dependencyInsight --dependency androidx.mediarouter:mediarouter --configuration debugRuntimeClasspath | tee /tmp/brazen-router-deps.txt
+          if grep -Eq '^androidx.mediarouter:mediarouter:1\.9\.0-beta01([[:space:]]|$)' /tmp/brazen-router-deps.txt; then
+            echo "::error::Incompatible MediaRouter version remains resolved"
+            exit 1
+          fi
           ./gradlew --no-daemon :app:checkDebugAarMetadata
       - name: Compile validation APK (not distributed)
         working-directory: android

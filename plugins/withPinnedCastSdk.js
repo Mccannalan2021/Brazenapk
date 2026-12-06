@@ -6,10 +6,34 @@
 const { withProjectBuildGradle } = require("@expo/config-plugins");
 
 const marker = "// BRAZEN_PINNED_CAST_SDK";
-const pin = marker + "\nrootProject.ext.set('castFrameworkVersion', '22.3.1')\n";
+const endMarker = "// END_BRAZEN_PINNED_CAST_SDK";
+const version = "22.3.1";
+// The Cast config plugin also declares an app-level dynamic dependency.
+// The root extension alone cannot override Gradle conflict resolution.
+const pin = [
+  marker,
+  "rootProject.ext.set('castFrameworkVersion', '" + version + "')",
+  "allprojects {",
+  "    configurations.configureEach {",
+  "        resolutionStrategy.force 'com.google.android.gms:play-services-cast-framework:" + version + "'",
+  "    }",
+  "}",
+  endMarker,
+  "",
+].join("\n");
 
 function pinCastSdk(contents) {
-  if (contents.includes(marker)) return contents;
+  const start = contents.indexOf(marker);
+  if (start >= 0) {
+    const end = contents.indexOf(endMarker, start);
+    if (end >= 0) {
+      return contents.slice(0, start) + pin + contents.slice(end + endMarker.length).replace(/^\r?\n/, "");
+    }
+    // Upgrade the original one-line pin without deleting unrelated Gradle code.
+    const legacy = marker + "\nrootProject.ext.set('castFrameworkVersion', '22.3.1')\n";
+    if (!contents.includes(legacy)) throw new Error("Unexpected existing Cast SDK pin");
+    return contents.replace(legacy, pin);
+  }
   return contents.trimEnd() + "\n\n" + pin;
 }
 
