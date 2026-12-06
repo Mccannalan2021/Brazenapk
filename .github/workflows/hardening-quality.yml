@@ -48,6 +48,7 @@ jobs:
           node scripts/test-android-config.cjs
           node scripts/test-stability-regressions.cjs
           node scripts/test-performance.cjs
+          node scripts/test-mcp-create.cjs
 
       - name: TypeScript
         run: yarn typecheck
