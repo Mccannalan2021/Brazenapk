@@ -32,6 +32,10 @@ try {
 
   const dev = config("devapk");
   assert.equal(dev.android.package, "brazen.scott.dev");
+  assert.deepEqual(dev.scheme, ["brazenmalice-dev"]);
+  assert.equal(require("../eas.json").build.devapk.environment, "development");
+  assert.equal(require("../eas.json").build.devapk.channel, "devapk");
+  assert.ok(dev.plugins.includes("./plugins/withPinnedCastSdk"));
   assert.equal(dev.android.googleServicesFile, undefined);
   assert.equal(dev.extra.androidRemotePushEnabled, false);
   assert.equal(dev.extra.androidRemotePushDisabled, true);

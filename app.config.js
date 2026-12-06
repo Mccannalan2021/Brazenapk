@@ -26,7 +26,7 @@ module.exports = {
     },
     ...(googleServicesFile ? { googleServicesFile } : {}),
     package: isDevApk ? devAndroidPackage : "brazen.scott",
-    versionCode: 131,
+    versionCode: 132,
     allowBackup: false,
     permissions: [
       "android.permission.BLUETOOTH",
@@ -45,7 +45,7 @@ module.exports = {
   ios: {
     supportsTablet: true,
     bundleIdentifier: isDevApk ? "brazen.scott.dev" : "brazen.scott",
-    buildNumber: "131",
+    buildNumber: "132",
     usesAppleSignIn: false,
     requireFullScreen: false,
     associatedDomains: undefined,
@@ -96,14 +96,15 @@ module.exports = {
     ["expo-build-properties", { android: { usesCleartextTraffic: false } }],
     "./plugins/withIntifaceLoopback",
     ["react-native-google-cast", { receiverAppId: "CC1AD845" }],
+    "./plugins/withPinnedCastSdk",
     ["expo-router", {}]
   ],
-  scheme: isDevApk ? ["brazenmalice-dev", "brazenmalice", "brazenmallice"] : ["brazenmalice", "brazenmallice"],
+  scheme: isDevApk ? ["brazenmalice-dev"] : ["brazenmalice", "brazenmallice"],
   owner: "almc00039s-team",
   slug: "alan-man",
   splash: { image: "./assets/images/splash.png", resizeMode: "cover", backgroundColor: "#0D0507" },
   userInterfaceStyle: "automatic",
-  version: "6.0.55",
+  version: "6.0.56",
   updates: {
     url: "https://u.expo.dev/5f85ad4f-0842-4cb5-8f81-248a4c0fcab6",
     checkAutomatically: "ON_LOAD",

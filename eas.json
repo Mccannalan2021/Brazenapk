@@ -38,7 +38,7 @@
         "buildType": "apk"
       },
       "channel": "devapk",
-      "environment": "preview",
+      "environment": "development",
       "env": {
         "APP_VARIANT": "devapk"
       }

@@ -27,7 +27,7 @@ function suggestedIndex() {
 
 export function GuidedExperiences() {
   const [selected, setSelected] = useState(suggestedIndex);
-  const [minutes, setMinutes] = useState<number>(experiences[selected].minutes);
+  const [minutes, setMinutes] = useState<number>(() => experiences[selected]?.minutes ?? 30);
   const [timed, setTimed] = useState(true);
   const [random, setRandom] = useState(true);
   const [guide, setGuide] = useState<GuideStyle>("Gentle");
@@ -95,6 +95,8 @@ export function GuidedExperiences() {
         }
         resetReady();
         setPhase("paused");
+      } else if (state !== "active" && phase === "setup") {
+        resetReady();
       }
     });
     return () => sub.remove();
@@ -220,7 +222,7 @@ export function GuidedExperiences() {
             <Hint>Play a short piece of music to confirm your chosen output before beginning. Live Play cannot currently detect which speaker is connected. Check who can hear the audio before sharing private content.</Hint>
           </View>
           <Text style={{ color: "#FFF0F3" }}>Music</Text>
-          <View className="flex-row flex-wrap gap-2">{music.map((m, i) => chip(m.name, musicChoice === i, () => setMusicChoice(i)))}</View>
+          <View className="flex-row flex-wrap gap-2">{music.map((m, i) => chip(m.name, musicChoice === i, () => { setMusicChoice(i); resetReady(); }))}</View>
           <Action secondary label="Open music service" onPress={() => void openMusic()} />
           {error ? <Text style={{ color: "#F4B9CC" }}>{error}</Text> : null}
           <Hint>Start your own playlist in the music app. Playback is not controlled by Live Play.</Hint>
@@ -238,7 +240,7 @@ export function GuidedExperiences() {
           {phase === "active" ? <>
             <Text style={{ color: "#F4B9CC" }}>{guide === "Gentle" ? "If you both feel like it…" : guide === "Playful" ? "A little challenge for two!" : "Your next optional prompt:"}</Text>
             <Text className="text-h5" style={{ color: "#FFF0F3" }}>{preset.cues[cue]}</Text>
-            <Action secondary label="Skip / next prompt" onPress={nextCue} />
+            <Action secondary label="Skip / next prompt" disabled={preset.cues.length <= 1} onPress={nextCue} />
             <Action secondary label="Pause and check in" onPress={pause} />
           </> : <>
             <Text style={{ color: "#FFF0F3" }}>Paused. Check in together before continuing.</Text>

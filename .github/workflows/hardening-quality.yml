@@ -43,6 +43,11 @@ jobs:
       - name: Install dependencies
         run: yarn install --no-immutable
 
+      - name: Android configuration and regression guards
+        run: |
+          node scripts/test-android-config.cjs
+          node scripts/test-stability-regressions.cjs
+
       - name: TypeScript
         run: yarn typecheck
 

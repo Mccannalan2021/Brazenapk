@@ -25,9 +25,9 @@ if (Platform.OS !== "web") {
   // While the app is open the inbox refreshes itself: update the list and badge, no banner over the screen.
   Notifications.setNotificationHandler({
     handleNotification: async () => ({
-      shouldShowBanner: true,
+      shouldShowBanner: false,
       shouldShowList: true,
-      shouldPlaySound: true,
+      shouldPlaySound: false,
       shouldSetBadge: true,
     }),
   });
@@ -37,6 +37,11 @@ async function deviceToken(ask: boolean): Promise<string | null> {
   if (androidRemotePushDisabled && ask)
     throw new Error("Phone push notifications are not configured for this Android test build.");
   if (!pushSupported) return null;
+  if (Platform.OS === "android")
+    await Notifications.setNotificationChannelAsync("default", {
+      name: "Private updates",
+      importance: Notifications.AndroidImportance.HIGH,
+    });
   let { status } = await Notifications.getPermissionsAsync();
   if (status !== "granted" && ask) status = (await Notifications.requestPermissionsAsync()).status;
   if (status !== "granted") {
@@ -45,11 +50,6 @@ async function deviceToken(ask: boolean): Promise<string | null> {
       "Notifications are off for Scott.AI. Turn them on in your phone’s Settings → Notifications → Scott.AI, then try again.",
     );
   }
-  if (Platform.OS === "android")
-    await Notifications.setNotificationChannelAsync("default", {
-      name: "Private updates",
-      importance: Notifications.AndroidImportance.HIGH,
-    });
   const projectId = Constants?.expoConfig?.extra?.eas?.projectId ?? Constants?.easConfig?.projectId;
   if (!projectId)
     throw new Error("Push isn’t set up in this build yet. Publish a new app build and try again.");
