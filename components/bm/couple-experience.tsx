@@ -7,7 +7,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { randomUUID } from "expo-crypto";
 import { Page, Heading, Text, Card, Section, Hint, ErrorBox, Action, Eyebrow } from "./ui";
 import { useBM } from "~/lib/bm/provider";
-import { createVoiceProfile, deleteOwnVoiceProfile, generateDeadlineCode, loadCoupleSettings, saveCoupleSettings, uploadVoiceSample } from "~/lib/bm/couple-experience";
+import { createVoiceProfile, deleteOwnVoiceProfile, generateDeadlineCode, loadCoupleSettings, manuallyLockPartnerApp, saveCoupleSettings, uploadVoiceSample } from "~/lib/bm/couple-experience";
 
 const STAGES = [
   { id: "romantic_build_up", label: "Romantic build-up and flirting", group: "Build-up" },
@@ -68,6 +68,7 @@ export function CoupleExperienceScreen() {
   const [saved, setSaved] = useState(false);
   const [deadlineCode, setDeadlineCode] = useState("");
   const [codeBusy, setCodeBusy] = useState(false);
+  const [manualLockBusy, setManualLockBusy] = useState(false);
   const [voiceCloneConsent, setVoiceCloneConsent] = useState(false);
   const [voiceStatus, setVoiceStatus] = useState("");
   const [voiceDeleteBusy, setVoiceDeleteBusy] = useState(false);
@@ -151,6 +152,16 @@ export function CoupleExperienceScreen() {
     finally { setVoiceDeleteBusy(false); }
   };
 
+  const manuallyLock = async () => {
+    setManualLockBusy(true); setError("");
+    try {
+      await manuallyLockPartnerApp();
+      Alert.alert("App lockdown activated", "The partner app will show its full-screen keypad the next time it checks in. The phone itself is not locked.");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not activate app lockdown.");
+    } finally { setManualLockBusy(false); }
+  };
+
   const createUnlockCode = async () => {
     setCodeBusy(true); setError(""); setDeadlineCode("");
     try { const code = await generateDeadlineCode(); if (!code) throw new Error("No active deadline lock was found."); setDeadlineCode(code); }
@@ -223,7 +234,10 @@ export function CoupleExperienceScreen() {
                 <TextInput value={settings.quietEnd} onChangeText={(v) => update("quietEnd", v)} placeholder="07:00" className="flex-1 rounded-xl border border-border bg-background px-3 py-2 text-foreground" />
               </View>
               <Hint>The husband’s one-time code expires after five minutes. The locked partner always has an independent emergency exit. Both partners must enable the keypad setting on their own accounts.</Hint>
-              {role === "husband" ? <Action label={codeBusy ? "Generating…" : "Generate wife's one-time unlock code"} icon="KeyRound" secondary disabled={codeBusy || !settings.deadlineLockEnabled} onPress={() => void createUnlockCode()} /> : null}
+              {role === "husband" ? <>
+                <Action label={manualLockBusy ? "Activating…" : "Manually lock partner app now"} icon="Lock" danger disabled={manualLockBusy || !settings.deadlineLockEnabled} onPress={() => void manuallyLock()} />
+                <Action label={codeBusy ? "Generating…" : "Generate wife's one-time unlock code"} icon="KeyRound" secondary disabled={codeBusy || !settings.deadlineLockEnabled} onPress={() => void createUnlockCode()} />
+              </> : null}
               {deadlineCode ? <View className="items-center gap-2 rounded-2xl border border-primary/40 bg-background p-4"><Eyebrow>ONE-TIME CODE · 5 MINUTES</Eyebrow><Text className="text-h1 tracking-[8px]">{deadlineCode}</Text><Text className="text-caption text-muted-foreground">Share this privately with your partner. It works once and then expires.</Text></View> : null}
             </Card>
           </Section>
