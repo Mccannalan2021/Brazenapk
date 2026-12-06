@@ -8,6 +8,13 @@ export type Update = { date: string; items: string[] };
 
 export const UPDATES: Update[] = [
   {
+    date: "2026-12-05",
+    items: [
+      "The development app checks for compatible updates at launch and downloads them when you return to the app, without interrupting your active session.",
+      "What's new now shows the installed app version, build, runtime, update channel, update ID and recent local function activity.",
+    ],
+  },
+  {
     date: "2026-12-04",
     items: [
       "Live now uses lighter background refreshes, appends only new chat events, and pauses fallback polling when the app is in the background.",
