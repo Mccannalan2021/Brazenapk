@@ -40,6 +40,27 @@ export type Diagnostics = {
   routes: RouteVisit[];
 };
 
+export type FunctionActivity = { name: string; at: string; status: number; durationMs: number };
+const functionActivity: FunctionActivity[] = [];
+export function recentFunctionActivity(): FunctionActivity[] {
+  return functionActivity.map((entry) => ({ ...entry }));
+}
+function noteFunctionActivity(url: string, status: number, startedAt: number) {
+  // Only a single function/RPC slug; never request arguments, tokens, IDs or content.
+  try {
+    const parsed = new URL(url);
+    const match = parsed.pathname.match(/^\/(?:functions\/v1|rest\/v1\/rpc)\/([a-zA-Z][a-zA-Z0-9_-]{0,79})\/?$/);
+    if (!match) return;
+    functionActivity.push({
+      name: match[1], at: new Date().toISOString(), status,
+      durationMs: Math.max(0, Date.now() - startedAt),
+    });
+    if (functionActivity.length > 50) functionActivity.shift();
+  } catch {
+    // Diagnostic bookkeeping must not affect requests.
+  }
+}
+
 const MAX_RECENT = 20;
 const MAX_ROUTES = 10;
 
@@ -153,12 +174,15 @@ export const recordingFetch: typeof fetch = async (input, init) => {
   } catch {
     // Never let bookkeeping break a request.
   }
+  const startedAt = Date.now();
   try {
     const response = await globalThis.fetch(input, init);
+    noteFunctionActivity(url, response.status, startedAt);
     if (!response.ok) recordRequest(method, url, response.status, response.statusText || undefined);
     return response;
   } catch (e) {
     const aborted = e instanceof Error && e.name === "AbortError";
+    if (!aborted) noteFunctionActivity(url, 0, startedAt);
     if (!aborted)
       recordRequest(method, url, 0, e instanceof Error ? e.message : "Network request failed");
     throw e;
