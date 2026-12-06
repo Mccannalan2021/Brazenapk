@@ -39,3 +39,35 @@ assert.throws(() => prepareCreation("app_create_album",{title:"Trips"},context,w
 assert.equal(isCreateTool("constructor"),false);
 assert.equal(createTools.length,5);
 console.log("MCP creation schema, identity binding, authorization, scheduling, and rejection checks passed (mock context, no database writes).");
+
+// The handbook must document every enabled operation, without expanding permissions.
+const guideSource = fs.readFileSync(path.join(__dirname, "../supabase/functions/bm-mcp/ai-guide.ts"), "utf8");
+const guideExports = {};
+vm.runInNewContext(ts.transpileModule(guideSource, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText, { exports: guideExports });
+const edgeSource = fs.readFileSync(path.join(__dirname, "../supabase/functions/bm-mcp/index.ts"), "utf8");
+function registry(name) {
+  const block = edgeSource.match(new RegExp("const " + name + ": Record<string, string\\[\\]> = \\{([\\s\\S]*?)\\n\\};"))[1];
+  return Object.fromEntries([...block.matchAll(/\\b(bm_[a-z_]+):\\s*(\\[[^\\]]*\\])/g)].map(m => [m[1], JSON.parse(m[2])]));
+}
+const reads = registry("READS"), writes = registry("WRITES");
+const overview = guideExports.buildHelp(reads, writes, createTools);
+assert.equal(overview.creations.length, createTools.length);
+assert.equal(overview.legacy_operations.length, Object.keys(reads).length + Object.keys(writes).length);
+for (const item of overview.legacy_operations) {
+  assert.ok(item.area !== "Other", "Missing help note: " + item.operation);
+  const detail = guideExports.buildHelp(reads, writes, createTools, item.operation);
+  assert.equal(detail.found, true);
+  assert.equal(detail.tool, item.tool);
+  assert.equal(JSON.stringify(detail.parameters), JSON.stringify((item.tool === "app_read" ? reads : writes)[item.operation]));
+}
+for (const item of createTools) {
+  const detail = guideExports.buildHelp(reads, writes, createTools, item.name);
+  assert.equal(detail.found, true);
+  assert.ok(detail.destination);
+  assert.ok(detail.example);
+  assert.equal(JSON.stringify(detail.inputSchema), JSON.stringify(item.inputSchema));
+}
+assert.equal(guideExports.buildHelp(reads, writes, createTools, "constructor").found, false);
+assert.equal(guideExports.helpTool.annotations.readOnlyHint, true);
+assert.ok(edgeSource.includes("buildHelp(READS, WRITES, createTools, args.action)"));
+console.log("MCP handbook covers every enabled operation and all creation schemas.");

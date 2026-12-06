@@ -1,6 +1,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { createTools, prepareCreation, isCreateTool, type RelationshipContext } from "./create-actions.ts";
+import { buildHelp, helpTool, instructions } from "./ai-guide.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY") ?? Deno.env.get("SUPABASE_PUBLISHABLE_KEY") ?? "";
@@ -65,10 +66,12 @@ const WRITES: Record<string, string[]> = {
   
 };
 
+// Keep the live action registry and the built-in handbook in sync.
 const tools = [
+  helpTool,
   ...createTools,
-  { name: "app_read", description: "Read BrazenMalice app data using an approved read-only app RPC. All queries run as the authenticated user and remain subject to the app's authorization checks and RLS.", inputSchema: { type: "object", properties: { operation: { type: "string", enum: Object.keys(READS) }, params: { type: "object", additionalProperties: true } }, required: ["operation"] } },
-  { name: "app_write", description: "Create or update BrazenMalice app records using an approved app action. The signed-in user's identity and existing database authorization checks are preserved. Destructive/admin/ledger-balance operations are deliberately not exposed.", inputSchema: { type: "object", properties: { operation: { type: "string", enum: Object.keys(WRITES) }, params: { type: "object", additionalProperties: true } }, required: ["operation"] } }
+  { name: "app_read", description: "Read BrazenMalice app data using an approved read-only app RPC. Call app_help with an operation name for its purpose and accepted inputs. All queries run as the authenticated user and remain subject to the app's authorization checks and RLS.", inputSchema: { type: "object", properties: { operation: { type: "string", enum: Object.keys(READS) }, params: { type: "object", additionalProperties: true } }, required: ["operation"] } },
+  { name: "app_write", description: "Create or update BrazenMalice app records using an approved app action. Prefer a dedicated app_create_* tool when creating a new task, reward, reminder, shared note or album. Call app_help for explanations and accepted inputs. The signed-in user's identity and existing database authorization checks are preserved. Destructive/admin/ledger-balance operations are deliberately not exposed.", inputSchema: { type: "object", properties: { operation: { type: "string", enum: Object.keys(WRITES) }, params: { type: "object", additionalProperties: true } }, required: ["operation"] } }
 ];
 
 const cors = {
@@ -140,8 +143,8 @@ Deno.serve(async (req: Request) => {
     return rpcResponse(id, {
       protocolVersion: supported.includes(requested) ? requested : "2025-03-26",
       capabilities: { tools: { listChanged: false } },
-      serverInfo: { name: "brazenmalice-mcp", version: "1.1.0" },
-      instructions: "BrazenMalice app tools execute as the authenticated user. App-level authorization, relationship membership, consent, and RLS remain enforced."
+      serverInfo: { name: "brazenmalice-mcp", version: "1.2.0" },
+      instructions
     });
   }
   if (body.method === "tools/list") return rpcResponse(id, { tools });
@@ -150,6 +153,12 @@ Deno.serve(async (req: Request) => {
   const name = body.params?.name;
   const args = body.params?.arguments ?? {};
   if (!args || typeof args !== "object" || Array.isArray(args)) return rpcError(id, -32602, "Tool arguments must be an object.");
+  if (name === "app_help") {
+    if (Object.keys(args).some(k => k !== "action") || (args.action !== undefined && (typeof args.action !== "string" || !args.action.trim() || args.action.length > 100))) {
+      return rpcError(id, -32602, "app_help accepts only an optional action name.");
+    }
+    return rpcResponse(id, mcpText(buildHelp(READS, WRITES, createTools, args.action)));
+  }
   if (isCreateTool(name)) {
     // Resolve membership on the server, never from arguments supplied by a model.
     const context = await client.rpc("bm_relationship_context");
