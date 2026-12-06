@@ -40,8 +40,9 @@ export function DeadlineAlarmKeeper() {
         if (!alive) return;
         const scheduled = await Notifications.getAllScheduledNotificationsAsync();
         const existingDeadlineNotices = scheduled.filter((n) => (n.content.data as Record<string, unknown> | undefined)?.kind === "deadline_warning");
+        const existingOverdueAlarms = scheduled.filter((n) => (n.content.data as Record<string, unknown> | undefined)?.kind === "deadline_overdue_alarm");
         if (prefs?.deadlineWarningsEnabled === false) {
-          await Promise.all(existingDeadlineNotices.map((n) => Notifications.cancelScheduledNotificationAsync(n.identifier)));
+          await Promise.all([...existingDeadlineNotices, ...existingOverdueAlarms].map((n) => Notifications.cancelScheduledNotificationAsync(n.identifier)));
           return;
         }
         const warnings = Array.isArray(prefs?.deadlineWarnings)
@@ -67,11 +68,31 @@ export function DeadlineAlarmKeeper() {
         }));
         const habits = new Map(tasks.habits.map((h) => [h.id, h]));
         const desiredKeys = new Set<string>();
+        const overdueKeys = new Set(existingOverdueAlarms.flatMap((n) => {
+          const d = n.content.data as Record<string, unknown> | undefined;
+          return d?.kind === "deadline_overdue_alarm" ? [String(d.key)] : [];
+        }));
+        const desiredOverdueKeys = new Set<string>();
         for (const occurrence of tasks.occurrences) {
           const habit = habits.get(occurrence.habit_id);
           if (!habit || !habit.deadline_enabled || occurrence.completed_at || (occurrence.assigned_to && occurrence.assigned_to !== uid)) continue;
           const due = new Date(occurrence.due_at).getTime();
           if (!Number.isFinite(due)) continue;
+          if (due <= Date.now()) {
+            const overdueKey = occurrence.id + ":" + due;
+            desiredOverdueKeys.add(overdueKey);
+            if (!overdueKeys.has(overdueKey)) {
+              await Notifications.scheduleNotificationAsync({
+                content: {
+                  title: "Deadline passed",
+                  body: "An assigned deadline has passed. Open BrazenAPK to review its status.",
+                  sound: "default",
+                  data: { kind: "deadline_overdue_alarm", key: overdueKey, occurrenceId: occurrence.id, url: "/tasks" },
+                },
+                trigger: null,
+              });
+            }
+          }
           for (const minutes of warnings) {
             const fireAt = due - minutes * 60_000;
             if (fireAt <= Date.now()) continue;
@@ -92,10 +113,16 @@ export function DeadlineAlarmKeeper() {
             });
           }
         }
-        await Promise.all(existingDeadlineNotices.filter((n) => {
-          const data = n.content.data as Record<string, unknown> | undefined;
-          return !desiredKeys.has(String(data?.key ?? ""));
-        }).map((n) => Notifications.cancelScheduledNotificationAsync(n.identifier)));
+        await Promise.all([
+          ...existingDeadlineNotices.filter((n) => {
+            const data = n.content.data as Record<string, unknown> | undefined;
+            return !desiredKeys.has(String(data?.key ?? ""));
+          }),
+          ...existingOverdueAlarms.filter((n) => {
+            const data = n.content.data as Record<string, unknown> | undefined;
+            return !desiredOverdueKeys.has(String(data?.key ?? ""));
+          }),
+        ].map((n) => Notifications.cancelScheduledNotificationAsync(n.identifier)));
       } catch {
         // Reminders are best-effort; the task list remains available if OS permissions are off.
       }
