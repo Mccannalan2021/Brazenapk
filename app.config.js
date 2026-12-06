@@ -1,3 +1,17 @@
+const { withProjectBuildGradle } = require("expo/config-plugins");
+const withMediaRouterCompatibility = config => withProjectBuildGradle(config, config => {
+  const marker = "// Brazen MediaRouter SDK 36 compatibility";
+  if (config.modResults.language !== "groovy") throw new Error("Expected Groovy project Gradle file");
+  if (!config.modResults.contents.includes(marker)) {
+    config.modResults.contents += `\n${marker}\nallprojects {
+    configurations.configureEach {
+        resolutionStrategy.force 'androidx.mediarouter:mediarouter:1.8.1'
+    }
+}\n`;
+  }
+  return config;
+});
+
 const isDevApk = process.env.APP_VARIANT === "devapk";
 const devAndroidPackage = "brazen.scott.dev";
 // The production Firebase registration is not valid for the dev package.
@@ -95,6 +109,7 @@ module.exports = {
     ],
     ["expo-build-properties", { android: { usesCleartextTraffic: false } }],
     "./plugins/withIntifaceLoopback",
+    withMediaRouterCompatibility,
     ["react-native-google-cast", { receiverAppId: "CC1AD845" }],
     ["expo-router", {}]
   ],
