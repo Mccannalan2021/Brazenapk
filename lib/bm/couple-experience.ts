@@ -19,6 +19,7 @@ type FeatureDatabase = Omit<Database, "public"> & {
       bm_deadline_code_generate: { Args: Record<string, never>; Returns: string };
       bm_deadline_code_verify: { Args: { p_code: string }; Returns: boolean };
       bm_deadline_lock_sync: { Args: Record<string, never>; Returns: Json };
+      bm_deadline_lock_manual: { Args: Record<string, never>; Returns: Json };
       bm_deadline_lock_emergency_exit: { Args: Record<string, never>; Returns: boolean };
       bm_couple_preferences_merge: { Args: { p_relationship_id: string; p_user_id: string; p_settings: Json }; Returns: Json };
     };
@@ -52,6 +53,10 @@ export async function verifyDeadlineCode(code: string) {
 }
 
 export type DeadlineLock = { id: string; task_title: string; deadline_at: string; locked_at: string };
+export async function manuallyLockPartnerApp(): Promise<DeadlineLock | null> {
+  return (assertResult(await experienceClient.rpc("bm_deadline_lock_manual")) ?? null) as DeadlineLock | null;
+}
+
 export async function syncDeadlineLock(): Promise<DeadlineLock | null> {
   return (assertResult(await experienceClient.rpc("bm_deadline_lock_sync")) ?? null) as DeadlineLock | null;
 }
