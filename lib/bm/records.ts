@@ -110,6 +110,9 @@ export async function loadRecords(
 ): Promise<RecordCache> {
   const fresh = full || !prev || prev.rid !== rid;
   const want = new Set<string>(fresh ? WATCHED_TABLES : [...dirty]);
+  // No table changed: retain the existing immutable snapshot instead of
+  // allocating maps, starting empty promises, and reconstructing every note.
+  if (!fresh && prev && want.size === 0) return prev;
   for (const t of want) dirty.delete(t);
   try {
     const tables = new Map(fresh ? [] : prev!.tables);
@@ -148,8 +151,11 @@ export async function loadRecords(
 }
 
 /** Love notes plus every structured record, as notes, in id order (as bm_notes was read). */
+const projectedNotes = new WeakMap<RecordCache, Note[]>();
 export function recordNotes(cache: RecordCache | null): Note[] {
   if (!cache) return [];
+  const existing = projectedNotes.get(cache);
+  if (existing) return existing;
   const out: Note[] = [...cache.loveNotes];
   for (const [table, rows] of cache.tables) {
     const type = TABLE_TYPES[table];
@@ -158,7 +164,9 @@ export function recordNotes(cache: RecordCache | null): Note[] {
         toNote(type, row, type === "daily-reminder" ? (cache.done.get(row.id) ?? []) : undefined),
       );
   }
-  return out.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  out.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  projectedNotes.set(cache, out);
+  return out;
 }
 
 // ---------------------------------------------------------------------------------------------

@@ -1,6 +1,7 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { AppState, Linking, Platform, Pressable, TextInput, View } from "react-native";
 import { Action, Card, Eyebrow, Hint, Text } from "./ui";
+import { nextSecondDelay, secondsUntil } from "~/lib/bm/performance";
 
 const experiences = [
   { name: "Morning Spark", emoji: "☀️", detail: "Start the day together", minutes: 10, cues: ["Share one thing you are looking forward to today.", "Make your partner a cup of their favorite drink.", "Choose a little moment to reconnect later."] },
@@ -49,8 +50,10 @@ export function GuidedExperiences() {
   const [customText, setCustomText] = useState("");
   const [customMinutes, setCustomMinutes] = useState("");
   const isCustom = selected === CUSTOM;
-  const ownCues = customText.split("\n").map(line => line.trim()).filter(Boolean).slice(0, 30);
-  const customCues = Array.from(new Set([...customCategories.flatMap(i => experiences[i].cues), ...ownCues]));
+  const customCues = useMemo(() => {
+    const ownCues = customText.split("\n").map(line => line.trim()).filter(Boolean).slice(0, 30);
+    return Array.from(new Set([...customCategories.flatMap(i => experiences[i].cues), ...ownCues]));
+  }, [customCategories, customText]);
   const preset = isCustom
     ? { name: customName.trim() || "Custom Studio", emoji: "🎛️", cues: customCues }
     : experiences[selected];
@@ -75,22 +78,24 @@ export function GuidedExperiences() {
 
   useEffect(() => {
     if (phase !== "active" || !timed) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
     const tick = () => {
       if (deadline.current === null) return;
-      const seconds = Math.max(0, Math.ceil((deadline.current - Date.now()) / 1000));
+      const now = Date.now();
+      const seconds = secondsUntil(deadline.current, now);
       setRemaining(seconds);
-      if (!seconds) { deadline.current = null; setPhase("ended"); }
+      if (!seconds) { deadline.current = null; setPhase("ended"); return; }
+      timer = setTimeout(tick, nextSecondDelay(deadline.current, now));
     };
     tick();
-    const interval = setInterval(tick, 250);
-    return () => clearInterval(interval);
+    return () => clearTimeout(timer);
   }, [phase, timed]);
 
   useEffect(() => {
     const sub = AppState.addEventListener("change", state => {
       if (state !== "active" && phase === "active") {
         if (deadline.current !== null) {
-          setRemaining(Math.max(0, Math.ceil((deadline.current - Date.now()) / 1000)));
+          setRemaining(secondsUntil(deadline.current, Date.now()));
           deadline.current = null;
         }
         resetReady();
@@ -114,7 +119,7 @@ export function GuidedExperiences() {
   }
   function pause() {
     if (deadline.current !== null) {
-      setRemaining(Math.max(0, Math.ceil((deadline.current - Date.now()) / 1000)));
+      setRemaining(secondsUntil(deadline.current, Date.now()));
       deadline.current = null;
     }
     resetReady(); setPhase("paused");

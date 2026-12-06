@@ -1,6 +1,7 @@
-import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { AppState } from "react-native";
 import type { Session } from "@supabase/supabase-js";
+import { replaceEqualDeep } from "@tanstack/react-query";
 import { assertResult, configured, errorMessage, supabase } from "./client";
 import type { Tables } from "../bm-database";
 import { CUSTOM_TITLE_KEYS, cleanTitle, husbandTitle, wifeTitle } from "./titles";
@@ -181,14 +182,17 @@ export function BMProvider({ children }: { children: React.ReactNode }) {
         if (ticket === generation.current && uid === userRef.current) void dissolve();
         return;
       }
+      if (ticket !== generation.current || uid !== userRef.current) return;
       setRelationship(null);
-      setProfile(person);
+      setProfile(previous => replaceEqualDeep(previous, person));
       setLoaded(true);
       setError("");
       return;
     }
-    setRelationship(context);
-    setProfile(person);
+    // Keep unchanged JSON branches referentially stable so polling does not
+    // rerender every context consumer when the server returns identical data.
+    setRelationship(previous => replaceEqualDeep(previous, context));
+    setProfile(previous => replaceEqualDeep(previous, person));
     setLoaded(true);
     setError("");
   }, [dissolve]);
@@ -411,25 +415,20 @@ export function BMProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (pushOn) void syncPushRegistration();
   }, [pushOn, session?.user.id]);
-  return (
-    <Context.Provider
-      value={{
-        inviteCode,
-        inviteExpiresAt,
-        setInviteExpiresAt,
-        setInviteCode,
-        session,
-        ready,
-        loaded,
-        error,
-        relationship,
-        profile,
-        refresh,
-      }}
-    >
-      {children}
-    </Context.Provider>
-  );
+  const value = useMemo<Value>(() => ({
+    inviteCode,
+    inviteExpiresAt,
+    setInviteExpiresAt,
+    setInviteCode,
+    session,
+    ready,
+    loaded,
+    error,
+    relationship,
+    profile,
+    refresh,
+  }), [inviteCode, inviteExpiresAt, session, ready, loaded, error, relationship, profile, refresh]);
+  return <Context.Provider value={value}>{children}</Context.Provider>;
 }
 export function useBM() {
   const value = useContext(Context);

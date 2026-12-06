@@ -96,17 +96,30 @@ export async function readRecordsFor(uid: string, rid: string) {
   const next = store.chain.then(async () => {
     let prev = store.key === key ? store.cache : null;
     if (!prev) {
-      await Promise.race([
-        store.channel.promise,
-        new Promise((resolve) => setTimeout(resolve, FIRST_READ_WAIT)),
-      ]);
+      // Release the fallback timer immediately when Realtime connects.
+      let fallback: ReturnType<typeof setTimeout> | undefined;
+      try {
+        await Promise.race([
+          store.channel.promise,
+          new Promise<void>((resolve) => { fallback = setTimeout(resolve, FIRST_READ_WAIT); }),
+        ]);
+      } finally {
+        clearTimeout(fallback);
+      }
       prev = store.key === key ? store.cache : null;
     }
     const since = Date.now() - store.fullAt;
     const all =
       store.full || !prev || since > LIVE_FULL_EVERY || (!store.live && since > OFFLINE_FULL_EVERY);
-    store.full = false;
-    const cache = await loadRecords(rid, prev, all);
+    if (ticket === store.generation && store.key === key) store.full = false;
+    let cache: RecordCache;
+    try {
+      cache = await loadRecords(rid, prev, all);
+    } catch (error) {
+      // A failed full read must be retried, not treated as a completed refresh.
+      if (all && ticket === store.generation && store.key === key) store.full = true;
+      throw error;
+    }
     if (ticket === store.generation && store.key === key) {
       store.cache = cache;
       if (all) store.fullAt = Date.now();

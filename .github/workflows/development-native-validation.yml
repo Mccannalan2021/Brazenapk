@@ -33,7 +33,7 @@ jobs:
           fi
           node .github/scripts/prepare-apk-build.mjs
       - run: yarn install --no-immutable
-      - run: node scripts/test-android-config.cjs && node scripts/test-stability-regressions.cjs
+      - run: node scripts/test-android-config.cjs && node scripts/test-stability-regressions.cjs && node scripts/test-performance.cjs
       - run: yarn typecheck
       - name: Generate isolated native project
         run: yarn expo prebuild --platform android --no-install
