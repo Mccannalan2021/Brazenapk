@@ -33,6 +33,10 @@ jobs:
           ref: App
           persist-credentials: false
 
+      - name: Record checked-out source commit
+        id: source
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
       - name: Set up Node.js
         uses: actions/setup-node@2028fbc5c25fe9cf00d9f06a71cc4710d4507903 # v6.0.0
         with:
@@ -97,7 +101,7 @@ jobs:
         uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
         with:
           tag_name: android-beta-${{ github.run_number }}
-          target_commitish: App
+          target_commitish: ${{ steps.source.outputs.sha }}
           name: Brazen.Scott Android Beta ${{ github.run_number }}
           body: |
             Installable Android debug build from the App branch.
