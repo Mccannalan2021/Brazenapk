@@ -21,7 +21,27 @@ const isNativePhone = Platform.OS !== "web" && Device.isDevice;
 export const pushSupported = isNativePhone && !androidRemotePushDisabled;
 
 // The Expo token registered for this phone in this session, so sign-out can remove it.
-let currentToken: string | null = null;
+let currentToken: {uid:string;token:string} | null = null;
+let registrationEpoch=0;
+let suspended=false;
+let registrationChain:Promise<unknown>=Promise.resolve();
+function serialized<T>(task:()=>Promise<T>):Promise<T>{
+  const next=registrationChain.then(task);
+  registrationChain=next.catch(()=>undefined);
+  return next;
+}
+function cancelRegistration(){
+  registrationEpoch++;
+  registration=null;
+  lastRegistration=null;
+}
+/** Auth changes cancel old prompts and queued registrations, without ever
+ * unregistering an old token using another account's credentials. */
+export function resetPushRegistration(){
+  cancelRegistration();
+  currentToken=null;
+  suspended=false;
+}
 
 if (Platform.OS !== "web") {
   // Discreet foreground banners and local reminder alarms remain enabled.
@@ -68,43 +88,72 @@ async function deviceToken(ask: boolean): Promise<string | null> {
   return (await Notifications.getExpoPushTokenAsync({ projectId })).data;
 }
 
-async function register(token: string) {
-  assertResult(
-    await supabase.rpc("bm_register_push_token", {
-      token,
-      platform: Platform.OS === "android" ? "android" : "ios",
-    }),
-  );
-  currentToken = token;
-  // Lets the backend learn its own address in this environment; delivery doesn't depend on the answer.
-  void supabase.functions.invoke("send-push", { body: {} }).catch(() => undefined);
+async function register(token:string,uid:string,epoch:number){
+  return serialized(async()=>{
+    const session=(await supabase.auth.getSession()).data.session;
+    if(session?.user.id !== uid||epoch!==registrationEpoch||suspended)return false;
+    // Track the attempted token even if the response is lost, so explicit
+    // sign-out can remove it using the same account before ending the session.
+    currentToken={uid,token};
+    assertResult(await supabase.rpc("bm_register_push_token",{
+      token,platform:Platform.OS==="android"?"android":"ios",
+    }));
+    if(epoch!==registrationEpoch||suspended)return false;
+    const after=(await supabase.auth.getSession()).data.session;
+    if(after?.user.id!==uid||epoch!==registrationEpoch||suspended)return false;
+    void supabase.functions.invoke("send-push",{body:{}}).catch(()=>undefined);
+    return true;
+  });
 }
 
 /** Settings switch on: asks permission, registers this phone, then turns push on for the account. */
-export async function enablePush(userId: string) {
-  const token = await deviceToken(true);
-  if (!token)
-    throw new Error("Phone notifications work in the iPhone and Android app, not the browser.");
-  await register(token);
-  await saveOwnProfile(userId, { push_notifications: true });
+export async function enablePush(userId:string){
+  cancelRegistration();
+  suspended=false;
+  const epoch=registrationEpoch;
+  const token=await deviceToken(true);
+  if(!token)throw new Error("Phone notifications work in the iPhone and Android app, not the browser.");
+  if(!await register(token,userId,epoch))throw new Error("Your account changed. Open notification settings again.");
+  await serialized(async()=>{
+    const session=(await supabase.auth.getSession()).data.session;
+    if(session?.user.id!==userId||epoch!==registrationEpoch||suspended)throw new Error("Notification setup was cancelled.");
+    await saveOwnProfile(userId,{push_notifications:true});
+  });
 }
 
 /** Settings switch off: stops pushes for the account and forgets this phone. */
-export async function disablePush(userId: string) {
-  await saveOwnProfile(userId, { push_notifications: false });
-  await unregisterThisDevice();
+export async function disablePush(userId:string){
+  cancelRegistration();
+  suspended=true;
+  try{
+    await serialized(async()=>{
+      const session=(await supabase.auth.getSession()).data.session;
+      if(session?.user.id!==userId)throw new Error("Your account changed. Open notification settings again.");
+      await saveOwnProfile(userId,{push_notifications:false});
+    });
+    await unregisterThisDevice();
+  }catch(e){suspended=false;throw e;}
 }
 
 /** Call before signing out so this phone stops receiving the account's pushes. Never throws. */
-export async function unregisterThisDevice() {
-  const token = currentToken ?? (await deviceToken(false).catch(() => null));
-  currentToken = null;
-  lastRegistration = null;
-  if (!token) return;
-  await supabase.rpc("bm_unregister_push_token", { token }).then(
-    () => undefined,
-    () => undefined,
-  );
+export async function unregisterThisDevice(){
+  cancelRegistration();
+  suspended=true;
+  const epoch=registrationEpoch;
+  try{
+    const session=(await supabase.auth.getSession()).data.session;
+    const uid=session?.user.id;
+    if(!uid||epoch!==registrationEpoch)return;
+    const known=currentToken?.uid===uid?currentToken.token:null;
+    const token=known??await deviceToken(false).catch(()=>null);
+    await serialized(async()=>{
+      const active=(await supabase.auth.getSession()).data.session;
+      if(active?.user.id!==uid||epoch!==registrationEpoch)return;
+      const saved=currentToken?.uid===uid?currentToken.token:token;
+      currentToken=null;
+      if(saved)await supabase.rpc("bm_unregister_push_token",{token:saved});
+    });
+  }catch{/* Sign-out must remain available even when notification cleanup fails. */}
 }
 
 /** True when this phone already allows notifications, so the switch can show its real state. Never prompts. */
@@ -118,15 +167,15 @@ export async function pushAllowedOnThisDevice() {
 let registration: Promise<void> | null = null;
 let lastRegistration: { uid: string; at: number } | null = null;
 export async function syncPushRegistration(uid: string) {
-  if (!pushSupported || !uid) return;
+  if (!pushSupported || !uid || suspended) return;
   if (registration) return registration;
   if (lastRegistration?.uid === uid && Date.now() - lastRegistration.at < 60_000) return;
-  const work = (async () => {
-    const token = await deviceToken(false).catch(() => null);
-    const session = (await supabase.auth.getSession()).data.session;
-    if (session?.user.id !== uid || !token) return;
-    await register(token);
-    lastRegistration = { uid, at: Date.now() };
+  const epoch=registrationEpoch;
+  const work=(async()=>{
+    const token=await deviceToken(false).catch(()=>null);
+    if(!token||epoch!==registrationEpoch||suspended)return;
+    if(await register(token,uid,epoch)&&epoch===registrationEpoch&&!suspended)
+      lastRegistration={uid,at:Date.now()};
   })();
   registration = work;
   try { await work; } catch { /* Retry on the next foreground event. */ }

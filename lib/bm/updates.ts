@@ -10,6 +10,7 @@ export const UPDATES: Update[] = [
   {
     date: "2026-12-07",
     items: [
+      "Notification registration and sign-out cleanup now check the current account and cancel stale setup attempts. Firebase remote push still needs the new APK.",
       "After a confirmed network reconnect, the current account refreshes active screens immediately instead of waiting for the next poll. Sensitive writes are never automatically replayed.",
       "Journal history and feedback reuse a single parsed snapshot; late reads from previous relationship scopes are discarded, and conversation refreshes run together.",
       "App centre brings pending actions, private title search and measured device health together.",

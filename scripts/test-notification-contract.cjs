@@ -18,3 +18,9 @@ assert.match(provider, /if \(state === "active"\) void syncPushRegistration\(uid
 assert.match(inbox, /list\.slice\(i, i \+ 8\)/);
 assert.match(inbox, /finally \{ await seen\(\); \}/);
 console.log("Notification setup, scope, navigation and batching contracts passed.");
+
+assert.match(push,/registrationEpoch\+\+/);
+assert.match(push,/registrationChain\.then\(task\)/);
+assert.match(push,/session\?\.user\.id !== uid\|\|epoch!==registrationEpoch\|\|suspended/);
+assert.match(push,/active\?\.user\.id!==uid\|\|epoch!==registrationEpoch/);
+assert.match(provider,/if \(changed\) \{\s*resetPushRegistration\(\)/);

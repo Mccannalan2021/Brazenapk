@@ -4,7 +4,7 @@ import type { Session } from "@supabase/supabase-js";
 import { assertResult, configured, errorMessage, supabase } from "./client";
 import type { Tables } from "../bm-database";
 import { CUSTOM_TITLE_KEYS, cleanTitle, husbandTitle, wifeTitle } from "./titles";
-import { syncPushRegistration, unregisterThisDevice } from "./push";
+import { resetPushRegistration, syncPushRegistration, unregisterThisDevice } from "./push";
 import { WATCHED_TABLES, markDirty } from "./records";
 import type { SetName } from "./data";
 import { appInFront, pollDelay } from "./poll";
@@ -263,6 +263,7 @@ export function BMProvider({ children }: { children: React.ReactNode }) {
       userRef.current = next?.user.id || null;
       setSession(next);
       if (changed) {
+        resetPushRegistration();
         hadRelationship.current = false;
         setInviteCode("");
         setInviteExpiresAt("");
