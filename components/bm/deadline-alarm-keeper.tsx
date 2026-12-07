@@ -35,16 +35,38 @@ export function DeadlineAlarmKeeper() {
   }, []);
 
   useEffect(() => {
-    if (!uid || !rid || !tasks.ready || !penances.ready || Platform.OS === "web") return;
+    if (Platform.OS === "web") return;
     let alive = true;
     void (async () => {
       try {
+        const scheduled = await Notifications.getAllScheduledNotificationsAsync();
+        if (!alive) return;
+        const isDeadlineNotice = (n: Notifications.NotificationRequest) => {
+          const data = n.content.data as Record<string, unknown> | undefined;
+          return data?.kind === "deadline_warning" || data?.kind === "deadline_overdue_alarm";
+        };
+        if (!uid || !rid) {
+          await Promise.all(scheduled.filter(isDeadlineNotice).map((n) => Notifications.cancelScheduledNotificationAsync(n.identifier)));
+          return;
+        }
+        const isCurrentContext = (n: Notifications.NotificationRequest) => {
+          const data = n.content.data as Record<string, unknown> | undefined;
+          return data?.relationshipId === rid && data?.userId === uid;
+        };
+        const staleNotices = scheduled.filter((n) => isDeadlineNotice(n) && !isCurrentContext(n));
+        await Promise.all(staleNotices.map((n) => Notifications.cancelScheduledNotificationAsync(n.identifier)));
+        if (!alive || !tasks.ready || !penances.ready) return;
         const prefs = await loadCoupleSettings(rid, uid) as Record<string, unknown> | null;
         if (!alive) return;
         const alarmStateKey = "bm-deadline-overdue:" + rid + ":" + uid;
-        const scheduled = await Notifications.getAllScheduledNotificationsAsync();
-        const existingDeadlineNotices = scheduled.filter((n) => (n.content.data as Record<string, unknown> | undefined)?.kind === "deadline_warning");
-        const existingOverdueAlarms = scheduled.filter((n) => (n.content.data as Record<string, unknown> | undefined)?.kind === "deadline_overdue_alarm");
+        const existingDeadlineNotices = scheduled.filter((n) => {
+          const data = n.content.data as Record<string, unknown> | undefined;
+          return data?.kind === "deadline_warning" && isCurrentContext(n);
+        });
+        const existingOverdueAlarms = scheduled.filter((n) => {
+          const data = n.content.data as Record<string, unknown> | undefined;
+          return data?.kind === "deadline_overdue_alarm" && isCurrentContext(n);
+        });
         if (prefs?.deadlineWarningsEnabled === false) {
           await Promise.all([...existingDeadlineNotices, ...existingOverdueAlarms].map((n) => Notifications.cancelScheduledNotificationAsync(n.identifier)));
           await authStorage.removeItem(alarmStateKey);
@@ -66,6 +88,7 @@ export function DeadlineAlarmKeeper() {
           });
         }
         const granted = (await Notifications.getPermissionsAsync()).status === "granted";
+        if (!alive) return;
         if (!granted) {
           await Promise.all([...existingDeadlineNotices, ...existingOverdueAlarms].map((n) => Notifications.cancelScheduledNotificationAsync(n.identifier)));
           await authStorage.removeItem(alarmStateKey);
@@ -86,12 +109,14 @@ export function DeadlineAlarmKeeper() {
         let persistedOverdueKeys = new Set<string>();
         try {
           const saved = await authStorage.getItem(alarmStateKey);
+          if (!alive) return;
           const parsed: unknown = saved ? JSON.parse(saved) : [];
           if (Array.isArray(parsed)) persistedOverdueKeys = new Set(parsed.filter((x): x is string => typeof x === "string"));
         } catch { persistedOverdueKeys = new Set(); }
         for (const key of overdueKeys) persistedOverdueKeys.add(key);
         const desiredOverdueKeys = new Set<string>();
         for (const occurrence of tasks.occurrences) {
+          if (!alive) return;
           const habit = habits.get(occurrence.habit_id);
           if (!habit || !habit.deadline_enabled || occurrence.completed_at || (occurrence.assigned_to && occurrence.assigned_to !== uid)) continue;
           const due = new Date(occurrence.due_at).getTime();
@@ -105,7 +130,7 @@ export function DeadlineAlarmKeeper() {
                   title: "Deadline passed",
                   body: "An assigned deadline has passed. Open BrazenAPK to review its status.",
                   sound: "default",
-                  data: { kind: "deadline_overdue_alarm", key: overdueKey, occurrenceId: occurrence.id, url: "/tasks" },
+                  data: { kind: "deadline_overdue_alarm", key: overdueKey, occurrenceId: occurrence.id, relationshipId: rid, userId: uid, url: "/tasks" },
                 },
                 trigger: null,
               });
@@ -124,7 +149,7 @@ export function DeadlineAlarmKeeper() {
                 title: minutes === 0 ? "Deadline reached" : "Deadline approaching",
                 body: minutes === 0 ? "A task deadline has arrived." : `A task is due in ${minutes / 60} hour${minutes === 60 ? "" : "s"}.`,
                 sound: "default",
-                data: { kind: "deadline_warning", key, occurrenceId: occurrence.id, minutesBefore: minutes, url: "/tasks" },
+                data: { kind: "deadline_warning", key, occurrenceId: occurrence.id, minutesBefore: minutes, relationshipId: rid, userId: uid, url: "/tasks" },
               },
               trigger: Platform.OS === "android"
                 ? { type: Notifications.SchedulableTriggerInputTypes.DATE, date: new Date(fireAt), channelId: "deadline-alerts" }
@@ -137,6 +162,7 @@ export function DeadlineAlarmKeeper() {
         // the husband's latest verdict must be accepted before the penance is considered clear.
         if (uid === wifeId) {
           for (const punishment of penances.punishments) {
+            if (!alive) return;
             if (!punishment.active || punishment.assigned_to !== uid || !punishment.due_at) continue;
             const completed = penances.completions.some((row) => row.punishment_id === punishment.id);
             const state = penanceState(penances.notes, punishment.id, completed, { wifeId, husbandId }).state;
@@ -152,7 +178,7 @@ export function DeadlineAlarmKeeper() {
                     title: "Penance deadline passed",
                     body: "An assigned deadline has passed and is awaiting completion or approval.",
                     sound: "default",
-                    data: { kind: "deadline_overdue_alarm", key: overdueKey, punishmentId: punishment.id, url: "/punishments" },
+                    data: { kind: "deadline_overdue_alarm", key: overdueKey, punishmentId: punishment.id, relationshipId: rid, userId: uid, url: "/punishments" },
                   },
                   trigger: null,
                 });
@@ -171,7 +197,7 @@ export function DeadlineAlarmKeeper() {
                   title: minutes === 0 ? "Penance deadline reached" : "Penance deadline approaching",
                   body: minutes === 0 ? "A penance deadline has arrived." : "An agreed penance deadline is approaching.",
                   sound: "default",
-                  data: { kind: "deadline_warning", key, punishmentId: punishment.id, minutesBefore: minutes, url: "/punishments" },
+                  data: { kind: "deadline_warning", key, punishmentId: punishment.id, minutesBefore: minutes, relationshipId: rid, userId: uid, url: "/punishments" },
                 },
                 trigger: Platform.OS === "android"
                   ? { type: Notifications.SchedulableTriggerInputTypes.DATE, date: new Date(fireAt), channelId: "deadline-alerts" }
@@ -180,6 +206,7 @@ export function DeadlineAlarmKeeper() {
             }
           }
         }
+        if (!alive) return;
         persistedOverdueKeys = new Set([...persistedOverdueKeys].filter((key) => desiredOverdueKeys.has(key)));
         await authStorage.setItem(alarmStateKey, JSON.stringify([...persistedOverdueKeys]));
         await Promise.all([
