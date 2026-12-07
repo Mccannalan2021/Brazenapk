@@ -15,15 +15,16 @@ jobs:
     name: Read Android OTA adoption
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    env:
-      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
     steps:
       - name: Check out App branch
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: App
+          persist-credentials: false
 
       - name: Check Expo token
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         run: |
           if [[ -z "$EXPO_TOKEN" ]]; then
             echo "::error::Missing GitHub Actions secret EXPO_TOKEN"
@@ -31,7 +32,7 @@ jobs:
           fi
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
 
@@ -48,14 +49,18 @@ jobs:
         run: yarn install --no-immutable
 
       - name: Install EAS CLI
-        run: npm install --global eas-cli
+        run: npm install --global eas-cli@28.1.1
 
       - name: Read current app runtime version
         id: runtime
         run: echo "value=$(node -e 'process.stdout.write(require("./app.config.js").version)')" >> "$GITHUB_OUTPUT"
 
       - name: Read production channel adoption
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         run: eas channel:insights --channel production --runtime-version "${{ steps.runtime.outputs.value }}" --json --non-interactive
 
       - name: Read preview channel adoption
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         run: eas channel:insights --channel preview --runtime-version "${{ steps.runtime.outputs.value }}" --json --non-interactive
