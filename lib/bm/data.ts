@@ -518,6 +518,9 @@ export function useData<K extends SetName>(...sets: K[]): Data<K> {
       queryKey: dataKey(uid, rid, set),
       queryFn: () => FETCH[set]({ uid, rid }),
       enabled,
+      // Match the focus catch-up window; quickly revisiting a screen should use its warm cache.
+      // Realtime invalidation, explicit refresh and the foreground poll remain unchanged.
+      staleTime: 45_000,
       refetchInterval: poll,
     })),
     combine,

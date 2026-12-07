@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { AppState } from "react-native";
 import type { Session } from "@supabase/supabase-js";
 import { assertResult, configured, errorMessage, supabase } from "./client";
@@ -48,6 +48,11 @@ type Value = {
   refresh: (opts?: { full?: boolean }) => Promise<void>;
 };
 const Context = createContext<Value | null>(null);
+// Periodic reads return new JSON objects even when the profile and relationship are unchanged.
+// Keep their identity stable so every subscribed screen is not forced to render again.
+function retainUnchanged<T>(previous: T, next: T): T {
+  return JSON.stringify(previous) === JSON.stringify(next) ? previous : next;
+}
 /**
  * Mutual logout: when the shared space closes (either partner leaves), both devices sign out.
  * The auth screen shows this once via takeSignOutNotice().
@@ -182,13 +187,13 @@ export function BMProvider({ children }: { children: React.ReactNode }) {
         return;
       }
       setRelationship(null);
-      setProfile(person);
+      setProfile((previous) => retainUnchanged(previous, person));
       setLoaded(true);
       setError("");
       return;
     }
-    setRelationship(context);
-    setProfile(person);
+    setRelationship((previous) => retainUnchanged(previous, context));
+    setProfile((previous) => retainUnchanged(previous, person));
     setLoaded(true);
     setError("");
   }, [dissolve]);
@@ -411,25 +416,23 @@ export function BMProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (pushOn) void syncPushRegistration();
   }, [pushOn, session?.user.id]);
-  return (
-    <Context.Provider
-      value={{
-        inviteCode,
-        inviteExpiresAt,
-        setInviteExpiresAt,
-        setInviteCode,
-        session,
-        ready,
-        loaded,
-        error,
-        relationship,
-        profile,
-        refresh,
-      }}
-    >
-      {children}
-    </Context.Provider>
+  const value = useMemo<Value>(
+    () => ({
+      inviteCode,
+      inviteExpiresAt,
+      setInviteExpiresAt,
+      setInviteCode,
+      session,
+      ready,
+      loaded,
+      error,
+      relationship,
+      profile,
+      refresh,
+    }),
+    [inviteCode, inviteExpiresAt, session, ready, loaded, error, relationship, profile, refresh],
   );
+  return <Context.Provider value={value}>{children}</Context.Provider>;
 }
 export function useBM() {
   const value = useContext(Context);
