@@ -3,6 +3,12 @@ name: Brazen Dev APK
 on:
   # Native builds require an explicit manual dispatch.
   workflow_dispatch:
+    inputs:
+      confirm_build:
+        description: 'I confirm that this native build should start'
+        required: true
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -13,6 +19,7 @@ concurrency:
 
 jobs:
   build-android:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.confirm_build == true }}
     name: Build installable Brazen Dev APK locally
     runs-on: ubuntu-latest
     timeout-minutes: 90
