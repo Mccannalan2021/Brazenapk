@@ -49,6 +49,7 @@ jobs:
       PREVIEW_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.PREVIEW_SUPABASE_PUBLISHABLE_KEY || secrets.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
       PRODUCTION_SUPABASE_URL: ${{ secrets.PRODUCTION_SUPABASE_URL }}
       PRODUCTION_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.PRODUCTION_SUPABASE_PUBLISHABLE_KEY }}
+      PRODUCTION_BACKEND_RELEASE_READY: ${{ secrets.PRODUCTION_BACKEND_RELEASE_READY }}
       EXPO_PUBLIC_SUPABASE_URL: ${{ matrix.channel == 'production' && secrets.PRODUCTION_SUPABASE_URL || secrets.PREVIEW_SUPABASE_URL || secrets.EXPO_PUBLIC_SUPABASE_URL }}
       EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ matrix.channel == 'production' && secrets.PRODUCTION_SUPABASE_PUBLISHABLE_KEY || secrets.PREVIEW_SUPABASE_PUBLISHABLE_KEY || secrets.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
       OTA_CHANNEL: ${{ matrix.channel }}
@@ -95,6 +96,7 @@ jobs:
         shell: bash
         run: |
           if [[ "$OTA_CHANNEL" == "production" ]]; then
+            [[ "$PRODUCTION_BACKEND_RELEASE_READY" == "true" ]] || { echo "::error::Production OTA is blocked until production migrations and release acceptance tests are verified. Set PRODUCTION_BACKEND_RELEASE_READY=true only after that review."; exit 1; }
             [[ -n "$PRODUCTION_SUPABASE_URL" ]] || { echo "::error::Missing PRODUCTION_SUPABASE_URL. Production publishing is blocked until a separate production backend is configured."; exit 1; }
             [[ -n "$PRODUCTION_SUPABASE_PUBLISHABLE_KEY" ]] || { echo "::error::Missing PRODUCTION_SUPABASE_PUBLISHABLE_KEY."; exit 1; }
             [[ -n "$PREVIEW_SUPABASE_URL" ]] || { echo "::error::Missing preview Supabase URL."; exit 1; }
