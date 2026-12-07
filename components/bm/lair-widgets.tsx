@@ -47,7 +47,7 @@ export function LairWidgets({ scope, widgets, forceVisible }: { scope: string; w
     } catch { setError("Could not save your layout. Try again."); }
     finally { setBusy(false); }
   };
-  const shown = current.order.filter(id => !current.hidden.includes(id) || id === forceVisible);
+  const shown = current.order.filter(id => (!current.hidden.includes(id) || id === forceVisible) && widgets.some(w => w.id === id && w.content != null));
   return <View className="gap-5">
     <View className="flex-row items-center justify-between gap-2">
       <Text className="text-caption uppercase tracking-widest text-tertiary">YOUR LAIR · YOUR WAY</Text>
@@ -61,7 +61,7 @@ export function LairWidgets({ scope, widgets, forceVisible }: { scope: string; w
         <Text className="flex-1 text-h6">{widgets.find(w => w.id === id)?.title ?? id}</Text>
         <SmallButton icon="ChevronUp" label="Move up" disabled={busy || i === 0} onPress={() => move(id,-1)} />
         <SmallButton icon="ChevronDown" label="Move down" disabled={busy || i === draft.order.length-1} onPress={() => move(id,1)} />
-        <Toggle label={"Show " + id} value={!draft.hidden.includes(id)} onPress={() => {if (!busy) setDraft(p=>({...p,hidden:p.hidden.includes(id)?p.hidden.filter(x=>x!==id):[...p.hidden,id]}));}} />
+        <Toggle label={"Show " + (widgets.find(w => w.id === id)?.title ?? id)} value={!draft.hidden.includes(id)} onPress={() => {if (!busy) setDraft(p=>({...p,hidden:p.hidden.includes(id)?p.hidden.filter(x=>x!==id):[...p.hidden,id]}));}} />
       </View>)}
       <ErrorBox message={error}/>
       <Action secondary label="Restore default layout" disabled={busy} onPress={() => setDraft(normalize(null,ids))}/>
