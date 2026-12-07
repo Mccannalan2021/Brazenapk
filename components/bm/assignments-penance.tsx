@@ -52,6 +52,7 @@ import {
   trustedPhoto,
 } from "~/lib/bm/submissions";
 import { InitiateButton } from "./initiate";
+import { HusbandPenanceSection } from "./husband-penance";
 import { AdjustUnavailableError, type LedgerRow, adjustPoints } from "~/lib/bm/points";
 
 /** Wife / Husband ids for this relationship (penance notes only count from the right author). */
@@ -648,6 +649,7 @@ export function PenanceScreen() {
       focus={focused?.state}
       subtitle="Agreed in advance, paid in full. Nothing either of you didn’t say yes to."
       filters={FILTERS}
+      header={<HusbandPenanceSection />}
       emptyTitle="A clean record. Suspicious."
       renderItem={(r) => renderCard(r)}
       after={

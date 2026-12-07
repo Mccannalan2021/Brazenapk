@@ -52,6 +52,7 @@ import { ReviewNote, ReviewPanel } from "./review";
 import { ClaimSheet, type ClaimTarget, claimLine } from "./reward-claims";
 import { ProposalSection, ProposalSheet, ProposeSheet } from "./reward-proposals";
 import { useData } from "~/lib/bm/data";
+import { HusbandPenanceSection } from "./husband-penance";
 import { nextStep, type Claim } from "~/lib/bm/reward-claims";
 
 /** Fits library text to the details limit, keeping its closing "Safety: …" note whole. */
@@ -220,6 +221,7 @@ export function FavoursScreen() {
 
       {focus === "one" || (linkedDay && focus !== "missing") ? null : tab === "Tasks" ? (
         <>
+          <HusbandPenanceSection />
           <Section title="Good Boy Duties · Today">
             {f.todayTasks.length ? (
               <View className="gap-2">

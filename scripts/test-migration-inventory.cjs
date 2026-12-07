@@ -45,3 +45,19 @@ const lifeScreen = fs.readFileSync(path.join(root, "components/bm/life-details.t
 assert.match(lifeScreen, /from\("bm_life_details"\)/);
 assert.doesNotMatch(lifeScreen, /patchDesireAnswers|useDesire/);
 assert.match(lifeScreen, /dataKey\(uid \?\? "", rid \?\? ""/);
+
+// Reciprocal penance is separate from legacy deadline/point controls and role-restricted.
+const hisPenance = fs.readFileSync(path.join(dir,"20261207224343_husband_penance_requests.sql"),"utf8");
+assert.match(hisPenance,/alter table public\.bm_husband_penance enable row level security/i);
+assert.match(hisPenance,/grant update\(state\)/i);
+assert.match(hisPenance,/w\.role='wife'/);
+assert.match(hisPenance,/h\.role='husband'/);
+assert.match(hisPenance,/r\.closed_at is null/i);
+assert.match(hisPenance,/old\.state='pending' and new\.state in \('accepted','declined'\)/);
+assert.match(hisPenance,/old\.state in \('pending','accepted','completed'\) and new\.state='cancelled'/);
+assert.doesNotMatch(hisPenance,/security definer/i);
+const hisPenanceUI = fs.readFileSync(path.join(root,"components/bm/husband-penance.tsx"),"utf8");
+assert.match(hisPenanceUI,/\.eq\("state",row\.state\)/);
+assert.match(hisPenanceUI,/dataKey\(uid,rid,"husband-penance"\)/);
+assert.match(hisPenanceUI,/uid !== wife/);
+assert.match(hisPenanceUI,/enabledInDev/);

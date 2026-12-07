@@ -507,6 +507,10 @@
     {
       "version": "20261207075526",
       "name": "relationship_scoped_life_details"
+    },
+    {
+      "version": "20261207224343",
+      "name": "husband_penance_requests"
     }
   ],
   "production_applied_versions": [
@@ -758,6 +762,10 @@
     {
       "version": "20261207075526",
       "name": "relationship_scoped_life_details"
+    },
+    {
+      "version": "20261207224343",
+      "name": "husband_penance_requests"
     }
   ],
   "production_only_hotfixes": [
@@ -836,14 +844,19 @@
       "version": "20261207075526",
       "name": "relationship_scoped_life_details",
       "reason": "Verify legacy life-details keys are absent or migrate them without data loss before applying; validate relationship isolation and update the app client."
+    },
+    {
+      "version": "20261207224343",
+      "name": "husband_penance_requests",
+      "reason": "Verify paired-account RLS, consent transitions, cancellation and device acceptance before production rollout."
     }
   ],
   "migration_counts": {
-    "development": 126,
+    "development": 127,
     "production": 91,
-    "development_missing_in_production": 39,
+    "development_missing_in_production": 40,
     "production_only_hotfixes": 4,
-    "active_files": 130
+    "active_files": 131
   },
   "security_definer_inventory": {
     "development": {
