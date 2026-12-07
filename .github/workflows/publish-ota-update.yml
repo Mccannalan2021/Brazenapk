@@ -99,13 +99,21 @@ jobs:
             [[ -n "$PRODUCTION_SUPABASE_PUBLISHABLE_KEY" ]] || { echo "::error::Missing PRODUCTION_SUPABASE_PUBLISHABLE_KEY."; exit 1; }
             [[ -n "$PREVIEW_SUPABASE_URL" ]] || { echo "::error::Missing preview Supabase URL."; exit 1; }
             [[ -n "$PREVIEW_SUPABASE_PUBLISHABLE_KEY" ]] || { echo "::error::Missing preview Supabase publishable key."; exit 1; }
-            if [[ "$PRODUCTION_SUPABASE_URL" == "$PREVIEW_SUPABASE_URL" ]]; then
-              echo "::error::Production and preview Supabase URLs must be different."
+            if [[ "${PRODUCTION_SUPABASE_URL%/}" != "https://qpvtzwxqogklwpdkwknc.supabase.co" ]]; then
+              echo "::error::Production OTA must use the verified production Supabase project."
+              exit 1
+            fi
+            if [[ "${PREVIEW_SUPABASE_URL%/}" != "https://ponctxvihhgtkxeyczcu.supabase.co" ]]; then
+              echo "::error::Preview OTA must use the verified development Supabase project."
               exit 1
             fi
           else
             [[ -n "$EXPO_PUBLIC_SUPABASE_URL" ]] || { echo "::error::Missing preview Supabase URL."; exit 1; }
             [[ -n "$EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY" ]] || { echo "::error::Missing preview Supabase publishable key."; exit 1; }
+            if [[ "${EXPO_PUBLIC_SUPABASE_URL%/}" != "https://ponctxvihhgtkxeyczcu.supabase.co" ]]; then
+              echo "::error::Preview OTA must use the verified development Supabase project."
+              exit 1
+            fi
           fi
 
       - name: Verify Supabase URL and publishable key
