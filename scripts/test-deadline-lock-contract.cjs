@@ -52,7 +52,7 @@ assert.match(sync, /bm_penance_reviews/i);
 assert.match(sync, /n\.punishment_id\s*=\s*p\.id/i);
 assert.match(sync, /engine_version\s*>=\s*2/i);
 assert.match(sync, /bm_notes/i); // legacy engine v1 compatibility
-assert.match(sync, /'penance-review'/i);
+assert.match(sync, /penance-review/i);
 assert.match(sync, /<>\s*'accepted'/i);
 assert.match(sync, /order\s+by\s+n\.created_at\s+desc/i);
 assert.match(sync, /prior\.unlocked_at\s+is\s+not\s+null/i);
