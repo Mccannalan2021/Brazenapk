@@ -68,3 +68,16 @@ assert.match(guided, /chip\("Solo", solo, \(\) => \{ setSolo\(true\); resetReady
 assert.match(guided, /solo \? soloCues\[selected\]/);
 assert.match(guided, /if \(!ready \|\| phase !== "paused"\) return/);
 assert.match(guided, /deadline\.current = null; pausedMs\.current = 0; resetReady\(\); setPhase\("ended"\)/);
+
+// OTA quality checks are on the exact commit being published, not a moving branch.
+assert.match(ota, /ref: \$\{\{ github\.sha \}\}/);
+assert.ok(ota.indexOf("Validate exact release source") < ota.indexOf("Sync Supabase client settings to EAS environment"));
+assert.ok(ota.indexOf("yarn typecheck") < ota.indexOf("Publish Android OTA update"));
+assert.match(ota, /Reject outdated or wrong-branch releases/);
+assert.match(ota, /\[\[ "\$latest" == "\$GITHUB_SHA" \]\]/);
+const hostName = read("lib/bm/host-name.ts");
+assert.match(hostName, /HOST_PAUSED_IN_DEVELOPMENT/);
+assert.ok(hostName.includes(previewUrl));
+assert.ok(!hostName.includes(productionUrl));
+assert.match(read("components/bm/host.tsx"), /if \(HOST_PAUSED_IN_DEVELOPMENT\) return <PausedHostScreen/);
+assert.match(read("components/bm/advice.tsx"), /if \(HOST_PAUSED_IN_DEVELOPMENT\) return <PausedHostScreen/);

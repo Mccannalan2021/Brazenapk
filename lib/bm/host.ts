@@ -32,7 +32,7 @@ import { authStorage } from "./storage";
 import { MOODS, checkInKey, parseCheckIn, saveCheckIn } from "./check-in";
 import { parseFreeUse, saveFreeUse } from "./free-use";
 import { CATEGORIES, saveJournal } from "./journal";
-import { HOST_NAME } from "./host-name";
+import { HOST_NAME, HOST_PAUSED_IN_DEVELOPMENT } from "./host-name";
 import type { Persona } from "./persona";
 import { type HostAction, describeAction, parseAction } from "./powers";
 
@@ -297,6 +297,7 @@ export async function askHost(
   /** Who answers (lib/bm/persona.ts); left out for Scott so older servers see the same request. */
   persona?: Persona,
 ) {
+  if (HOST_PAUSED_IN_DEVELOPMENT) throw new HostUnavailableError("Scott.AI is temporarily paused.");
   const result = await supabase.functions.invoke("bm-host", {
     body: {
       ...(mode ? { mode } : {}),

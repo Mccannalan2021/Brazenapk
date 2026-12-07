@@ -59,10 +59,10 @@ jobs:
       OTA_CHANNEL: ${{ matrix.channel }}
       OTA_MESSAGE: ${{ inputs.message || 'Brazen.Scott Android update' }}
     steps:
-      - name: Check out requested release branch
+      - name: Check out exact release commit
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          ref: ${{ github.ref_name }}
+          ref: ${{ github.sha }}
           persist-credentials: false
 
       - name: Check Expo token
@@ -92,6 +92,16 @@ jobs:
 
       - name: Install dependencies
         run: yarn install --no-immutable
+
+      # Fail closed before making any EAS environment or update changes.
+      - name: Validate exact release source
+        run: |
+          yarn test:regression
+          node scripts/test-release-backend-routing.cjs
+          node scripts/test-migration-inventory.cjs
+          yarn typecheck
+          npx expo-doctor
+          yarn lint
 
       - name: Install EAS CLI
         run: npm install --global eas-cli@28.1.1
@@ -130,6 +140,17 @@ jobs:
             "$EXPO_PUBLIC_SUPABASE_URL/auth/v1/settings" \
             -o /dev/null
           echo "Supabase URL and publishable key accepted by Auth."
+
+      - name: Reject outdated or wrong-branch releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          [[ "$GITHUB_REF" == "refs/heads/App" ]] || { echo "::error::OTA must originate from App."; exit 1; }
+          if [[ "$GITHUB_EVENT_NAME" == "push" ]]; then
+            latest="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/App" --jq .object.sha)"
+            [[ "$latest" == "$GITHUB_SHA" ]] || { echo "::error::Superseded OTA; the newer App commit must publish instead."; exit 1; }
+          fi
 
       - name: Sync Supabase client settings to EAS environment
         shell: bash

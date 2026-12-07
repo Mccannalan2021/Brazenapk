@@ -25,7 +25,8 @@ import {
 } from "~/lib/bm/host";
 import { usePowers } from "~/lib/bm/powers";
 import { PERSONAS, usePersona } from "~/lib/bm/persona";
-import { EditCard } from "./host";
+import { EditCard, PausedHostScreen } from "./host";
+import { HOST_PAUSED_IN_DEVELOPMENT } from "~/lib/bm/host-name";
 
 type Line = { id: string; from: "you" | "scott"; text: string; edits?: ChatLine["edits"] };
 let lineId = 0;
@@ -44,6 +45,10 @@ const STARTERS = [
  * Scott may propose actions here too, each a card he confirms.
  */
 export function AdviceScreen() {
+  if (HOST_PAUSED_IN_DEVELOPMENT) return <PausedHostScreen />;
+  return <ActiveAdviceScreen />;
+}
+function ActiveAdviceScreen() {
   const bm = useBM();
   const uid = bm.session?.user.id ?? "";
   const partner =

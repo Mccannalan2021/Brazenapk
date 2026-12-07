@@ -10,6 +10,8 @@ export const UPDATES: Update[] = [
   {
     date: "2026-12-07",
     items: [
+      "Scott.AI chat and advice are temporarily paused on the development backend. Other features remain available.",
+      "Android updates must now pass the full release checks on the exact source commit before publication.",
       "The next development APK includes its own Firebase registration for Android push notifications. Existing installations need the new native APK; an OTA cannot add Firebase.",
       "Phone notification setup now creates Android channels before asking permission, refreshes the inbox on incoming notifications, avoids replaying taps, and marks batches as seen faster.",
       "Family and personal details can keep a new draft locally during a connection problem, then sync it explicitly. Confirmed saves update the list without waiting for another full reload.",

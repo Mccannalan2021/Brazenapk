@@ -51,6 +51,7 @@ import { R } from "~/lib/bm/routes";
 import { usePowers } from "~/lib/bm/powers";
 import { PERSONAS, type Persona, usePersona } from "~/lib/bm/persona";
 import { PersonaChoices } from "./persona-picker";
+import { HOST_PAUSED_IN_DEVELOPMENT } from "~/lib/bm/host-name";
 
 const FIRST_OPENER = "Hi. I just walked in.";
 const RETURN_OPENER =
@@ -217,7 +218,19 @@ export function EditCard({
 }
 
 /** Chat with the AI host. Edits it proposes are saved only when the user taps Save. */
+export function PausedHostScreen() {
+  return <Page>
+    <Heading title="Scott.AI is paused" subtitle="The AI assistant is temporarily unavailable." />
+    <Card><Hint>Your existing data and settings are unchanged. You can still use the rest of the app.</Hint>
+      <Action label="Return home" onPress={() => router.replace(R.home)} />
+    </Card>
+  </Page>;
+}
 export function HostScreen() {
+  if (HOST_PAUSED_IN_DEVELOPMENT) return <PausedHostScreen />;
+  return <ActiveHostScreen />;
+}
+function ActiveHostScreen() {
   const bm = useBM();
   const uid = bm.session?.user.id ?? "";
   // ?support=1: the developer menu — same Scott, a separate conversation about logging an issue.
