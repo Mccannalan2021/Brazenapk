@@ -10,7 +10,6 @@ import type { SetName } from "./data";
 import { appInFront, pollDelay } from "./poll";
 import {
   accountKey,
-  dataKey,
   queryClient,
   resetRecords,
   setRecordsLive,
