@@ -35,7 +35,7 @@ export function DeadlineAlarmKeeper() {
   }, []);
 
   useEffect(() => {
-    if (Platform.OS === "web") return;
+    if (Platform.OS === "web" || !bm.ready || (uid && !bm.loaded)) return;
     let alive = true;
     void (async () => {
       try {
@@ -224,7 +224,7 @@ export function DeadlineAlarmKeeper() {
       }
     })();
     return () => { alive = false; };
-  }, [uid, rid, tasks.ready, tasks.habits, tasks.occurrences, penances.ready, penances.punishments, penances.completions, penances.notes, bm.relationship?.members, refreshTick]);
+  }, [uid, rid, bm.ready, bm.loaded, tasks.ready, tasks.habits, tasks.occurrences, penances.ready, penances.punishments, penances.completions, penances.notes, bm.relationship?.members, refreshTick]);
 
   return null;
 }
