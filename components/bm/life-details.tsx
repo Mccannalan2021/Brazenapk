@@ -1,7 +1,11 @@
 import React, { useState } from "react";
 import { randomUUID } from "expo-crypto";
 import { useBM } from "~/lib/bm/provider";
-import { patchDesireAnswers, useDesire } from "~/lib/bm/desire";
+import { useQuery } from "@tanstack/react-query";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "~/lib/bm-database";
+import { supabase, assertResult } from "~/lib/bm/client";
+import { dataKey } from "~/lib/bm/query";
 import { Action, Card, Choice, DoneFold, ErrorBox, Field, Hint, MenuGroup, NavigationRow, Sheet, Text, useAction } from "./ui";
 
 type Mode = "profile" | "family";
@@ -17,28 +21,24 @@ const PROMPTS: Record<string, string[]> = {
 };
 const LIMIT = 20;
 const PAGE = 6;
-function readEntries(answers: Record<string, string> | undefined, prefix: string): Entry[] {
-  if (!answers || !prefix) return [];
-  const out: Entry[] = [];
-  for (const [key, raw] of Object.entries(answers)) {
-    if (!key.startsWith(prefix)) continue;
-    try {
-      const v = JSON.parse(raw) as Partial<Entry> | null;
-      if (!v || typeof v.title !== "string" || typeof v.category !== "string" || typeof v.detail !== "string") continue;
-      out.push({ id: key.slice(prefix.length), title: v.title, category: v.category, detail: v.detail, done: v.done === true });
-    } catch { /* Ignore malformed values without overwriting them. */ }
-  }
-  return out.sort((a, b) => a.category.localeCompare(b.category) || a.title.localeCompare(b.title));
-}
-/** Optional, relationship-scoped entries on each author's existing desire-map row.
- * The linked partner can read; only the author edits. No new tables or grants.
- */
+type LifeRow = Entry & { relationship_id: string; user_id: string; mode: Mode };
+type LifeDatabase = Omit<Database, "public"> & {
+  public: Omit<Database["public"], "Tables"> & {
+    Tables: Database["public"]["Tables"] & {
+      bm_life_details: { Row: LifeRow; Insert: LifeRow; Update: Partial<Omit<Entry, "id">>; Relationships: [] };
+    };
+  };
+};
+const lifeClient = supabase as unknown as SupabaseClient<LifeDatabase>;
+/** Reset draft and sheet state whenever the account or relationship changes. */
 export function LifeDetails({ mode, partnerOnly = false }: { mode: Mode; partnerOnly?: boolean }) {
   const bm = useBM();
-  const desire = useDesire();
+  return <LifeDetailsForRelationship key={JSON.stringify([bm.session?.user.id, bm.relationship?.relationship_id, mode, partnerOnly])} mode={mode} partnerOnly={partnerOnly} />;
+}
+function LifeDetailsForRelationship({ mode, partnerOnly }: { mode: Mode; partnerOnly: boolean }) {
+  const bm = useBM();
   const rid = bm.relationship?.relationship_id;
   const uid = bm.session?.user.id;
-  const prefix = rid ? "life_" + mode + ":" + rid + ":" : "";
   const family = mode === "family";
   const categories = family ? FAMILY : PROFILE;
   const title = family ? "Our family life" : "The little things about me";
@@ -50,28 +50,41 @@ export function LifeDetails({ mode, partnerOnly = false }: { mode: Mode; partner
   const [archiveCount, setArchiveCount] = useState(PAGE);
   const [confirmRemove, setConfirmRemove] = useState(false);
   const action = useAction();
-  const mine = readEntries(desire.mine?.answers, prefix);
-  const theirs = readEntries(desire.theirs?.answers, prefix);
+  const details = useQuery({
+    queryKey: dataKey(uid ?? "", rid ?? "", "life-details:" + mode),
+    enabled: open && !!rid && !!uid,
+    queryFn: async () => assertResult(await lifeClient.from("bm_life_details").select("*").eq("relationship_id", rid!).eq("mode", mode).order("category").order("title")),
+  });
+  const stored = details.error ? [] : details.data ?? [];
+  const mine = stored.filter(x => x.user_id === uid);
+  const theirs = stored.filter(x => x.user_id !== uid);
   const rows = [...(!partnerOnly ? mine.map(entry => ({ entry, own: true })) : []), ...(family || partnerOnly ? theirs.map(entry => ({ entry, own: false })) : [])];
   const filters = ["All", ...new Set([...categories, ...rows.map(r => r.entry.category)])];
   const filtered = rows.filter(r => category === "All" || r.entry.category === category);
   const active = filtered.filter(r => !r.entry.done);
   const done = filtered.filter(r => r.entry.done);
-  const canEdit = !partnerOnly && !!uid && !!prefix && desire.ready && !desire.unavailable && !desire.error;
+  const canEdit = !partnerOnly && !!uid && !!rid && details.isSuccess && !details.error;
   function begin(entry?: Entry, prompt?: string) {
     action.clear(); setConfirmRemove(false);
     setDraft(entry ?? { id: randomUUID(), category: category === "All" ? categories[0] : category, title: prompt ?? "", detail: "", done: false });
   }
   async function write(entry: Entry, remove = false) {
-    if (!canEdit || !uid || !prefix) throw new Error("Reload before editing.");
+    if (!canEdit || !uid || !rid) throw new Error("Reload before editing.");
     const exists = mine.some(x => x.id === entry.id);
     if (!exists && (remove || mine.length >= LIMIT)) throw new Error("You can keep up to " + LIMIT + " entries per section. Edit or remove an old entry first.");
     const clean = { ...entry, category: entry.category.trim().slice(0, 48), title: entry.title.trim().slice(0, 80), detail: entry.detail.trim().slice(0, 300), done: family && entry.done };
     if (!remove && (!clean.title || !clean.category)) throw new Error("Enter a title and category.");
-    const raw = JSON.stringify(clean);
-    if (!remove && new TextEncoder().encode(raw).length > 600) throw new Error("Shorten this entry a little before saving.");
-    await patchDesireAnswers(uid, { [prefix + entry.id]: remove ? null : raw });
-    await desire.reload();
+    const fields = { category: clean.category, title: clean.title, detail: clean.detail, done: clean.done };
+    if (remove) {
+      const deleted = assertResult(await lifeClient.from("bm_life_details").delete().eq("id", entry.id).eq("relationship_id", rid).eq("user_id", uid).eq("mode", mode).select("id"));
+      if (!deleted?.length) throw new Error("Entry was not removed. Reload and try again.");
+    } else if (exists) {
+      const updated = assertResult(await lifeClient.from("bm_life_details").update(fields).eq("id", entry.id).eq("relationship_id", rid).eq("user_id", uid).eq("mode", mode).select("id"));
+      if (!updated?.length) throw new Error("Entry was not saved. Reload and try again.");
+    } else {
+      assertResult(await lifeClient.from("bm_life_details").insert({ id: entry.id, relationship_id: rid, user_id: uid, mode, ...fields }));
+    }
+    await details.refetch();
     setDraft(null); setConfirmRemove(false); action.setMessage(remove ? "Removed." : "Saved.");
   }
   function row({entry, own}: {entry: Entry; own: boolean}) {
@@ -80,8 +93,8 @@ export function LifeDetails({ mode, partnerOnly = false }: { mode: Mode; partner
   return <>
     <MenuGroup><NavigationRow title={title} subtitle={family ? "Home, parenting, money, health, goals and more" : rows.length ? rows.length + " personal answers" : "Favourites, quirks, dreams and comfort"} icon={family ? "HeartHandshake" : "Heart"} onPress={() => { setOpen(true); setDraft(null); setCategory("All"); setCount(PAGE); setArchiveCount(PAGE); setArchived(false); action.clear(); }} /></MenuGroup>
     <Sheet open={open} onClose={() => { if (!action.busy) { setOpen(false); setDraft(null); } }} title={draft ? (family ? "Edit family plan" : "Personal answer") : title} maxHeight={0.9}>
-      <ErrorBox message={action.error || desire.error} />
-      {!desire.ready || desire.unavailable ? <><Hint>{desire.unavailable ? "This storage feature is not available on this backend." : "Loading your saved details."}</Hint><Action secondary label="Retry" onPress={() => void desire.reload()} /></> : draft ? <>
+      <ErrorBox message={action.error || (details.error ? details.error.message : "")} />
+      {!rid || !uid || !details.isSuccess || details.error ? <><Hint>{!rid || !uid ? "Connect with your partner first." : details.error ? "Saved details could not be loaded on this backend." : "Loading your saved details."}</Hint><Action secondary label="Retry" disabled={!rid || !uid || details.isFetching} onPress={() => void details.refetch()} /></> : draft ? <>
         <Hint>Saved answers are visible to your linked partner. Do not enter passwords, account numbers or information you wish to keep private.</Hint>
         <Field label="Category (you can make your own)" value={draft.category} onChange={category => setDraft(d => d ? {...d, category} : d)} maxLength={48} />
         <Field label={family ? "Goal or plan" : "Question or title"} value={draft.title} onChange={title => setDraft(d => d ? {...d,title} : d)} maxLength={80} />
