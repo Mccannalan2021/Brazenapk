@@ -622,6 +622,11 @@ export function HomeScreen() {
         }
       />
       {joined && <PartnerLastActive />}
+      {joined && (
+        <MenuGroup>
+          <NavigationRow title="Accountability" subtitle="Progress, tasks, skips, penance, rewards and points for both of you" icon="ClipboardCheck" onPress={() => router.push(R.accountability)} />
+        </MenuGroup>
+      )}
       <ErrorBox message={bm.error || (ready ? d.error : "")} />
       {/* Nothing below may show a zero or an empty list before the server has answered. */}
       {!ready ? (
