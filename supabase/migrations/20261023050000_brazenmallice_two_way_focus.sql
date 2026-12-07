@@ -1,0 +1,1 @@
+-- applied by the mobile thread via the Supabase MCP on 2026-10-23; body = supabase/migrations/20261023050000_brazenmallice_two_way_focus.sql;
