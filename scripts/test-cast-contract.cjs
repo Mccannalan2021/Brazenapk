@@ -10,6 +10,7 @@ assert.match(cast, /expiresAt:\s*Date\.now\(\)\s*\+\s*90_000/);
 assert.match(cast, /pendingRequest\?\.id\s*!==\s*requestId/);
 assert.match(bridge, /if\s*\(!client\)\s*\{[\s\S]*setTimeout\(\(\)\s*=>\s*clearPendingCastMedia\(request\.id\)/);
 assert.match(bridge, /\.loadMedia\(/);
+assert.match(bridge, /metadata:\s*\{\s*type:\s*"generic",\s*title:\s*request\.title\s*\}/);
 assert.match(bridge, /catch\(\(error: unknown\)\s*=>\s*\{[\s\S]*clearPendingCastMedia\(request\.id\)/);
 
 console.log("Cast pending-media lifecycle contract passed.");
