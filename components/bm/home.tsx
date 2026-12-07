@@ -24,6 +24,7 @@ import {
 import { useBM } from "~/lib/bm/provider";
 import { useData } from "~/lib/bm/data";
 import { markHomeDataReady } from "~/lib/bm/performance";
+import { UpdateNotice } from "./update-notice";
 import { husbandTitle, wifeTitle } from "~/lib/bm/titles";
 import { PartnerCode } from "./setup";
 import { FreeUseCard } from "./free-use";
@@ -601,6 +602,7 @@ export function HomeScreen() {
         }
       />
       {joined && <PartnerLastActive />}
+      {myId && <UpdateNotice key={myId} uid={myId} />}
       <ErrorBox message={bm.error || (ready ? d.error : "")} />
       {/* Nothing below may show a zero or an empty list before the server has answered. */}
       {!ready ? (

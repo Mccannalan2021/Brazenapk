@@ -10,6 +10,9 @@ export const UPDATES: Update[] = [
   {
     date: "2026-12-07",
     items: [
+      "A dismissible What's new card appears on Home after an update, with the full release notes one tap away.",
+      "Existing development APKs can receive compatible code updates again; Android remote push still requires the new Firebase-enabled APK.",
+      "Guided experiences now include solo reflection, a clearer readiness check, and improved pause, resume and stop timing.",
       "In development, the wife can issue a voluntary penance request for her husband in Good Boy Duties or Penance. He can accept, decline, complete or withdraw, and she can acknowledge completion.",
       "The husband's task section is now called Good Boy Duties, with rewards still available in their own tab.",
       "Scott.AI chat and advice are temporarily paused on the development backend. Other features remain available.",

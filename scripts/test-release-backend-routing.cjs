@@ -81,3 +81,9 @@ assert.ok(hostName.includes(previewUrl));
 assert.ok(!hostName.includes(productionUrl));
 assert.match(read("components/bm/host.tsx"), /if \(HOST_PAUSED_IN_DEVELOPMENT\) return <PausedHostScreen/);
 assert.match(read("components/bm/advice.tsx"), /if \(HOST_PAUSED_IN_DEVELOPMENT\) return <PausedHostScreen/);
+
+assert.match(ota,/name: Publish compatible OTA for existing development APKs[\s\S]*?BRAZEN_LEGACY_DEV_OTA: "1"[\s\S]*?--channel devapk --environment preview/);
+const notice = read("components/bm/update-notice.tsx");
+assert.match(notice,/authStorage\.setItem\(key,release\)/);
+assert.match(notice,/router\.push\(R\.updates\)/);
+assert.match(read("components/bm/home.tsx"),/<UpdateNotice key=\{myId\} uid=\{myId\}/);

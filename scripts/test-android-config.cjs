@@ -55,6 +55,18 @@ try {
   assert.ok(firebase.client[0].api_key?.length);
   assert.equal(firebase.private_key, undefined);
 
+  process.env.BRAZEN_LEGACY_DEV_OTA = "1";
+  const legacyOta = config("devapk");
+  assert.equal(legacyOta.version, "6.0.55");
+  assert.equal(legacyOta.android.package, "brazen.scott.dev");
+  assert.equal(legacyOta.android.googleServicesFile, undefined);
+  assert.equal(legacyOta.extra.androidRemotePushEnabled, false);
+  assert.equal(legacyOta.extra.androidRemotePushDisabled, true);
+  process.env.EAS_BUILD = "true";
+  assert.throws(() => config("devapk"), /Legacy dev OTA flag/);
+  delete process.env.EAS_BUILD;
+  delete process.env.BRAZEN_LEGACY_DEV_OTA;
+
   const registered = config("devapk", validFile);
   assert.equal(registered.android.googleServicesFile, validFile);
   assert.equal(registered.extra.androidRemotePushEnabled, true);
@@ -73,5 +85,6 @@ try {
   delete process.env.APP_VARIANT;
   delete process.env.BRAZEN_DEV_GOOGLE_SERVICES_FILE;
   delete process.env.BRAZEN_DEV_GOOGLE_SERVICES;
+  delete process.env.BRAZEN_LEGACY_DEV_OTA;
   fs.rmSync(tempDir, { recursive: true, force: true });
 }

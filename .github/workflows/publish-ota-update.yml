@@ -171,3 +171,11 @@ jobs:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
           APP_VARIANT: devapk
         run: eas update --platform android --channel devapk --environment preview --message "$OTA_MESSAGE" --non-interactive
+
+      - name: Publish compatible OTA for existing development APKs
+        if: ${{ matrix.channel == 'preview' }}
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          APP_VARIANT: devapk
+          BRAZEN_LEGACY_DEV_OTA: "1"
+        run: eas update --platform android --channel devapk --environment preview --message "$OTA_MESSAGE (existing 6.0.55 APK)" --non-interactive
