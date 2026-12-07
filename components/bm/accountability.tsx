@@ -74,6 +74,9 @@ export function AccountabilityScreen() {
   const eligible = total - counts.skipped;
   const percentage = eligible ? Math.round(100 * counts.completed / eligible) : null;
   const balance = role === "Wife" ? d.balances?.wife : d.balances?.husband;
+  const penanceTotal = p.accepted + p.awaiting + p.revise + p.open;
+  const acceptedRate = role === "Wife" && penanceTotal ? Math.round(100 * p.accepted / penanceTotal) + "%" : "—";
+  const skippedRate = total ? Math.round(100 * counts.skipped / total) + "%" : "—";
   return <Page>
     <Heading eyebrow="OUR SHARED JOURNEY" title="Accountability" subtitle="See what is done, what needs attention and what can be put away." />
     <Choice label="Whose progress?" choices={["Wife", "Husband"]} value={role} onChange={setRole} display={v => v === "Wife" ? wifeTitle(bm.relationship) : husbandTitle(bm.relationship)} />
@@ -85,9 +88,11 @@ export function AccountabilityScreen() {
         <Figure value={percentage === null ? "—" : percentage + "%"} size={46} className="text-tertiary" />
         <View accessibilityLabel={percentage === null ? "No eligible tasks" : percentage + " percent approved"} className="h-3 overflow-hidden rounded-full bg-muted"><View className="h-full rounded-full bg-primary" style={{ width: (percentage ?? 0) + "%" as `${number}%` }} /></View>
         <Hint>{counts.completed + " approved of " + eligible + " due or started occurrences, excluding approved skips. Future occurrences are not counted. A safety pause is not an overdue task."}</Hint>
+        <View className="flex-row gap-2"><Metric label="Approved skip rate" value={skippedRate} /><Metric label="Occurrences counted" value={total} /></View>
         {Object.entries(LABELS).map(([k, label]) => <View key={k} className="flex-row items-center justify-between gap-2"><Text className="flex-1 text-body">{label}</Text><Text className="text-h6">{counts[k as Bucket]}</Text></View>)}
       </Card>
       <Section title="Penance & follow-up">
+        <Card><Text className="text-caption text-muted-foreground">Accepted penance rate</Text><Figure value={acceptedRate} size={35} className="text-tertiary" /><Hint>Accepted divided by accepted and outstanding penance. Inactive records are excluded.</Hint></Card>
         <View className="flex-row gap-2"><Metric label="Accepted" value={p.accepted} /><Metric label="Awaiting review" value={p.awaiting} /></View>
         <View className="flex-row gap-2"><Metric label="Open" value={p.open} /><Metric label="Returned" value={p.revise} /></View>
         <Hint>{p.inactive + " inactive/cleared in selected period. "} {role === "Husband" ? "Reciprocal penance verdicts are not supported by the current review contract." : "Only accepted verdicts count as finished."}</Hint>
