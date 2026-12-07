@@ -133,7 +133,7 @@ export function FavoursScreen() {
   if (!f.loaded)
     return (
       <Page>
-        <Heading eyebrow={f.isWife ? "For " + his : "From " + hers} title={f.isWife ? "For Him" : "His rewards"} />
+        <Heading title="Good Boy Duties" />
         <Loading error={f.error} onRetry={f.retry} />
       </Page>
     );
@@ -172,8 +172,8 @@ export function FavoursScreen() {
   return (
     <Page>
       <Heading
-        eyebrow={f.isWife ? "For " + his : "From " + hers}
-        title={f.isWife ? "For Him" : "His rewards"}
+        eyebrow={f.isWife ? "For " + his : undefined}
+        title={linkedClaim || linkedProposal || (!linkedDay && tab === "Favours") ? "His rewards" : "Good Boy Duties"}
         subtitle={
           f.isWife
             ? "Little favours, appreciation and rewards for " + his + ". Agree on tasks together, then approve the ones he completes."
@@ -214,13 +214,13 @@ export function FavoursScreen() {
           choices={["Tasks", "Favours"]}
           value={tab}
           onChange={setTab}
-          display={(v) => (v === "Favours" ? "Rewards" : v)}
+          display={(v) => (v === "Favours" ? "Rewards" : "Good Boy Duties")}
         />
       )}
 
       {focus === "one" || (linkedDay && focus !== "missing") ? null : tab === "Tasks" ? (
         <>
-          <Section title={f.isWife ? his + "’s tasks today" : "Your tasks today"}>
+          <Section title="Good Boy Duties · Today">
             {f.todayTasks.length ? (
               <View className="gap-2">
                 <Text className="text-caption text-muted-foreground">
@@ -271,7 +271,7 @@ export function FavoursScreen() {
             )}
             <ErrorBox message={act.error} />
             {f.isWife && (
-              <Action icon="Plus" label="Ask him a little favour" onPress={() => openTask()} />
+              <Action icon="Plus" label="Assign a duty" onPress={() => openTask()} />
             )}
           </Section>
           {f.isWife && !!f.otherTasks.length && (
@@ -306,7 +306,7 @@ export function FavoursScreen() {
                     <LucideIcon name="Pencil" className="h-4 w-4 text-muted-foreground" />
                   </Pressable>
                 ))}
-              {othersOpen && f.otherTasks.length > otherCount && <Action secondary label="Show more scheduled tasks" onPress={() => setOtherCount(n => n + 8)} />}
+              {othersOpen && f.otherTasks.length > otherCount && <Action secondary label="Show more scheduled duties" onPress={() => setOtherCount(n => n + 8)} />}
             </MenuGroup>
           )}
         </>
@@ -830,8 +830,8 @@ function TaskSheet({
     <Sheet
       open={!!editing}
       onClose={onClose}
-      eyebrow={"A task for " + his}
-      title={editing?.id ? "Edit his task" : "New task for " + his}
+      eyebrow="Good Boy Duties"
+      title={editing?.id ? "Edit duty" : "New duty for " + his}
       maxHeight={0.9}
     >
       <Dropdown

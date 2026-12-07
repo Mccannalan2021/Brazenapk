@@ -107,7 +107,7 @@ export function AccountabilityScreen() {
     <Section title="Manage & history"><MenuGroup>
       <NavigationRow title="Good Girl" subtitle="Demands, submissions and completed history" icon="Sparkles" onPress={() => router.push(R.habits)} />
       <NavigationRow title="Tasks" subtitle="Daily and recurring tasks" icon="ListTodo" onPress={() => router.push(R.tasks)} />
-      <NavigationRow title="For Him" subtitle="His tasks, rewards and points" icon="Gift" onPress={() => router.push(R.favours)} />
+      <NavigationRow title="Good Boy Duties" subtitle="His duties, rewards and points" icon="Gift" onPress={() => router.push(R.favours)} />
       <NavigationRow title="Penance" icon="Gavel" onPress={() => router.push(R.punishments)} />
       <NavigationRow title="Rewards" icon="Gift" onPress={() => router.push(R.rewards)} />
       <NavigationRow title="Needs you" icon="ClipboardCheck" onPress={() => router.push(R.approvals)} />

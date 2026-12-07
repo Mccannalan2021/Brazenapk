@@ -136,7 +136,7 @@ export const ROUTES: RouteInfo[] = [
   { path: R.us, title: "Us" },
   { path: R.tonight, title: "Tonight", parent: R.home },
   { path: R.reminders, title: "Daily reminders", parent: R.home },
-  { path: R.favours, title: "His rewards", parent: R.home },
+  { path: R.favours, title: "Good Boy Duties", parent: R.home },
   { path: R.taskMenu, title: "Task menu", parent: R.habits },
   { path: R.bugs, title: "Bug log", parent: R.settings },
   { path: R.house, title: "House rules", parent: R.settings },

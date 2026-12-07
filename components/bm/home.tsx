@@ -228,7 +228,7 @@ export function HomeScreen() {
     if (waiting("task_submission"))
       todos.push({
         icon: "ListChecks",
-        label: "His tasks to review",
+        label: "Good Boy Duties to review",
         count: waiting("task_submission"),
         href: R.approvals,
       });
@@ -480,7 +480,7 @@ export function HomeScreen() {
   const arcade = bm.profile?.ui_mode === "arcade";
   const accountability = joined ? <MenuGroup>
     <NavigationRow title="Accountability" subtitle="Progress, tasks, skips, penance, rewards and points for both of you" icon="ClipboardCheck" onPress={() => router.push(R.accountability)} />
-    <NavigationRow title="For Him" subtitle="His tasks, rewards and points" icon="Gift" onPress={() => router.push(R.favours)} />
+    <NavigationRow title="Good Boy Duties" subtitle="His duties, rewards and points" icon="Gift" onPress={() => router.push(R.favours)} />
   </MenuGroup> : null;
   const asksWidget = joined ? <Section title="Your asks & to-dos" action={{ label: "See all", onPress: () => router.push(R.approvals) }}>
     {herAsks.length || herRest.length ? <MenuGroup>{[...herAsks, ...herRest].map(t => <TodoRow key={t.label} {...t} />)}</MenuGroup> : <Hint>{"Nothing waiting on " + his + ", and nothing waiting on you."}</Hint>}
@@ -519,7 +519,7 @@ export function HomeScreen() {
         />
       </Section></>;
   const common = [
-    { id: "accountability", title: "Accountability & For Him", content: accountability },
+    { id: "accountability", title: "Accountability & Good Boy Duties", content: accountability },
     { id: "focus", title: "Focus", content: joined ? <><FocusPin /><HerFocusPin compact={husband || arcade} /></> : null },
     { id: "demands", title: "Today's demands", content: joined ? <TodayDemands /> : null },
     { id: "moment", title: "In the moment", content: momentBlock },
