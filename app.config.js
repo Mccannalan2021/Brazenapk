@@ -5,7 +5,11 @@ const withMediaRouterCompatibility = config => withProjectBuildGradle(config, co
   if (!config.modResults.contents.includes(marker)) {
     config.modResults.contents += `\n${marker}\nallprojects {
     configurations.configureEach {
-        resolutionStrategy.force 'androidx.mediarouter:mediarouter:1.8.1'
+        // Cast 23.0.0 ships Kotlin 2.4.0 metadata, newer than the SDK 57 compiler.
+        // Keep the last compatible Cast 22.3.x patch until the Expo toolchain is upgraded.
+        resolutionStrategy.force 'androidx.mediarouter:mediarouter:1.8.1',
+            'com.google.android.gms:play-services-cast:22.3.1',
+            'com.google.android.gms:play-services-cast-framework:22.3.1'
     }
 }\n`;
   }
