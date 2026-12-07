@@ -3,6 +3,12 @@ name: Android APK
 on:
   # Native builds require an explicit manual dispatch.
   workflow_dispatch:
+    inputs:
+      confirm_build:
+        description: 'I confirm that this native build should start'
+        required: true
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -13,6 +19,7 @@ concurrency:
 
 jobs:
   build:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.confirm_build == true }}
     name: Build and publish Android APK
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -20,9 +27,10 @@ jobs:
       DRAFTBIT_GITHUB_APK_BUILD: '1'
 
     steps:
-      - name: Check out the app
+      - name: Check out App branch
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
+          ref: App
           persist-credentials: false
 
       - name: Set up Node.js
@@ -89,6 +97,7 @@ jobs:
         uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
         with:
           tag_name: android-beta-${{ github.run_number }}
+          target_commitish: App
           name: Brazen.Scott Android Beta ${{ github.run_number }}
           body: |
             Installable Android debug build from the App branch.
