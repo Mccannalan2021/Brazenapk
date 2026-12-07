@@ -216,3 +216,92 @@ commit, the app will have a much stronger release case.
 Audit limitations: no full historical Git scan, live Supabase re-audit,
 physical-device test, fresh APK build, or iOS signing test was performed as
 part of this static review.
+
+
+=====================================================================
+9. LIVE FOLLOW-UP — 2026-12-07
+=====================================================================
+
+Latest App branch head at this follow-up: 9dc74d61090294b00d5f8566226e1ba74b4828d4.
+
+Workflow changes committed on App:
+- 63b3dabc: Android Release now selects preview or production Supabase URL
+  and publishable key based on the selected EAS build profile. Production
+  builds fail closed if separate production credentials are missing or the
+  production URL equals the preview URL.
+- 2fec3422: Development APK workflow now targets App explicitly.
+- 9dc74d61: Development APK workflow now builds locally and uploads an APK
+  artifact, avoiding the exhausted Expo cloud Android build quota.
+
+Validation status at time of this addendum:
+- The preceding App commit 2425dace passed Hardening quality gates and
+  preview OTA publication.
+- On 2fec3422, the remote development APK attempt failed because the Expo
+  Free plan's monthly Android cloud build allowance was exhausted.
+- The workflow was then changed to a local EAS build on GitHub Actions.
+  The local build workflow is running/pending validation at this addendum.
+  Do not claim an APK has been produced until the artifact exists.
+- Quality and OTA checks for 9dc74d61 were queued when this addendum was
+  written.
+
+LIVE SUPABASE RECHECK:
+- Development project migration ledger: 124 versions.
+- Production project migration ledger: 87 versions.
+- Production is missing 37 versions present in development, not 35.
+- The missing migration names/versions were enumerated in the related
+  GitHub Issue #30. They include historical baby-name catalog migrations,
+  private-schema access/grant changes, realtime policies, per-user settings,
+  deadline controls, voice/couple features, and manual deadline lock changes.
+- Only 17 SQL migration files are currently tracked under supabase/migrations
+  in the App branch, despite 124 migrations being recorded in development.
+  This is a migration-source completeness/reproducibility gap. Do not run
+  a bulk production migration push from this repository until the missing
+  migration source has been recovered or a verified schema baseline has
+  been created.
+
+CORRECTION TO THE PREVIOUS RLS ADVISORY INTERPRETATION:
+- Production has two bm_private tables with RLS disabled:
+  family_planning_firsts and stranger_chat_warned.
+- Direct privilege checks show anon has no bm_private schema USAGE, and
+  neither anon nor authenticated has SELECT/INSERT/UPDATE/DELETE privileges
+  on any bm_private table. A scan of all bm_private tables found no direct
+  client table grants.
+- Both tables are owned by postgres and have no explicit table ACL.
+- The public SECURITY DEFINER wrappers that use these tables are granted
+  to authenticated, use an empty search_path, and check auth.uid() plus
+  relationship membership before reading/writing. The source was inspected.
+- Therefore the earlier wording that these two tables were directly
+  exposed to anon/authenticated was too strong and is corrected here.
+  The RLS-disabled advisor finding remains a defense-in-depth concern, but
+  the checks performed did not show direct client table access.
+- Development has RLS enabled on both corresponding tables and likewise
+  has no direct client table grants.
+- A migration drift problem remains. Avoid enabling FORCE ROW LEVEL SECURITY
+  because it could affect SECURITY DEFINER functions owned by postgres.
+  Any hardening migration should be tested against those functions first.
+
+LIVE SECURITY CONFIGURATION:
+- The connected project review still indicates leaked-password protection
+  is disabled. Enable it in Supabase Auth settings after checking user
+  impact and provider configuration.
+- Review SECURITY DEFINER functions individually. Counts are inventory
+  data, not vulnerability counts.
+- No production data was modified during this follow-up.
+
+RELEASE CONFIGURATION:
+- Android Release previously injected preview Supabase credentials even
+  when the selected build profile was production. This is now corrected in
+  App commit 63b3dabc, with explicit production secret requirements and a
+  fail-closed URL separation check. Await workflow validation.
+- The Dev APK workflow was previously tied to a stale feature branch and
+  consumed Expo cloud Android build quota. It now checks out App and uses
+  a local build on GitHub Actions. Await artifact validation.
+
+NEXT PRIORITIES:
+1. Recover the missing migration source or create a reviewed schema baseline.
+2. Complete the local Dev APK workflow and verify the uploaded artifact.
+3. Confirm production Android release workflow selects production settings.
+4. Enable leaked-password protection after reviewing auth impact.
+5. Protect App and set it as default branch through repository administration.
+6. Run separate-account authorization tests and two-device lock/notification
+   acceptance tests.
