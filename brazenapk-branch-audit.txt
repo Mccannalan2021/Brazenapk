@@ -71,9 +71,11 @@ Positive:
 Still needs work:
 - The quality workflow checks TypeScript, Expo Doctor and ESLint. It is not
   a substitute for business-logic, integration, or end-to-end tests.
-- Android Release still exposes EXPO_TOKEN at job scope. Move it to the
-  smallest step that needs it.
-- Several workflows still use yarn install --no-immutable. Make dependency
+- Android Release previously exposed EXPO_TOKEN at job scope. This was
+  corrected on App commit 3634c69: the token is now scoped to the secret
+  check, EAS project verification, and build steps.
+- Several workflows still use yarn install --no-immutable, including Android
+  Release, OTA publishing, APK build, and quality gates. Make dependency
   preparation deterministic, commit the resulting lockfile, and use
   yarn install --immutable in validation and release jobs.
 - Pin all third-party GitHub Actions to full commit SHAs and pin EAS CLI to
