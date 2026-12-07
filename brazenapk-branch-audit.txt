@@ -390,7 +390,7 @@ Three production-only hotfix migrations have now been applied and their
 matching SQL source committed to App:
 - 20261207043446 scope_private_relationship_helpers_hotfix
 - 20261207043850 enable_rls_on_private_helper_tables
-- 20261207043932 index_uncovered_foreign_keys
+- 20261207043932 index_uncovered_foreign_keys and 20261207045820 revoke_anon_album_helpers_and_fk_indexes_hotfix
 
 Live production verification after these changes:
 - Both bm_private.family_planning_firsts and
@@ -400,7 +400,9 @@ Live production verification after these changes:
   not forced through RLS.
 - The production Supabase advisor no longer reports these tables as
   RLS-disabled and no longer reports unindexed foreign keys for the six
-  reviewed constraints.
+  reviewed constraints. Anonymous/PUBLIC execution was also revoked from
+  bm_private.album_readable, album_referenced, and album_uploadable while
+  authenticated execution was retained; live checks confirm anon_execute=false.
 - The migration created six supporting indexes: user_id on the two
   bm_private tables, plus claim_id, giver, requested_by, and reward_id on
   bm_reward_proposals. The advisor may now show some of these as unused
@@ -411,7 +413,7 @@ Corrected migration accounting:
 - Development has 124 migration versions.
 - Production has 90 migration versions after the three hotfixes.
 - 37 versions present in development are still absent from production.
-- The three hotfix versions above exist only in production so far. Therefore
+- The four hotfix versions above exist only in production so far. Therefore
   the raw count difference is 34, but the actual development-to-production
   missing-version list remains 37.
 - App now tracks 20 SQL migration files, not the previous 17. It still does
@@ -463,8 +465,8 @@ MIGRATION SOURCE RECOVERY:
   Their original SQL could not be recovered. Matching comment-only
   placeholders preserve their version IDs for existing environments but
   are not a fresh-database bootstrap solution.
-- Three production-only hotfix migrations are also tracked, bringing the
-  active migration directory to 127 files.
+- Four production-only hotfix migrations are also tracked, bringing the
+  active migration directory to 128 files.
 - Four noncanonical drafts were moved to supabase/migration_archive so the
   Supabase CLI cannot treat them as pending migrations. This includes an
   explicitly development-only penance seed and three duplicate-timestamp
