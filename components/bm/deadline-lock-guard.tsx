@@ -110,10 +110,12 @@ export function DeadlineLockGuard() {
     const bypassKey = `deadline-emergency-bypass:${lock.id}`;
     const rid = bm.relationship?.relationship_id, uid = bm.session?.user.id;
     setBusy(true);
+    try { await SecureStore.setItemAsync(bypassKey, "1"); } catch { /* Server-side exit remains available. */ }
+    if (rid && uid) {
+      try { await SecureStore.deleteItemAsync(`deadline-active-lock:${rid}:${uid}`); } catch { /* The guard will re-check server state. */ }
+    }
+    setLock(null); setCode(""); setMessage("");
     try {
-      await SecureStore.setItemAsync(bypassKey, "1");
-      if (rid && uid) await SecureStore.deleteItemAsync(`deadline-active-lock:${rid}:${uid}`);
-      setLock(null); setCode(""); setMessage("");
       if (contextRef.current === emergencyContext) {
         await emergencyDeadlineExit();
         await SecureStore.deleteItemAsync(bypassKey);
