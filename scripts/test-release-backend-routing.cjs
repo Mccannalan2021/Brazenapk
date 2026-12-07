@@ -60,3 +60,11 @@ assert.match(updateScreen, /Updates\.isEnabled/);
 assert.match(updateScreen, /if \(busy\.current\) return/);
 assert.match(updateScreen, /disabled=\{checking \|\| !canUpdate\}/);
 console.log("Android release, OTA, beta routing and update diagnostics checks passed.");
+
+// Solo reflection is explicitly selected; shared mode still requires two local confirmations.
+const guided = read("components/bm/guided-experiences.tsx");
+assert.match(guided, /const ready = firstReady && \(solo \|\| secondReady\)/);
+assert.match(guided, /chip\("Solo", solo, \(\) => \{ setSolo\(true\); resetReady\(\); \}\)/);
+assert.match(guided, /solo \? soloCues\[selected\]/);
+assert.match(guided, /if \(!ready \|\| phase !== "paused"\) return/);
+assert.match(guided, /deadline\.current = null; pausedMs\.current = 0; resetReady\(\); setPhase\("ended"\)/);
