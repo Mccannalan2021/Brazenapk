@@ -100,25 +100,25 @@ export function DeadlineLockGuard() {
       }
       else { setCode(""); setMessage("That code is invalid, expired, or already used."); }
     } catch (e) {
+      if (contextRef.current !== verifyContext) return;
       setMessage(e instanceof Error ? e.message : "Could not verify the code.");
     } finally { setBusy(false); }
   };
   const emergency = async () => {
     if (!lock || !contextRef.current) return;
     const emergencyContext = contextRef.current;
-    setBusy(true);
     const bypassKey = `deadline-emergency-bypass:${lock.id}`;
-    if (bypassKey) await SecureStore.setItemAsync(bypassKey, "1");
     const rid = bm.relationship?.relationship_id, uid = bm.session?.user.id;
-    if (rid && uid) await SecureStore.deleteItemAsync(`deadline-active-lock:${rid}:${uid}`);
-    setLock(null); setCode(""); setMessage("");
+    setBusy(true);
     try {
+      await SecureStore.setItemAsync(bypassKey, "1");
+      if (rid && uid) await SecureStore.deleteItemAsync(`deadline-active-lock:${rid}:${uid}`);
+      setLock(null); setCode(""); setMessage("");
       if (contextRef.current === emergencyContext) {
         await emergencyDeadlineExit();
-        if (bypassKey) await SecureStore.deleteItemAsync(bypassKey);
+        await SecureStore.deleteItemAsync(bypassKey);
       }
-    }
-    catch { /* Local safety exit persists until the server can record it. */ }
+    } catch { /* Local safety exit persists until the server can record it. */ }
     finally { setBusy(false); }
   };
 
