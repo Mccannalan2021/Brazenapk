@@ -5,6 +5,7 @@ import { useBM } from "~/lib/bm/provider";
 import { useData } from "~/lib/bm/data";
 import { loadCoupleSettings } from "~/lib/bm/couple-experience";
 import { penanceState } from "~/lib/bm/submissions";
+import { authStorage } from "~/lib/bm/storage";
 
 function isQuiet(now: Date, start: string, end: string) {
   const parse = (v: string) => {
@@ -40,11 +41,13 @@ export function DeadlineAlarmKeeper() {
       try {
         const prefs = await loadCoupleSettings(rid, uid) as Record<string, unknown> | null;
         if (!alive) return;
+        const alarmStateKey = "bm-deadline-overdue:" + rid + ":" + uid;
         const scheduled = await Notifications.getAllScheduledNotificationsAsync();
         const existingDeadlineNotices = scheduled.filter((n) => (n.content.data as Record<string, unknown> | undefined)?.kind === "deadline_warning");
         const existingOverdueAlarms = scheduled.filter((n) => (n.content.data as Record<string, unknown> | undefined)?.kind === "deadline_overdue_alarm");
         if (prefs?.deadlineWarningsEnabled === false) {
           await Promise.all([...existingDeadlineNotices, ...existingOverdueAlarms].map((n) => Notifications.cancelScheduledNotificationAsync(n.identifier)));
+          await authStorage.removeItem(alarmStateKey);
           return;
         }
         const warnings = Array.isArray(prefs?.deadlineWarnings)
@@ -63,7 +66,11 @@ export function DeadlineAlarmKeeper() {
           });
         }
         const granted = (await Notifications.getPermissionsAsync()).status === "granted";
-        if (!granted) return;
+        if (!granted) {
+          await Promise.all([...existingDeadlineNotices, ...existingOverdueAlarms].map((n) => Notifications.cancelScheduledNotificationAsync(n.identifier)));
+          await authStorage.removeItem(alarmStateKey);
+          return;
+        }
         const keys = new Set(existingDeadlineNotices.flatMap((n) => {
           const d = n.content.data as Record<string, unknown> | undefined;
           return d?.kind === "deadline_warning" ? [String(d.key)] : [];
@@ -76,6 +83,13 @@ export function DeadlineAlarmKeeper() {
           const d = n.content.data as Record<string, unknown> | undefined;
           return d?.kind === "deadline_overdue_alarm" ? [String(d.key)] : [];
         }));
+        let persistedOverdueKeys = new Set<string>();
+        try {
+          const saved = await authStorage.getItem(alarmStateKey);
+          const parsed: unknown = saved ? JSON.parse(saved) : [];
+          if (Array.isArray(parsed)) persistedOverdueKeys = new Set(parsed.filter((x): x is string => typeof x === "string"));
+        } catch { persistedOverdueKeys = new Set(); }
+        for (const key of overdueKeys) persistedOverdueKeys.add(key);
         const desiredOverdueKeys = new Set<string>();
         for (const occurrence of tasks.occurrences) {
           const habit = habits.get(occurrence.habit_id);
@@ -85,7 +99,7 @@ export function DeadlineAlarmKeeper() {
           if (due <= Date.now()) {
             const overdueKey = occurrence.id + ":" + due;
             desiredOverdueKeys.add(overdueKey);
-            if (!overdueKeys.has(overdueKey)) {
+            if (!persistedOverdueKeys.has(overdueKey)) {
               await Notifications.scheduleNotificationAsync({
                 content: {
                   title: "Deadline passed",
@@ -95,6 +109,7 @@ export function DeadlineAlarmKeeper() {
                 },
                 trigger: null,
               });
+              persistedOverdueKeys.add(overdueKey);
             }
           }
           for (const minutes of warnings) {
@@ -164,6 +179,8 @@ export function DeadlineAlarmKeeper() {
             }
           }
         }
+        persistedOverdueKeys = new Set([...persistedOverdueKeys].filter((key) => desiredOverdueKeys.has(key)));
+        await authStorage.setItem(alarmStateKey, JSON.stringify([...persistedOverdueKeys]));
         await Promise.all([
           ...existingDeadlineNotices.filter((n) => {
             const data = n.content.data as Record<string, unknown> | undefined;
