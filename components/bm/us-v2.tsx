@@ -1,3 +1,4 @@
+import {WidgetDeck} from "./lair-widgets";
 import React from "react";
 import { Linking, View } from "react-native";
 import { router } from "expo-router";
@@ -149,11 +150,12 @@ export function HusbandGlance() {
   const pending = d.claims.filter((c) => isOpenClaim(c) && hisRewards.has(c.reward_id)).length;
   return (
     <>
-      <Card>
+      <WidgetDeck id="husband-glance" title="Overview" widgets={[
+      {id:"check-in",title:"Latest check-in",content:<Card>
         <Eyebrow>{husband ? "Your latest check-in" : his + "’s latest check-in"}</Eyebrow>
         <CheckInLine c={latest.data} name={husband ? "You" : his} />
-      </Card>
-      <Card glow>
+      </Card>},
+      {id:"points",title:"Points",content:<Card glow>
         <Eyebrow>{husband ? "Your points" : his + "’s points"}</Eyebrow>
         {d.ready ? (
           <>
@@ -173,10 +175,11 @@ export function HusbandGlance() {
         ) : (
           <Hint>Counting…</Hint>
         )}
-      </Card>
+      </Card>},
+      {id:"summary",title:"Progress history",content:husband?<ObedienceCard/>:null}
+      ]}/>
       {/* Her free use, read-only here (README decision 5); her switch lives on her Lair. */}
       <FreeUseCard desire={desire} readOnly />
-      {husband && <ObedienceCard />}
       <Section title="Quick links">
         <MenuGroup>
           <NavigationRow

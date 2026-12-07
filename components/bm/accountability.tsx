@@ -1,3 +1,4 @@
+import {WidgetDeck} from "./lair-widgets";
 import React, { useMemo, useState } from "react";
 import { View } from "react-native";
 import { router } from "expo-router";
@@ -83,26 +84,28 @@ export function AccountabilityScreen() {
     <Choice label="Period" choices={PACE} value={period} onChange={v => setPeriod(v as Period)} row />
     {!d.ready ? <Loading error={d.error} onRetry={d.retry} /> : !uid ? <Hint>This partner has not joined yet.</Hint> : <>
       <ErrorBox message={d.error} />
-      <Card glow>
+      <WidgetDeck id="accountability" title="Progress" widgets={[
+        {id:"completion",title:"Approved task completion",content:<Card glow>
         <Text className="text-h5">Approved task completion</Text>
         <Figure value={percentage === null ? "—" : percentage + "%"} size={46} className="text-tertiary" />
         <View accessibilityLabel={percentage === null ? "No eligible tasks" : percentage + " percent approved"} className="h-3 overflow-hidden rounded-full bg-muted"><View className="h-full rounded-full bg-primary" style={{ width: (percentage ?? 0) + "%" as `${number}%` }} /></View>
         <Hint>{counts.completed + " approved of " + eligible + " due or started occurrences, excluding approved skips. Future occurrences are not counted. A safety pause is not an overdue task."}</Hint>
         <View className="flex-row gap-2"><Metric label="Approved skip rate" value={skippedRate} /><Metric label="Occurrences counted" value={total} /></View>
         {Object.entries(LABELS).map(([k, label]) => <View key={k} className="flex-row items-center justify-between gap-2"><Text className="flex-1 text-body">{label}</Text><Text className="text-h6">{counts[k as Bucket]}</Text></View>)}
-      </Card>
-      <Section title="Penance & follow-up">
+      </Card>},
+      {id:"penance",title:"Penance & follow-up",content:<Section title="Penance & follow-up">
         <Card><Text className="text-caption text-muted-foreground">Accepted penance rate</Text><Figure value={acceptedRate} size={35} className="text-tertiary" /><Hint>Accepted divided by accepted and outstanding penance. Inactive records are excluded.</Hint></Card>
         <View className="flex-row gap-2"><Metric label="Accepted" value={p.accepted} /><Metric label="Awaiting review" value={p.awaiting} /></View>
         <View className="flex-row gap-2"><Metric label="Open" value={p.open} /><Metric label="Returned" value={p.revise} /></View>
         <Hint>{p.inactive + " inactive/cleared in selected period. "} {role === "Husband" ? "Reciprocal penance verdicts are not supported by the current review contract." : "Only accepted verdicts count as finished."}</Hint>
-      </Section>
-      <Section title="Points & rewards">
+      </Section>},
+      {id:"points",title:"Points & rewards",content:<Section title="Points & rewards">
         <View className="flex-row gap-2"><Metric label="Current balance" value={balance?.points ?? "—"} /><Metric label="Points added" value={result.added} /></View>
         <View className="flex-row gap-2"><Metric label="Points removed" value={result.removed} /><Metric label="Rewards fulfilled" value={result.fulfilled} /></View>
         <View className="flex-row gap-2"><Metric label="Rewards pending" value={result.pending} /><Metric label="Requests pending" value={result.asks} /></View>
         <Hint>{result.declined + " declined reward requests. Reward counts use claim date; penance counts use creation date; points use ledger entry date."}</Hint>
-      </Section>
+      </Section>}
+      ]}/>
     </>}
     <Section title="Manage & history"><MenuGroup>
       <NavigationRow title="Good Girl" subtitle="Demands, submissions and completed history" icon="Sparkles" onPress={() => router.push(R.habits)} />

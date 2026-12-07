@@ -1,3 +1,4 @@
+import {WidgetDeck} from "./lair-widgets";
 import React, { useEffect, useState } from "react";
 import { Platform, Pressable, View } from "react-native";
 import { router, type Href } from "expo-router";
@@ -591,7 +592,8 @@ export function PreferencesScreen() {
 
       <DeveloperSection />
 
-      <Section title="Look">
+      <WidgetDeck id="preferences-look" title="Appearance" widgets={[
+      {id:"look",title:"Mood lighting",halfSafe:true,content:<Section title="Look">
         <MenuGroup>
           <SwitchRow
             icon="Moon"
@@ -605,9 +607,8 @@ export function PreferencesScreen() {
             }}
           />
         </MenuGroup>
-      </Section>
-
-      <Section title="About">
+      </Section>},
+      {id:"about",title:"What's new",halfSafe:true,content:<Section title="About">
         <MenuGroup>
           <NavigationRow
             icon="Sparkles"
@@ -616,7 +617,8 @@ export function PreferencesScreen() {
             onPress={() => router.push(R.updates)}
           />
         </MenuGroup>
-      </Section>
+      </Section>}
+      ]}/>
     </Page>
   );
 }

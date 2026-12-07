@@ -1,3 +1,4 @@
+import {WidgetDeck} from "./lair-widgets";
 import React,{useEffect,useMemo,useRef,useState} from "react";
 import {Pressable,View} from "react-native";
 import {router} from "expo-router";
@@ -83,12 +84,9 @@ function Verse({uid,rid}:{uid:string;rid:string}){
     </Card>
     <Choice label="Explore" choices={["Galaxy","Adventure","Collection"]} value={tab} onChange={setTab}/>
     {!ready?<Loading error={d.error} onRetry={d.retry}/>:tab==="Galaxy"?<>
-      <Section title="The galaxy">
-        {WORLDS.map((world,i)=>{
+      <WidgetDeck id="verse-galaxy" title="Galaxy" widgets={WORLDS.map(world=>{
           const unlocked=progress.stars>=world.stars;
-          return <View key={world.id} className="gap-2">
-            {i>0&&<View className="h-4 w-px self-center bg-border"/>}
-            <Card>
+          return {id:world.id,title:world.title,halfSafe:true,content:<Card>
               <View className="flex-row items-center gap-3">
                 <View className={"h-14 w-14 rounded-full items-center justify-center border "+(unlocked?"bg-secondary border-tertiary/40":"bg-muted border-border")}>
                   <LucideIcon name={unlocked?world.icon:"Lock"} className={"h-7 w-7 "+(unlocked?"text-tertiary":"text-muted-foreground")}/>
@@ -96,10 +94,8 @@ function Verse({uid,rid}:{uid:string;rid:string}){
                 <View className="flex-1 gap-1"><Eyebrow>{unlocked?"DISCOVERED":"UNDISCOVERED · "+world.stars+" STARS"}</Eyebrow><Text className="text-h4">{world.title}</Text><Hint>{world.subtitle}</Hint></View>
               </View>
               {unlocked&&<Hint>Collected: {world.keepsake} · {world.companion}</Hint>}
-            </Card>
-          </View>;
-        })}
-      </Section>
+            </Card>};
+        })}/>
       <Action secondary label="Visit love notes" icon="Heart" onPress={()=>router.push(R.notes)}/>
     </>:tab==="Adventure"?<>
       <Card glow>
@@ -111,12 +107,12 @@ function Verse({uid,rid}:{uid:string;rid:string}){
       </Card>
       <Action secondary icon="CalendarHeart" label="Explore date night" onPress={()=>router.push(R.dateNight)}/>
     </>:<>
-      <Section title="Achievements">
-        <Card><Text className="text-h5">First light {progress.stars>0?"✦":"· Locked"}</Text><Hint>One love note in your shared space.</Hint>
+      <WidgetDeck id="verse-collection" title="Collection" widgets={[
+        {id:"achievements",title:"Achievements",content:<Section title="Achievements"><Card><Text className="text-h5">First light {progress.stars>0?"✦":"· Locked"}</Text><Hint>One love note in your shared space.</Hint>
           <Text className="text-h5">Two voices {progress.mutual?"✦":"· Locked"}</Text><Hint>A note from each partner.</Hint>
           <Text className="text-h5">Star collector {progress.stars>=12?"✦":"· Locked"}</Text><Hint>Twelve stars in the shared galaxy.</Hint></Card>
-      </Section>
-      <Section title="Companion sanctuary">
+      </Section>},
+      {id:"sanctuary",title:"Companion sanctuary",content:<Section title="Companion sanctuary">
         <Card glow><Eyebrow>YOUR COMPANION · THIS DEVICE</Eyebrow><View className="items-center gap-2"><LucideIcon name={chosen.icon} className="h-12 w-12 text-tertiary"/><Text className="text-h3">{chosen.companion}</Text><Hint>{chosen.keepsake}</Hint></View>
           <Hint>These are cosmetic beta companions. Your existing pet and tokens stay separate.</Hint>
           {!!pet.pet?.pet?.name&&pet.ready&&!pet.error&&<Hint>Your existing pet: {pet.pet.pet.name}</Hint>}
@@ -124,7 +120,8 @@ function Verse({uid,rid}:{uid:string;rid:string}){
         {progress.worlds.map(w=><Pressable key={w.id} accessibilityRole="button" accessibilityState={{selected:chosen.id===w.id,disabled:!loaded||local.busy}} disabled={!loaded||local.busy} onPress={()=>equip(w.id)} className="rounded-2xl border border-border bg-card p-4 flex-row items-center gap-3">
           <LucideIcon name={w.icon} className="h-6 w-6 text-tertiary"/><View className="flex-1"><Text className="text-h6">{w.companion}</Text><Hint>{w.keepsake}</Hint></View><Text className="text-caption">{chosen.id===w.id?"Equipped":"Equip"}</Text>
         </Pressable>)}
-      </Section>
+      </Section>}
+      ]}/>
     </>}
     <ErrorBox message={localError||local.error}/>
     <Sheet open={feedback} onClose={()=>setFeedback(false)} title="Help shape Brazenverse" eyebrow="BETA FEEDBACK">

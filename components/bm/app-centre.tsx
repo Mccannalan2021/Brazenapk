@@ -1,3 +1,4 @@
+import {WidgetDeck} from "./lair-widgets";
 import React, { useMemo, useState } from "react";
 import { View } from "react-native";
 import { router } from "expo-router";
@@ -32,14 +33,14 @@ function Activity() {
   const n=useNeedsYou();
   const d=useData("unread");
   return <>
-    <MenuGroup>
-      <NavigationRow icon="Bell" title="Inbox" subtitle={d.ready&&!d.error?d.unread.length+" unread":"Open your inbox"} onPress={()=>router.push(R.notifications)} />
-      <NavigationRow icon="ClipboardCheck" title="Needs you" subtitle={n.loaded&&!n.error?n.total+" awaiting your action":"Open approvals"} onPress={()=>router.push(R.approvals)} />
-      <NavigationRow icon="ListTodo" title="Good Boy Duties" subtitle="His duties, rewards and penance" onPress={()=>router.push(R.favours)} />
-      <NavigationRow icon="Gavel" title="Penance" subtitle="Review or respond to agreed requests" onPress={()=>router.push(R.punishments)} />
-      <NavigationRow icon="Gift" title="Rewards" onPress={()=>router.push(R.rewards)} />
-      <NavigationRow icon="BookHeart" title="History" onPress={()=>router.push(R.history)} />
-    </MenuGroup>
+    <WidgetDeck id="centre-shortcuts" title="Shortcuts" widgets={[
+    {id:"inbox",title:"Inbox",fixed:true,content:<MenuGroup><NavigationRow icon="Bell" title="Inbox" subtitle={d.ready&&!d.error?d.unread.length+" unread":"Open your inbox"} onPress={()=>router.push(R.notifications)} /></MenuGroup>},
+    {id:"approvals",title:"Needs you",fixed:true,content:<MenuGroup><NavigationRow icon="ClipboardCheck" title="Needs you" subtitle={n.loaded&&!n.error?n.total+" awaiting your action":"Open approvals"} onPress={()=>router.push(R.approvals)} /></MenuGroup>},
+    {id:"duties",title:"Good Boy Duties",halfSafe:true,content:<MenuGroup><NavigationRow icon="ListTodo" title="Good Boy Duties" subtitle="His duties, rewards and penance" onPress={()=>router.push(R.favours)} /></MenuGroup>},
+    {id:"penance",title:"Penance",halfSafe:true,content:<MenuGroup><NavigationRow icon="Gavel" title="Penance" subtitle="Review or respond to agreed requests" onPress={()=>router.push(R.punishments)} /></MenuGroup>},
+    {id:"rewards",title:"Rewards",halfSafe:true,content:<MenuGroup><NavigationRow icon="Gift" title="Rewards" onPress={()=>router.push(R.rewards)} /></MenuGroup>},
+    {id:"history",title:"History",halfSafe:true,content:<MenuGroup><NavigationRow icon="BookHeart" title="History" onPress={()=>router.push(R.history)} /></MenuGroup>}
+    ]}/>
     {!n.loaded||n.error?<Loading error={n.error} onRetry={n.retry}/>:<Section title="Awaiting your action">
       {!n.total && <Hint>No outstanding items in the approvals list.</Hint>}
       {n.sections.slice(0,8).map(s=><MenuGroup key={s.key}>{s.items.slice(0,5).map(item=><NavigationRow key={item.key} icon={s.icon} title={item.title} subtitle={item.sub} onPress={()=>router.push(item.href)} />)}</MenuGroup>)}
@@ -89,10 +90,12 @@ function Health(){
     setInfo({online:d.network.online,recent:d.recent.length,failed:d.recent.filter(x=>x.kind==="request").length,timings:recentPerformance(),queries:queries.length,fetching:queries.filter(q=>q.state.fetchStatus==="fetching").length,stale:queries.filter(q=>q.state.isInvalidated).length,at:new Date().toLocaleTimeString()});
   }
   return <>
-    <Card><Text className="text-h5">Installed update</Text><Text>Version: {Application.nativeApplicationVersion??"Unavailable"}</Text><Text>Runtime: {Updates.runtimeVersion??"Unavailable"}</Text><Text>Channel: {Updates.channel??"Unavailable"}</Text><Text>Source: {Updates.isEmbeddedLaunch?"APK":Updates.updateId?"OTA":"Unknown"}</Text><Action secondary label="Check for app updates" onPress={()=>router.push(R.updates)}/></Card>
-    <Card><Text className="text-h5">Device health</Text><Hint>Local snapshot only; no logs, message contents or credentials are sent. Counts cover the current app process, not just this session.</Hint><Action label={a.busy?"Checking…":"Inspect now"} disabled={a.busy} onPress={()=>void a.run(inspect)}/><ErrorBox message={a.error}/>
+    <WidgetDeck id="centre-health" title="Device health" widgets={[
+    {id:"installed",title:"Installed update",content:<Card><Text className="text-h5">Installed update</Text><Text>Version: {Application.nativeApplicationVersion??"Unavailable"}</Text><Text>Runtime: {Updates.runtimeVersion??"Unavailable"}</Text><Text>Channel: {Updates.channel??"Unavailable"}</Text><Text>Source: {Updates.isEmbeddedLaunch?"APK":Updates.updateId?"OTA":"Unknown"}</Text><Action secondary label="Check for app updates" onPress={()=>router.push(R.updates)}/></Card>},
+    {id:"health",title:"Device health",fixed:true,content:<Card><Text className="text-h5">Device health</Text><Hint>Local snapshot only; no logs, message contents or credentials are sent. Counts cover the current app process, not just this session.</Hint><Action label={a.busy?"Checking…":"Inspect now"} disabled={a.busy} onPress={()=>void a.run(inspect)}/><ErrorBox message={a.error}/>
     {info&&<><Hint>Measured at {info.at}</Hint><Text>Network: {info.online===null?"Unknown":info.online?"Connected":"Offline"}</Text><Text>Recent diagnostic entries: {info.recent} ({info.failed} request failures)</Text><Text>Scoped cached queries: {info.queries} · {info.fetching} fetching · {info.stale} invalidated</Text></>}
-    </Card>
-    {!!info&&<Card><Text className="text-h5">Measured performance</Text><Hint>Observed JavaScript/request durations, not native frame-rate or tap latency.</Hint>{!info.timings.length&&<Hint>No timings captured yet.</Hint>}{info.timings.slice(0,16).map(row=><View key={row.metric} className="gap-1"><Text className="text-caption">{row.metric}</Text><Text>{row.averageMs} ms average · {row.maxMs} ms max · {row.count} samples</Text></View>)}</Card>}
+    </Card>},
+    {id:"timings",title:"Measured performance",content:info?<Card><Text className="text-h5">Measured performance</Text><Hint>Observed JavaScript/request durations, not native frame-rate or tap latency.</Hint>{!info.timings.length&&<Hint>No timings captured yet.</Hint>}{info.timings.slice(0,16).map(row=><View key={row.metric} className="gap-1"><Text className="text-caption">{row.metric}</Text><Text>{row.averageMs} ms average · {row.maxMs} ms max · {row.count} samples</Text></View>)}</Card>:null}
+    ]}/>
   </>;
 }

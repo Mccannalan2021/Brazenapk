@@ -77,3 +77,6 @@ App centre on Home includes pending approvals, local authorized title search and
 
 ### Brazenverse (testing)
 Open Home → Brazenverse to explore six worlds, collect cosmetic companions, try optional daily adventures, and send beta feedback through the shared Bug log. Shared constellation progress is derived from existing authorized love notes. Cosmetics stay on the device; no real points or pet tokens are spent.
+
+### Widget layouts
+Use Arrange widgets on the converted dashboard/overview sections. Move, hide, choose compact/half/full-width, restore defaults and save. Preferences are per device and account; critical safety, navigation and form controls are not customizable. Further screens will need explicit widget slots.

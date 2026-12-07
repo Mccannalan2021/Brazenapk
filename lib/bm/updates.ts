@@ -10,6 +10,7 @@ export const UPDATES: Update[] = [
   {
     date: "2026-12-07",
     items: [
+      "Widget layouts now offer compact, half-width and full-width sizes, reordering, visibility and reset. Home, Accountability, Brazenverse, App centre, the partner overview and appearance preferences use the shared editor. Essential controls stay accessible; layouts are private to your account on this device.",
       "Brazenverse is now in testing for linked development accounts: explore a shared galaxy, discover worlds and achievements, equip cosmetic companions, draw optional daily adventures, and submit feedback. Existing points and pet progress are untouched.",
       "The first Home screen after an update now shows the complete recent release recap in a scrollable card, with a one-tap dismissal and full update history.",
       "Notification registration and sign-out cleanup now check the current account and cancel stale setup attempts. Firebase remote push still needs the new APK.",

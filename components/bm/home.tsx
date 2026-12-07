@@ -522,20 +522,22 @@ export function HomeScreen() {
       </Section></>;
   const common = [
     { id: "accountability", title: "Accountability & Good Boy Duties", content: accountability },
-    { id: "focus", title: "Focus", content: joined ? <><FocusPin /><HerFocusPin compact={husband || arcade} /></> : null },
+    { id: "focus", title: "Focus", fixed:true, content: joined ? <><FocusPin /><HerFocusPin compact={husband || arcade} /></> : null },
+    { id:"brazenverse",title:"Brazenverse",halfSafe:true,content:joined&&VERSE_TESTING?<MenuGroup><NavigationRow icon="Sparkles" title="Brazenverse · In testing" onPress={()=>router.push(R.brazenverse)}/></MenuGroup>:null },
+    { id:"app-centre",title:"App centre",halfSafe:true,content:joined?<MenuGroup><NavigationRow icon="Search" title="App centre" onPress={()=>router.push(R.appCentre)}/></MenuGroup>:null },
     { id: "demands", title: "Today's demands", content: joined ? <TodayDemands /> : null },
     { id: "moment", title: "In the moment", content: momentBlock },
     { id: "together", title: "Start something together", content: joined ? workflowBlock : null },
     { id: "reminders", title: "Reminders", content: remindersBlock },
   ];
   const husbandWidgets = [
-    { id: "needs", title: "Needs you", content: joined ? needsBlock : null },
+    { id: "needs", title: "Needs you", fixed:true, content: joined ? needsBlock : null },
     { id: "latest", title: "Latest updates", content: joined ? <HerLatest /> : null },
     { id: "ai", title: "AI companion", content: <View className="flex-row"><LinkTile icon={bot.icon} title={"Talk to " + bot.name} caption="Open the chat" onPress={() => router.push(R.host)} /></View> },
     { id: "mood", title: "Set the mood", content: setMoodBlock },
   ];
   const wifeWidgets = [
-    { id: "urgent", title: "Urgent items", content: joined && herUrgent.length ? <MenuGroup>{herUrgent.map(t => <TodoRow key={t.label} {...t} />)}</MenuGroup> : null },
+    { id: "urgent", title: "Urgent items", fixed:true, content: joined && herUrgent.length ? <MenuGroup>{herUrgent.map(t => <TodoRow key={t.label} {...t} />)}</MenuGroup> : null },
     { id: "asks", title: "Your asks & to-dos", content: asksWidget },
   ];
   const widgets = [
@@ -604,8 +606,8 @@ export function HomeScreen() {
       />
       {joined && <PartnerLastActive />}
       {myId && <UpdateNotice key={myId} uid={myId} />}
-      {joined && VERSE_TESTING && <MenuGroup><NavigationRow icon="Sparkles" title="Brazenverse · In testing" subtitle="Explore your galaxy, collect companions and share beta feedback" onPress={()=>router.push(R.brazenverse)} /></MenuGroup>}
-      {joined && <MenuGroup><NavigationRow icon="Search" title="App centre" subtitle="Search, pending actions and app health" onPress={() => router.push(R.appCentre)} /></MenuGroup>}
+      {joined && VERSE_TESTING && !ready && <MenuGroup><NavigationRow icon="Sparkles" title="Brazenverse · In testing" onPress={()=>router.push(R.brazenverse)}/></MenuGroup>}
+
       <ErrorBox message={bm.error || (ready ? d.error : "")} />
       {/* Nothing below may show a zero or an empty list before the server has answered. */}
       {!ready ? (
