@@ -1,5 +1,4 @@
 import React, { useState } from "react";
-import { View } from "react-native";
 import { randomUUID } from "expo-crypto";
 import { useBM } from "~/lib/bm/provider";
 import { patchDesireAnswers, useDesire } from "~/lib/bm/desire";
