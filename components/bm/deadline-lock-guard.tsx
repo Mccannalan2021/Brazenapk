@@ -14,21 +14,43 @@ export function DeadlineLockGuard() {
   const [message, setMessage] = useState("");
 
   const check = useCallback(async () => {
-    if (role !== "wife" || !bm.session?.user.id) return;
+    const uid = bm.session?.user.id;
+    const rid = bm.relationship?.relationship_id;
+    if (role !== "wife" || !uid || !rid) return;
+    const cacheKey = `deadline-active-lock:${rid}:${uid}`;
+    const respectEmergencyBypass = async (current: DeadlineLock) => {
+      const bypassKey = `deadline-emergency-bypass:${current.id}`;
+      if (!(await SecureStore.getItemAsync(bypassKey))) return false;
+      setLock(null);
+      try {
+        await emergencyDeadlineExit();
+        await SecureStore.deleteItemAsync(bypassKey);
+        await SecureStore.deleteItemAsync(cacheKey);
+      } catch { /* Keep the local bypass until the server can record it. */ }
+      return true;
+    };
     try {
       const current = await syncDeadlineLock();
       if (current) {
-        const bypassKey = `deadline-emergency-bypass:${current.id}`;
-        const bypassed = await SecureStore.getItemAsync(bypassKey);
-        if (bypassed) {
-          setLock(null);
-          try { await emergencyDeadlineExit(); await SecureStore.deleteItemAsync(bypassKey); } catch { /* Keep the local bypass until the server can record it. */ }
-          return;
-        }
+        if (await respectEmergencyBypass(current)) return;
+        await SecureStore.setItemAsync(cacheKey, JSON.stringify(current));
+      } else {
+        await SecureStore.deleteItemAsync(cacheKey);
       }
       setLock(current);
-    } catch { /* The app remains usable if the optional backend migration is not deployed. */ }
-  }, [role, bm.session?.user.id]);
+    } catch {
+      // Preserve a previously active lock across a temporary outage or app restart.
+      // A fresh server response of null clears it; emergency exit remains independently available.
+      try {
+        const saved = await SecureStore.getItemAsync(cacheKey);
+        const cached = saved ? JSON.parse(saved) as DeadlineLock : null;
+        if (cached && typeof cached.id === "string" && typeof cached.task_title === "string") {
+          if (await respectEmergencyBypass(cached)) return;
+          setLock(cached);
+        }
+      } catch { /* No trusted cached lock is available. */ }
+    }
+  }, [role, bm.session?.user.id, bm.relationship?.relationship_id]);
 
   useEffect(() => {
     void check();
@@ -44,7 +66,11 @@ export function DeadlineLockGuard() {
     setBusy(true); setMessage("");
     try {
       const ok = await verifyDeadlineCode(code);
-      if (ok) { setLock(null); setCode(""); }
+      if (ok) {
+        setLock(null); setCode("");
+        const rid = bm.relationship?.relationship_id, uid = bm.session?.user.id;
+        if (rid && uid) await SecureStore.deleteItemAsync(`deadline-active-lock:${rid}:${uid}`);
+      }
       else { setCode(""); setMessage("That code is invalid, expired, or already used."); }
     } catch (e) {
       setMessage(e instanceof Error ? e.message : "Could not verify the code.");
@@ -54,6 +80,8 @@ export function DeadlineLockGuard() {
     setBusy(true);
     const bypassKey = lock ? `deadline-emergency-bypass:${lock.id}` : "";
     if (bypassKey) await SecureStore.setItemAsync(bypassKey, "1");
+    const rid = bm.relationship?.relationship_id, uid = bm.session?.user.id;
+    if (rid && uid) await SecureStore.deleteItemAsync(`deadline-active-lock:${rid}:${uid}`);
     setLock(null); setCode(""); setMessage("");
     try { await emergencyDeadlineExit(); if (bypassKey) await SecureStore.deleteItemAsync(bypassKey); }
     catch { /* Local safety exit persists until the server can record it. */ }
