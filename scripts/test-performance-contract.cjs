@@ -118,3 +118,11 @@ const reminderSource = fs.readFileSync("lib/bm/reminders.ts", "utf8");
 assert.match(reminderSource, /useMemo\(\(\) => notesOfType\(rec\.notes, "daily-reminder"/);
 assert.match(reminderSource, /mergeTwins\(allRows\), \[allRows, today\]/);
 assert.match(reminderSource, /\[rec\.notes, husbandId\]/);
+
+// Keep ordinary text independent of editor cloud/operation state; preserve protected-label checks.
+const guiCopySource = fs.readFileSync("lib/bm/gui-copy.tsx", "utf8");
+assert.match(guiCopySource, /useGuiCopyLabel<T>\(value: T\): T \{\s*const ctx = useContext\(LabelContext\)/);
+assert.match(guiCopySource, /\[active, ready, copy, register\]/);
+assert.match(guiCopySource, /<LabelContext.Provider value=\{labelContext\}>/);
+assert.match(fs.readFileSync("components/ui/button.tsx", "utf8"), /android_ripple=\{/);
+assert.match(fs.readFileSync("app/_layout.tsx", "utf8"), /animation: Platform.OS === "android" \? "none" : "default"/);

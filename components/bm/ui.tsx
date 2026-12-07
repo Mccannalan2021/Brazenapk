@@ -24,6 +24,9 @@ import { errorMessage } from "~/lib/bm/client";
 import { flattenText, requestQuote } from "~/lib/bm/quote-store";
 import { R, ROOT_PATHS } from "~/lib/bm/routes";
 import { useBM } from "~/lib/bm/provider";
+
+// Native feedback starts on touch; actions still run only on a completed press.
+const nativeRipple = Platform.OS === "android" ? { color: "#80808044", foreground: true } : undefined;
 /**
  * Themed text. `quote` makes it long-pressable (500 ms) to ask the partner about these exact
  * words; pass a string to name where it lives (e.g. "Good Girl › Morning routine"). Only use it
@@ -172,7 +175,7 @@ export function NavigationRow({
   disabled?: boolean;
 }) {
   return (
-    <Pressable
+    <Pressable android_ripple={nativeRipple}
       accessibilityRole="button"
       accessibilityLabel={title}
       accessibilityState={{ disabled }}
@@ -262,7 +265,7 @@ export function QuickTile({
   badge?: string;
 }) {
   return (
-    <Pressable
+    <Pressable android_ripple={nativeRipple}
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={onPress}
@@ -349,7 +352,7 @@ export function SmallButton({
   danger?: boolean;
 }) {
   return (
-    <Pressable
+    <Pressable android_ripple={nativeRipple}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
       disabled={disabled}
@@ -384,7 +387,7 @@ export function TodoRow({
   href: Href;
 }) {
   return (
-    <Pressable
+    <Pressable android_ripple={nativeRipple}
       accessibilityRole="button"
       accessibilityLabel={(count ? count + " " : "") + label}
       onPress={() => router.push(href)}
@@ -433,7 +436,7 @@ export function LinkTile({
   accessibilityLabel?: string;
 }) {
   return (
-    <Pressable
+    <Pressable android_ripple={nativeRipple}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? title}
       onPress={onPress}
@@ -503,7 +506,7 @@ export function Toggle({
   disabled?: boolean;
 }) {
   return (
-    <Pressable
+    <Pressable android_ripple={nativeRipple}
       accessibilityRole="switch"
       accessibilityLabel={label}
       accessibilityState={{ checked: value, disabled }}
@@ -561,7 +564,7 @@ export function BackBar() {
   if (useIsRoot()) return null;
   return (
     <View className="w-full max-w-2xl self-center px-3 pt-2">
-      <Pressable
+      <Pressable android_ripple={nativeRipple}
         accessibilityRole="button"
         accessibilityLabel="Go back"
         hitSlop={8}
