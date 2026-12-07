@@ -42,6 +42,10 @@ for (const workflow of [release, apk, dev]) {
 }
 assert.match(dev, /inputs\.confirm_build == true/);
 assert.match(release, /inputs\.confirm_build == true/);
+assert.match(apk, /inputs\.confirm_build == true/);
+assert.match(apk, /confirm_build:[\s\S]*?default: false/);
+assert.match(apk, /ref: App/);
+assert.match(apk, /target_commitish: \$\{\{ steps\.source\.outputs\.sha \}\}/);
 
 // Public beta APK must never target production.
 assert.ok(apk.includes(previewUrl), "Android beta APK must pin the development Supabase project");
