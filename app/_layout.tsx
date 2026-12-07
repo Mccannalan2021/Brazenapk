@@ -32,7 +32,7 @@ import { PortalHost } from "@rn-primitives/portal";
 import { WebPortalContext } from "@/components/WebPortalContext";
 
 import { QueryClientProvider } from "@tanstack/react-query";
-import { BMProvider } from "@/lib/bm/provider";
+import { BMProvider, useBM } from "@/lib/bm/provider";
 import { GuiCopyProvider } from "@/lib/bm/gui-copy";
 import { GuiCopyEditorBar } from "@/components/bm/gui-copy-editor";
 import { queryClient } from "@/lib/bm/query";
@@ -58,8 +58,17 @@ export {
   ErrorBoundary,
 } from "expo-router";
 
+function PushHost() {
+  const bm = useBM();
+  usePushTaps({
+    ready: bm.ready && (!bm.session || bm.loaded),
+    uid: bm.session?.user.id,
+    rid: bm.relationship?.relationship_id,
+  });
+  return null;
+}
+
 function RootContent() {
-  usePushTaps();
   const hasMounted = React.useRef(false);
   const [portalContainer, setPortalContainer] = React.useState<View | null>(null);
   const { isDarkColorScheme, setColorScheme } = useColorScheme();
@@ -146,6 +155,7 @@ function RootContent() {
         <StatusBar style={isDarkColorScheme ? "light" : "dark"} />
         <QueryClientProvider client={queryClient}>
           <BMProvider>
+          <PushHost />
           <GuiCopyProvider>
           <View className="flex-1">
             <GuiCopyEditorBar />

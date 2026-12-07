@@ -10,6 +10,7 @@ export const UPDATES: Update[] = [
   {
     date: "2026-12-07",
     items: [
+      "Phone notification setup now creates Android channels before asking permission, refreshes the inbox on incoming notifications, avoids replaying taps, and marks batches as seen faster.",
       "Family and personal details can keep a new draft locally during a connection problem, then sync it explicitly. Confirmed saves update the list without waiting for another full reload.",
       "First loads no longer wait as long for live synchronization, short app switches avoid unnecessary full refreshes, and bug reports can include anonymous timing totals to help find slow loading.",
       "Home, Live chat and Scott.AI use less rendering work; private image requests are discarded when leaving a screen, and background checks pause when the app is not active.",

@@ -443,8 +443,13 @@ export function BMProvider({ children }: { children: React.ReactNode }) {
   }, [uid, rid]);
   const pushOn = !!profile?.push_notifications && profile.user_id === session?.user.id;
   useEffect(() => {
-    if (pushOn) void syncPushRegistration();
-  }, [pushOn, session?.user.id]);
+    if (!pushOn || !uid) return;
+    void syncPushRegistration(uid);
+    const sub = AppState.addEventListener("change", (state) => {
+      if (state === "active") void syncPushRegistration(uid);
+    });
+    return () => sub.remove();
+  }, [pushOn, uid]);
   const value = useMemo<Value>(
     () => ({
       inviteCode,

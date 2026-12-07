@@ -531,7 +531,7 @@ export function PreferencesScreen() {
               title="Phone"
               subtitle={Platform.OS === "web"
                 ? "Available in the iPhone and Android app"
-                : "Unavailable in this build or on this device"}
+                : "Remote push needs Firebase configuration in this Android build"}
               value={false}
               onChange={() => undefined}
               disabled
