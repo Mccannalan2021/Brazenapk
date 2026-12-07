@@ -1,0 +1,5 @@
+-- Historical migration placeholder.
+-- The development database records this version with an empty statements array,
+-- and the original SQL source could not be recovered from the available Git branches.
+-- This file preserves the migration version for existing environments only.
+-- It is not sufficient to bootstrap this feature on a fresh database.
