@@ -15,6 +15,16 @@ const experiences = [
   { name: "Wind Down", emoji: "🤍", detail: "Rest and reconnect", minutes: 10, cues: ["Take a water break together.", "Ask what would help your partner feel cared for.", "Share a good moment and settle in for the night."] },
 ] as const;
 const CUSTOM = experiences.length;
+const soloCues = [
+  ["Choose one thing to look forward to today.", "Make yourself a favorite drink.", "Choose a small goal for today."],
+  ["Write down something you appreciate about yourself.", "Take a water break.", "Choose one thing that could make your day easier."],
+  ["Invent a funny nickname for today.", "Pick a song that matches your mood.", "Try a quick creative challenge."],
+  ["Plan an evening just for you.", "Recall a favorite memory.", "Pick a song and enjoy it."],
+  ["Check in with how you feel.", "Sit quietly for a moment.", "Write down something you appreciate."],
+  ["Choose a mystery song.", "Try a two-minute drawing challenge.", "Choose a small surprise for yourself."],
+  ["Make your space comfortable.", "Write down a thought you've been meaning to explore.", "Choose how you want to spend your time."],
+  ["Take a water break.", "Choose something that helps you feel rested.", "Recall a good moment from today."],
+] as const;
 const music = [
   { name: "Spotify", url: "https://open.spotify.com/" },
   { name: "Apple Music", url: "https://music.apple.com/" },
@@ -35,9 +45,10 @@ export function GuidedExperiences() {
   const [guide, setGuide] = useState<GuideStyle>("Gentle");
   const [musicChoice, setMusicChoice] = useState<number>(0);
   const navigation = useNavigation();
+  const [solo, setSolo] = useState(false);
   const [firstReady, setFirstReady] = useState(false);
   const [secondReady, setSecondReady] = useState(false);
-  const ready = firstReady && secondReady;
+  const ready = firstReady && (solo || secondReady);
   const resetReady = useCallback(() => {
     setFirstReady(false);
     setSecondReady(false);
@@ -55,10 +66,10 @@ export function GuidedExperiences() {
   const [customMinutes, setCustomMinutes] = useState("");
   const isCustom = selected === CUSTOM;
   const ownCues = customText.split("\n").map(line => line.trim()).filter(Boolean).slice(0, 30);
-  const customCues = Array.from(new Set([...customCategories.flatMap(i => experiences[i].cues), ...ownCues]));
+  const customCues = Array.from(new Set([...customCategories.flatMap(i => [...(solo ? soloCues[i] : experiences[i].cues)]), ...ownCues]));
   const preset = isCustom
     ? { name: customName.trim() || "Custom Studio", emoji: "🎛️", cues: customCues }
-    : experiences[selected];
+    : { ...experiences[selected], cues: solo ? soloCues[selected] : experiences[selected].cues };
   const effectiveMinutes = isCustom && customMinutes !== "" ? Number(customMinutes) : minutes;
   const validDuration = !timed || (Number.isInteger(effectiveMinutes) && effectiveMinutes >= 1 && effectiveMinutes <= 180);
   const canStart = preset.cues.length > 0 && validDuration;
@@ -118,18 +129,19 @@ export function GuidedExperiences() {
     if (!ready || !canStart) return;
     upcomingCues.current = promptOrder(preset.cues.length, random);
     setCue(upcomingCues.current.shift()!);
-    setRemaining(effectiveMinutes * 60);
+    setRemaining(timed ? effectiveMinutes * 60 : 0);
+    pausedMs.current = 0;
     deadline.current = timed ? Date.now() + effectiveMinutes * 60000 : null;
     resetReady(); setPhase("active");
   }
   function resume() {
-    if (!ready) return;
+    if (!ready || phase !== "paused") return;
     if (timed && pausedMs.current <= 0) { setPhase("ended"); return; }
     deadline.current = timed ? Date.now() + pausedMs.current : null;
     resetReady(); setPhase("active");
   }
   function stop() {
-    deadline.current = null; resetReady(); setPhase("ended");
+    deadline.current = null; pausedMs.current = 0; resetReady(); setPhase("ended");
   }
   function nextCue() {
     const count = preset.cues.length;
@@ -163,22 +175,27 @@ export function GuidedExperiences() {
   }
   const readinessControls = (
     <View className="flex-row flex-wrap gap-2">
-      {chip(firstReady ? "Partner 1 ready ✓" : "Partner 1 confirms", firstReady, () => setFirstReady(v => !v), "first")}
-      {chip(secondReady ? "Partner 2 ready ✓" : "Partner 2 confirms", secondReady, () => setSecondReady(v => !v), "second")}
+      {chip(firstReady ? (solo ? "I am ready ✓" : "Partner 1 ready ✓") : (solo ? "I am ready" : "Partner 1 confirms"), firstReady, () => setFirstReady(v => !v), "first")}
+      {!solo && chip(secondReady ? "Partner 2 ready ✓" : "Partner 2 confirms", secondReady, () => setSecondReady(v => !v), "second")}
     </View>
   );
   if (phase === "lobby") {
     return <Card><NavigationRow icon="Heart" title="Guided experiences"
-      subtitle="Share one device and take turns with prompts." onPress={() => setPhase("setup")} /></Card>;
+      subtitle="Choose solo or shared-device prompts." onPress={() => setPhase("setup")} /></Card>;
   }
   return (
     <Card glow>
       <View className="gap-4 rounded-3xl p-4" style={{ backgroundColor: "#190F18", borderColor: "#82425C", borderWidth: 1 }}>
         <Eyebrow>LIVE PLAY · MIDNIGHT</Eyebrow>
-        <Text className="text-h2" style={{ color: "#FFF0F3" }}>Just the two of you</Text>
+        <Text className="text-h2" style={{ color: "#FFF0F3" }}>{solo ? "Time for yourself" : "Just the two of you"}</Text>
         <Text style={{ color: "#DEB9C7" }}>Eight ready-made experiences, or create your own. Choose your own pace.</Text>
         {!running && phase === "setup" && <>
           <Action secondary label="Back to Live lobby" onPress={() => { resetReady(); setPhase("lobby"); }} />
+          <Text style={{ color: "#FFF0F3" }}>Participants</Text>
+          <View className="flex-row flex-wrap gap-2">
+            {chip("Together", !solo, () => { setSolo(false); resetReady(); })}
+            {chip("Solo", solo, () => { setSolo(true); resetReady(); })}
+          </View>
           <Text style={{ color: "#F4B9CC" }}>Suggested now: {experiences[suggestedIndex()].name}</Text>
           <View className="flex-row flex-wrap gap-2">
             {experiences.map((item, i) => <Pressable key={item.name} accessibilityRole="radio" accessibilityState={{ checked: selected === i }} onPress={() => select(i)}
@@ -241,7 +258,7 @@ export function GuidedExperiences() {
           <Action secondary label="Open music service" onPress={() => void openMusic()} />
           {error ? <Text style={{ color: "#F4B9CC" }}>{error}</Text> : null}
           <Hint>Start your own playlist in the music app. Playback is not controlled by Live Play.</Hint>
-          <Hint>On this device, each partner taps their own ready button. Either partner can pause or stop.</Hint>
+          <Hint>{solo ? "This session is just for you. Nothing is sent to your partner." : "On this device, each partner taps their own ready button. Either partner can pause or stop."}</Hint>
           {readinessControls}
           <Action label="Begin experience" disabled={!ready || !canStart} onPress={start} />
         </>}
@@ -250,12 +267,12 @@ export function GuidedExperiences() {
           <Text className="text-h1" style={{ color: "#F1A1B8" }}>{timed ? Math.floor(remaining / 60) + ":" + String(remaining % 60).padStart(2, "0") : "Your pace"}</Text>
           {timed && <View className="h-2 overflow-hidden rounded-full" style={{ backgroundColor: "#452A39" }}><View className="h-2 rounded-full" style={{ backgroundColor: "#DE7095", width: (remaining / (effectiveMinutes * 60) * 100) + "%" as `${number}%` }} /></View>}
           {phase === "active" ? <>
-            <Text style={{ color: "#F4B9CC" }}>{guide === "Gentle" ? "If you both feel like it…" : guide === "Playful" ? "A little challenge for two!" : "Your next optional prompt:"}</Text>
+            <Text style={{ color: "#F4B9CC" }}>{guide === "Gentle" ? (solo ? "If you feel like it…" : "If you both feel like it…") : guide === "Playful" ? (solo ? "A little challenge for you!" : "A little challenge for two!") : "Your next optional prompt:"}</Text>
             <Text className="text-h5" style={{ color: "#FFF0F3" }}>{preset.cues[cue]}</Text>
             {preset.cues.length > 1 && <Action secondary label="Skip / next prompt" onPress={nextCue} />}
             <Action secondary label="Pause and check in" onPress={pause} />
           </> : <>
-            <Text style={{ color: "#FFF0F3" }}>Paused. Check in together before continuing.</Text>
+            <Text style={{ color: "#FFF0F3" }}>{solo ? "Paused. Continue whenever you are ready." : "Paused. Check in together before continuing."}</Text>
             {readinessControls}
             <Action label="Resume" disabled={!ready} onPress={resume} />
           </>}
