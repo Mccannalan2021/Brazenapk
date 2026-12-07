@@ -468,7 +468,7 @@ export function HomeScreen() {
     <NavigationRow title="Accountability" subtitle="Progress, tasks, skips, penance, rewards and points for both of you" icon="ClipboardCheck" onPress={() => router.push(R.accountability)} />
     <NavigationRow title="For Him" subtitle="His tasks, rewards and points" icon="Gift" onPress={() => router.push(R.favours)} />
   </MenuGroup> : null;
-  const asks = joined ? <Section title="Your asks & to-dos" action={{ label: "See all", onPress: () => router.push(R.approvals) }}>
+  const asksWidget = joined ? <Section title="Your asks & to-dos" action={{ label: "See all", onPress: () => router.push(R.approvals) }}>
     {herAsks.length || herRest.length ? <MenuGroup>{[...herAsks, ...herRest].map(t => <TodoRow key={t.label} {...t} />)}</MenuGroup> : <Hint>{"Nothing waiting on " + his + ", and nothing waiting on you."}</Hint>}
   </Section> : null;
   const arcadeBoard = <><Section title="Arcade board">
@@ -520,7 +520,7 @@ export function HomeScreen() {
   ];
   const wifeWidgets = [
     { id: "urgent", title: "Urgent items", content: joined && herUrgent.length ? <MenuGroup>{herUrgent.map(t => <TodoRow key={t.label} {...t} />)}</MenuGroup> : null },
-    { id: "asks", title: "Your asks & to-dos", content: asks },
+    { id: "asks", title: "Your asks & to-dos", content: asksWidget },
   ];
   const widgets = [
     ...(arcade ? [{ id: "arcade", title: "Arcade board", content: arcadeBoard }] : []),
