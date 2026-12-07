@@ -14,13 +14,13 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
-      - run: node scripts/test-android-config.cjs
       - run: corepack enable
       - run: |
           mkdir -p "$HOME/.yarn"
           if [ ! -e "$HOME/.yarn/patches" ]; then ln -s "$GITHUB_WORKSPACE/.yarn/patches" "$HOME/.yarn/patches"; fi
           node .github/scripts/prepare-apk-build.mjs
       - run: yarn install --no-immutable
+      - run: node scripts/test-android-config.cjs
       - run: node scripts/test-gui-copy.cjs
       - run: node scripts/generate-gui-copy.cjs
       - run: yarn typecheck
