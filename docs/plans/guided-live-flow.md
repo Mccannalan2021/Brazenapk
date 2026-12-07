@@ -103,3 +103,24 @@ A compact leader screen manages the shared chapter timeline, timer start/pause, 
  
 ### Engineering and acceptance
 Keep manual and guided transitions on one revision-bound session state machine; distinguish proposed, accepted, running, paused and ended states. Test stale/duplicate requests, conflicting timer changes, leader transfer, library deletion, disabled sections, untimed chapters, no eligible entries, disconnection, backgrounding and independent stop. Verify optional memory and solo records remain separate from shared accountability. No new backend changes, runtime implementation or deployment in this planning update.
+
+## Cross-app integration and release acceptance matrix
+Treat all new functionality as part of BrazenMalice, not independent demos. Current baseline App 4cf3d3cdfcbdcc5618f6036e0cede1274a031e19 passed hardening workflow 47754981856; this does not establish end-to-end device behavior. Feature PR 33 initially failed TypeScript and ESLint (run 47755153102, job 146416694920) due to duplicate asks declarations in home.tsx; separate branch commit 20dbd4cc076bbb0b2d7c819812494f3c7da6427b fixes the naming conflict pending new CI. The latest previous successful Android OTA observed was 32108ec05d267f2ab890666bf177e4e927d51503, workflow 47754501246; no device adoption is claimed.
+
+| Integration | Required end-to-end acceptance |
+| --- | --- |
+| Account/relationship | Both roles, invite/join, sign-out, switch account, unlink/relink; no stale partner data or unauthorized access; independent safety controls remain reachable |
+| Lair/navigation | Both layouts, deep links, widget hide/reorder/reset, route registration, missing partner, empty data, loading/error/retry, large text and narrow screens |
+| Tasks/rewards/points | Create, accept, complete, approve, decline, archive and reverse supported transactions; reconcile actual ledger, assigned user, and displayed counts; prevent duplicate awards and unauthorized writes |
+| Accountability | Verify due-date cohorts and actual state meanings against records; handle unassigned legacy tasks, date boundaries, skips, empty denominator, unsupported flows; do not count private solo use, session withdrawal, safety pauses or skipped intimacy |
+| Family/profile | Edit own information, view authorized shared contributions, check relationship scope on relinking; no unintended exposure of private information; verify custom fields and completion archives |
+| Live/Velvet Room | Guided/manual/solo, independent acceptance, local opt-ins, synchronized timers, role changes, cancellation, disconnected safety, error recovery, no stale events, accessibility |
+| Library/Toy Box | Stable IDs, owned equipment, deleted entries, excluded items, mutual matches, authorization, no unwanted shopping or automatic device activation |
+| Voice/notifications | Respect mute/permission, preview and stop, no confidential text/thumbnail in push; unavailable service degrades cleanly; no automatic third-party transfer |
+| Memories/media/chat | Optional shared recap, comment/photo access, expiry/deletion, owner isolation, private solo history; preserve Stranger Chat retention and boundaries |
+| Settings/editor | Save success/failure, permission scope, persistence, restore defaults, no overwrite after failed load; cannot hide safety or account exit controls |
+| Scott/MCP/backend | Audit actual exposed tools, user and relationship scoping, read/write allowlists, no private session or media access by default, no service-role credentials in clients |
+| Performance/release | Measure cold/warm start, query and realtime behavior, rendering, archive pagination, audio lifecycle, memory use; test app foreground/background, poor network, offline, low-end Android, Expo compatibility, rollback and installed version |
+
+### Required evidence for each function
+Maintain a route/action inventory from actual code, including each visible control, disabled/empty state, permission gate, backend operation, expected and observed results, build/commit, test fixture, and a clickable CI log or reproducible device test. Mark planned, implemented-unverified, passed, failed or blocked explicitly. Automated unit/type/lint/migration/Expo checks supplement, not replace, paired-device tests and live backend authorization checks. Before any merge or publication, review diffs against latest App, preserve existing data and approved functionality, and verify rollback. No claim of complete functionality until all relevant tests pass. Do not change production Supabase or publish an APK/OTA solely because this document exists.
