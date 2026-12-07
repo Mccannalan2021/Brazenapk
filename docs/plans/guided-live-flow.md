@@ -31,3 +31,38 @@ Library bridge: use existing entry IDs, favourites and Toy Box. Inventory select
 
 ## Testing and deployment gates
 Unit tests: timing, pause/resume remaining, end vs pause, deterministic order, empty pool, stale revisions, double tap, consent changes, no progress after stop, no replay of expired requests. Paired Android and iOS: slow network, offline, reconnect, background, screen blur, app death, mute, unavailable audio/haptics, accessibility, screen sizing, device ownership, account switching. Verify both accounts independently accept, neither can impersonate the other, safety exit always works. Test owned item lookup, deleted library entry, exclusions, saved templates. Verify no auto purchases, no new RLS exposure, no unexpected external calls. Performance: measure transition drift and delivery delay, avoid needless polling; local stop cancels immediately independent of network. Existing quality gates plus device evidence before App merge or OTA; native modules require compatible rebuilt binary. No implementation or tests completed in this planning commit.
+
+## The Velvet Room — experience design expansion
+Brand: The Velvet Room, under Live Play / After Dark. Reuse existing theme tokens, Playfair Display/Inter typography, wine, charcoal and champagne accents. Keep original navigation outside active mode. Large readable type, dark low-distraction screen, reduced-motion setting, no forced dimming, no hidden safety exit. Do not change global theme or data schema as a cosmetic requirement.
+
+### Product surfaces
+| Surface | Behavior | Implementation target |
+| --- | --- | --- |
+| Velvet lobby | Resume lobby, app-led/partner-led/approved surprise, create/replay, recent templates collapsed | Existing guided-experiences / live lobby |
+| Sealed Invitation | Inviter builds draft; recipient reviews all eligible chapters, duration, boundaries and equipment; may accept, decline, propose edits. Reveal only the ordering as a surprise, never undisclosed activities. Expire stale invitation; no automatic joining. | Existing authenticated live invite plus verified revision-bound plan contract |
+| Our Secret Collection | Each partner independently marks interest; reveal mutual matches only. Do not read another partner's private answers through a client filter; check existing RLS and implement privacy-preserving server matching if needed. Exclusions take precedence; no inferred consent. | Existing library/favourites and preference infrastructure, with reviewed server contract if necessary |
+| Preparation checklist | Confirm selected equipment is available, check comfort, audio output, privacy and optional duration. Each user chooses device audio/haptics independently. | Toy Box ownership lookup, local preferences, existing Live ready state |
+| Active theatre | Current chapter title, accessible countdown, optional next preview, local mute, pause, next request and always-visible stop. Generic spoken notices and encouragement; no explicit generated instructions. Auto-progress only on agreed non-escalating timeline. | LiveScreen compact active panel, shared clock/state contract |
+| Silent theatre | Same controls with minimal text and optional vibration cues, no flashing animations, no hiding stop. | Local haptic opt-in, reduced motion |
+| The Night Remembers | Private post-session ratings for atmosphere, pacing, narration and comfort. User chooses what to share. Optional save as reusable template; no engagement score or penalty for pause/skip/stop. | Local preferences or separately reviewed storage, existing recap only where compatible |
+| Collection bridge | Browse library categories, mutual favourites, owned Toy Box and custom equipment; prepare selected items. No checkout or external storefront claimed without verification. | lib/bm/library.ts, existing library screen |
+
+### Narration and cue settings
+Velvet = warm, measured; Authority = clear and composed; Mystery = playful and understated; Silent = visual only. Provide optional volume/mute, generic countdown milestones, chapter-start/end notices, check-in and end-of-session notices. For example: "One minute remaining", "Ready for the next chapter?", "Take a moment to check in", "Your evening is complete." Only the owner enables voice output on their device. Avoid transmitting private plan text to a third party by default. No queued announcements survive pause, mute, stop, session switch or background.
+
+### Implementation order
+1. Audit and fix existing stage pause/resume/expiration, app lifecycle and safety stop paths. Write deterministic clock tests.
+2. Implement compact themed lobby/builder and preparation checklist using existing UI primitives. No new backend permissions.
+3. Verify shared plan/approval contract; introduce a reviewed, additive migration only if existing API cannot bind both independent approvals to an immutable revision. Test cross-account isolation.
+4. Add automatic chapter timing, local voice/haptic opt-ins and synchronized pause/stop. Test unsupported hardware and native build compatibility before choosing OTA.
+5. Wire library and owned-item selectors, privacy-preserving mutual discovery, sealed invitations, and reusable templates.
+6. Add private feedback, optional archive and accessibility/performance polish; full paired-device QA and review before publishing.
+
+### Additional acceptance criteria
+- An invitation cannot hide any proposed activity or permission from its recipient; surprise is limited to accepted ordering.
+- Private unmatched interests cannot be retrieved by another account, including through RPC or realtime payloads.
+- Device-local narration mute, vibration opt-out, pause, and stop never depend on the partner or on network success.
+- Recap and templates have separate retention; withdrawing agreement does not affect points/accountability.
+- All new text, themes and controls remain accessible at large font sizes and reduced motion.
+- New optional external media cannot start without local permission and existing audio is released when leaving the experience.
+- QA evidence includes commit, build ID, two roles, reproduction steps, expected/actual and result. This expansion is design only; implementation and device validation are outstanding.
