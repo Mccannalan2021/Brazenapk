@@ -41,9 +41,19 @@ try {
 
   const dev = config("devapk");
   assert.equal(dev.android.package, "brazen.scott.dev");
-  assert.equal(dev.android.googleServicesFile, undefined);
-  assert.equal(dev.extra.androidRemotePushEnabled, false);
-  assert.equal(dev.extra.androidRemotePushDisabled, true);
+  assert.equal(dev.android.googleServicesFile, "./google-services.dev.json");
+  assert.equal(dev.extra.androidRemotePushEnabled, true);
+  assert.equal(dev.extra.androidRemotePushDisabled, undefined);
+  assert.notEqual(dev.version, production.version, "Native Firebase changes require a separate dev runtime");
+  assert.equal(production.version, "6.0.55");
+  assert.equal(dev.version, "6.0.56");
+  const firebase = JSON.parse(fs.readFileSync(path.join(path.dirname(configPath), dev.android.googleServicesFile), "utf8"));
+  assert.equal(firebase.project_info.project_id, "brazen-c1bbb");
+  assert.equal(firebase.client.length, 1);
+  assert.equal(firebase.client[0].client_info.android_client_info.package_name, "brazen.scott.dev");
+  assert.equal(firebase.client[0].client_info.mobilesdk_app_id, "1:996315264932:android:bb43df613c2c7c1317f331");
+  assert.ok(firebase.client[0].api_key?.length);
+  assert.equal(firebase.private_key, undefined);
 
   const registered = config("devapk", validFile);
   assert.equal(registered.android.googleServicesFile, validFile);

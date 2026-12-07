@@ -33,11 +33,11 @@ const withMediaRouterCompatibility = config => withProjectBuildGradle(config, co
 
 const isDevApk = process.env.APP_VARIANT === "devapk";
 const devAndroidPackage = "brazen.scott.dev";
-// The production Firebase registration is not valid for the dev package.
-// Use a separately registered Firebase file if supplied by EAS; otherwise
-// build the isolated development APK without remote Android push.
+// The dev package has its own registered Firebase Android client.
+// Keep the production configuration unchanged. Optional EAS file variables override
+// the checked-in client configuration (which contains no service-account private key).
 const devGoogleServicesFile = isDevApk
-  ? (process.env.BRAZEN_DEV_GOOGLE_SERVICES_FILE ?? process.env.BRAZEN_DEV_GOOGLE_SERVICES)?.trim()
+  ? ((process.env.BRAZEN_DEV_GOOGLE_SERVICES_FILE ?? process.env.BRAZEN_DEV_GOOGLE_SERVICES)?.trim() || "./google-services.dev.json")
   : undefined;
 if (devGoogleServicesFile) {
   const fs = require("node:fs");
@@ -138,7 +138,9 @@ module.exports = {
   slug: "alan-man",
   splash: { image: "./assets/images/splash.png", resizeMode: "cover", backgroundColor: "#0D0507" },
   userInterfaceStyle: "automatic",
-  version: "6.0.55",
+  // A new native Firebase capability requires a new runtime. Do not deliver this
+  // dev bundle to an older dev APK which was compiled without Firebase.
+  version: isDevApk ? "6.0.56" : "6.0.55",
   updates: {
     url: "https://u.expo.dev/5f85ad4f-0842-4cb5-8f81-248a4c0fcab6",
     checkAutomatically: "ON_LOAD",
