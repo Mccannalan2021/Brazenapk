@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { randomUUID } from "expo-crypto";
 import type { Href } from "expo-router";
 import { memberName, useBM } from "./provider";
-import { type SetName, type Signals, type Snapshot, snapshotOf, useData } from "./data";
+import { type SetName, type Signals, type Snapshot, snapshotOf, useData, useInvalidate } from "./data";
 import { husbandTitle, wifeTitle } from "./titles";
 import { type Note, insertNote, isStructuredNote, notesOfType, updateNote } from "./notes";
 import { calendarData, dayKey } from "./calendar";
@@ -982,6 +982,7 @@ export type ReminderDraft = Pick<DailyReminder, "title" | "details" | "time" | "
  */
 export function useReminders(extra: SetName[] = []) {
   const bm = useBM();
+  const invalidate = useInvalidate();
   const rec = useData("records");
   const me = bm.session?.user.id;
   // Every stored reminder, and the list everyone sees (younger duplicates folded away).
@@ -1016,6 +1017,13 @@ export function useReminders(extra: SetName[] = []) {
     his: husbandTitle(bm.relationship),
     hers: wifeTitle(bm.relationship),
   };
+
+  // A reminder write changes records, approvals, notifications and potentially payouts.
+  // Do not reload identity or unrelated screen collections after every tap.
+  const refreshReminderData = () => invalidate(
+    "records", "needs", "ledger", "tokens", "balances", "pet",
+    "activity", "notifications", "unread", "rewardStatus",
+  );
 
   /** Nothing is written from a half-read list (a decision or tick could duplicate or undo one). */
   function ensureLoaded() {
@@ -1060,7 +1068,7 @@ export function useReminders(extra: SetName[] = []) {
     const noteId = id ?? randomUUID();
     if (id) await updateNote(id, "Daily reminder", data);
     else await insertNote(rid, me, noteId, "Daily reminder", data);
-    await bm.refresh();
+    await refreshReminderData();
   }
 
   /** Archive the hidden younger duplicates of one of my reminders (best effort, never throws). */
@@ -1103,7 +1111,7 @@ export function useReminders(extra: SetName[] = []) {
     const noteId = existing?.note.id ?? randomUUID();
     if (existing) await updateNote(existing.note.id, "Reminder decision", data);
     else await insertNote(rid, me, noteId, "Reminder decision", data);
-    await bm.refresh();
+    await refreshReminderData();
   }
 
   /**
@@ -1136,7 +1144,7 @@ export function useReminders(extra: SetName[] = []) {
           // Leave it.
         }
       }
-    await bm.refresh();
+    await refreshReminderData();
   }
 
   async function archive(row: ReminderRow) {
@@ -1146,7 +1154,7 @@ export function useReminders(extra: SetName[] = []) {
     await updateNote(row.note.id, "Daily reminder", { ...row.data, status: "archived" });
     // Removing the shown copy removes its hidden duplicates too, so they don't pop back up.
     await retireTwins(row);
-    await bm.refresh();
+    await refreshReminderData();
   }
 
   return {

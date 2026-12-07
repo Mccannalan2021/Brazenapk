@@ -544,9 +544,14 @@ export function useData<K extends SetName>(...sets: K[]): Data<K> {
 /** Re-read these sets for the signed-in couple (after a write); resolves once mounted ones are back. */
 export async function invalidate(uid: string | undefined, rid: string | undefined, sets: SetName[]) {
   if (!uid || !rid) return;
-  await Promise.all(
-    sets.map((set) => queryClient.invalidateQueries({ queryKey: dataKey(uid, rid, set) })),
-  );
+  if (!sets.length) return;
+  const wanted = new Set<string>(sets);
+  // One cache traversal and notification batch, preserving the same scoped prefix matching.
+  await queryClient.invalidateQueries({
+    predicate: (q) =>
+      q.queryKey[0] === "bm" && q.queryKey[1] === uid && q.queryKey[2] === rid &&
+      typeof q.queryKey[3] === "string" && wanted.has(q.queryKey[3]),
+  });
 }
 
 /** The same, bound to the signed-in couple. */
