@@ -1,6 +1,8 @@
 import type { Tables } from "../bm-database";
 import { randomUUID } from "expo-crypto";
 import { insertNote, updateNote } from "./notes";
+import { assertResult, supabase } from "./client";
+import { markDirty } from "./records";
 export const CATEGORIES = ["Positions", "Toys", "Acts", "Places", "Connection", "Other"];
 export const STATUSES = ["Want to try", "Tried", "Try again", "Not for us"];
 export type JournalEntry = {
@@ -61,6 +63,28 @@ export async function saveJournal(
   if (!name) throw new Error("Give this experience a name first.");
   // Only the author edits (the server refuses anyone else).
   if (id) await updateNote(id, name, clean);
-  else await insertNote(relationshipId, userId, newId ?? randomUUID(), name, clean);
+  else if(!newId) await insertNote(relationshipId,userId,randomUUID(),name,clean);
+  else {
+    const base={id:newId,relationship_id:relationshipId,author_id:userId,note_title:name.slice(0,160)};
+    // Confirm a duplicate is exactly the original intended record, never treat a
+    // conflicting record as a successful retry or overwrite it.
+    if(clean.type==="experience"){
+      const intended={...base,category:clean.category,status:clean.status,date_text:clean.date,notes:clean.notes,photo:clean.photo??null};
+      const result=await supabase.from("bm_experiences").insert(intended).select("id").single();
+      if(result.error?.code==="23505"){
+        const row=assertResult(await supabase.from("bm_experiences").select("*").eq("id",newId).eq("relationship_id",relationshipId).eq("author_id",userId).maybeSingle());
+        if(!row||row.note_title!==intended.note_title||row.category!==intended.category||row.status!==intended.status||(row.date_text??"")!==intended.date_text||(row.notes??"")!==intended.notes||(row.photo??null)!==intended.photo)throw new Error("This experience may already have saved with different details. Reopen it before retrying.");
+      }else assertResult(result);
+      markDirty("bm_experiences");
+    }else{
+      const intended={...base,entry_id:clean.entry_id,feeling:clean.feeling,notes:clean.notes};
+      const result=await supabase.from("bm_experience_reviews").insert(intended).select("id").single();
+      if(result.error?.code==="23505"){
+        const row=assertResult(await supabase.from("bm_experience_reviews").select("*").eq("id",newId).eq("relationship_id",relationshipId).eq("author_id",userId).maybeSingle());
+        if(!row||row.note_title!==intended.note_title||row.entry_id!==intended.entry_id||row.feeling!==intended.feeling||(row.notes??"")!==intended.notes)throw new Error("Feedback may already have saved. Reopen it before retrying.");
+      }else assertResult(result);
+      markDirty("bm_experience_reviews");
+    }
+  }
 }
 export type Note = Tables<"bm_notes">;

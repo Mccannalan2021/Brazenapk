@@ -182,3 +182,8 @@ const items=[{key:"1",title:"Clean kitchen",category:"Task",path:"/tasks"},{key:
 assert.equal(search.searchEntries(items,"KITCHEN task").length,1);
 assert.equal(search.searchEntries(items,"").length,0);
 assert.equal(search.searchEntries(items,"clean",1).length,1);
+
+assert.match(fs.readFileSync("lib/bm/journal.ts","utf8"),/result\.error\?\.code==="23505"/);
+assert.match(fs.readFileSync("components/bm/editor-habit.tsx","utf8"),/id:newId\.current/);
+assert.match(fs.readFileSync("components/bm/editor.tsx","utf8"),/<ScopedEditor key=\{JSON\.stringify/);
+assert.match(fs.readFileSync("components/bm/journal.tsx","utf8"),/<ScopedJournal key=\{JSON\.stringify/);

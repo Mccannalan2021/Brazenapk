@@ -4,7 +4,7 @@ import { Image } from "expo-image";
 import { useFocusEffect } from "expo-router";
 import { randomUUID } from "expo-crypto";
 import { useBM } from "~/lib/bm/provider";
-import { ErrorBox, Hint, SmallButton, useAction } from "./ui";
+import { ErrorBox, Hint, SmallButton } from "./ui";
 import { alertPhotoUrl, validAlertPhotoPath } from "~/lib/bm/alert-proof";
 import { type Photo, uploadPhoto } from "~/lib/bm/photos";
 import { AddPhoto, PhotoView } from "./photo";
@@ -40,15 +40,16 @@ function ScopedAlertPhoto({path,relationshipId,authorId,alertId,bucket}:{path:st
   const focused=useRef(false);
   const [hidden, setHidden] = useState(false);
   const [drawn, setDrawn] = useState(false);
-  const a = useAction();
+  const [error,setError]=useState("");
   const load = useCallback(() => {
-    setDrawn(false);
-    void a.run(async () => {
-      if (!validAlertPhotoPath(path, relationshipId, authorId, alertId))
-        throw new Error("This photo’s reference is invalid.");
-      const ticket=++generation.current;
-      const next=await alertPhotoUrl(path,bucket);
+    if(!focused.current)return;
+    const ticket=++generation.current;
+    setDrawn(false);setError("");setUrl("");
+    if(!validAlertPhotoPath(path,relationshipId,authorId,alertId)){setError("This photo’s reference is invalid.");return;}
+    void alertPhotoUrl(path,bucket).then(next=>{
       if(focused.current&&ticket===generation.current)setUrl(next);
+    }).catch(()=>{
+      if(focused.current&&ticket===generation.current)setError("Couldn’t load the private photo. Try again.");
     });
   }, [path, relationshipId, authorId, alertId, bucket]);
   // Fresh link each time the screen comes into view; drop it when leaving (links expire).
@@ -80,20 +81,18 @@ function ScopedAlertPhoto({path,relationshipId,authorId,alertId,bucket}:{path:st
             onLoad={() => setDrawn(true)}
             onError={() => {
               setUrl("");
-              void a.run(async () => {
-                throw new Error("The photo couldn’t be displayed.");
-              });
+              setError("The photo couldn’t be displayed.");
             }}
           />
         )}
-        {!drawn && !a.error && <ActivityIndicator color={theme.colors.primary} />}
-        {!!a.error && (
+        {!drawn && !error && <ActivityIndicator color={theme.colors.primary} />}
+        {!!error && (
           <Pressable accessibilityRole="button" onPress={load} className="p-4">
             <Hint>Tap to try loading the photo again.</Hint>
           </Pressable>
         )}
       </View>
-      <ErrorBox message={a.error} />
+      <ErrorBox message={error} />
       <View className="flex-row items-center justify-between gap-2">
         <Hint>Private to the two of you</Hint>
         <SmallButton icon="EyeOff" label="Hide" onPress={() => setHidden(true)} />

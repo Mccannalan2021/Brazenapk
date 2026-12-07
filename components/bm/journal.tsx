@@ -44,6 +44,10 @@ import {
 const INTRO = "What you want to try, what you tried, and what you’d do again.";
 
 export function JournalScreen({ header }: { header?: React.ReactNode } = {}) {
+  const bm=useBM();
+  return <ScopedJournal key={JSON.stringify([bm.session?.user.id,bm.relationship?.relationship_id])} header={header}/>;
+}
+function ScopedJournal({header}:{header?:React.ReactNode}){
   const bm = useBM();
   const rec = useData("records");
   const invalidate=useInvalidate();

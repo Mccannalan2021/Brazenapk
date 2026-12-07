@@ -3,6 +3,7 @@ import { useLocalSearchParams } from "expo-router";
 import { Loading, Page } from "./ui";
 import { type SetName, useData } from "~/lib/bm/data";
 import { EDITOR_KINDS, type EditorKind } from "./editor-parts";
+import { useBM } from "~/lib/bm/provider";
 import { HabitEditor } from "./editor-habit";
 import { RewardEditor } from "./editor-reward";
 import { PenanceEditor } from "./editor-penance";
@@ -22,6 +23,10 @@ const KIND_SET: Record<EditorKind, SetName> = {
  * starts from blank fields.
  */
 export function EditorScreen() {
+  const bm=useBM();
+  return <ScopedEditor key={JSON.stringify([bm.session?.user.id,bm.relationship?.relationship_id])}/>;
+}
+function ScopedEditor() {
   const params = useLocalSearchParams<{ kind: string; id?: string }>();
   const kind: EditorKind = EDITOR_KINDS.includes(params.kind as EditorKind)
     ? (params.kind as EditorKind)
