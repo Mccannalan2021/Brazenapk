@@ -378,3 +378,70 @@ BUILD STATUS:
 - Current App head is 53f07a414299e170fe841a92fb065056656a63a7. The latest
   Android build/quality/OTA workflows are still running or queued at the
   time of this audit update.
+
+
+=====================================================================
+11. SECURITY AND RELEASE FOLLOW-UP — 2026-12-07
+=====================================================================
+
+Latest App branch head at this update: a4ed1a148b3ed9d77b01ee2ecd7472e40b4b2549.
+
+Three production-only hotfix migrations have now been applied and their
+matching SQL source committed to App:
+- 20261207043446 scope_private_relationship_helpers_hotfix
+- 20261207043850 enable_rls_on_private_helper_tables
+- 20261207043932 index_uncovered_foreign_keys
+
+Live production verification after these changes:
+- Both bm_private.family_planning_firsts and
+  bm_private.stranger_chat_warned now have RLS enabled.
+- anon and authenticated still have no direct table privileges on either
+  table. The SECURITY DEFINER wrappers remain owned by postgres and are
+  not forced through RLS.
+- The production Supabase advisor no longer reports these tables as
+  RLS-disabled and no longer reports unindexed foreign keys for the six
+  reviewed constraints.
+- The migration created six supporting indexes: user_id on the two
+  bm_private tables, plus claim_id, giver, requested_by, and reward_id on
+  bm_reward_proposals. The advisor may now show some of these as unused
+  because the inspected tables currently have zero estimated rows; do not
+  remove them based on a cold usage counter alone.
+
+Corrected migration accounting:
+- Development has 124 migration versions.
+- Production has 90 migration versions after the three hotfixes.
+- 37 versions present in development are still absent from production.
+- The three hotfix versions above exist only in production so far. Therefore
+  the raw count difference is 34, but the actual development-to-production
+  missing-version list remains 37.
+- App now tracks 20 SQL migration files, not the previous 17. It still does
+  not contain the full historical migration source.
+- Do not bulk-push migrations. Recover the missing historical SQL or create
+  a reviewed, repeatable schema baseline first.
+
+Updated production schema inventory:
+- Production: 96 of 96 public tables have RLS enabled; 7 of 7 Storage
+  buckets are private.
+- Development: 103 of 103 public tables have RLS enabled; 9 of 9 Storage
+  buckets are private.
+- Production advisor: 154 authenticated-callable public SECURITY DEFINER
+  warnings and leaked-password protection disabled. It now reports no
+  unindexed foreign keys in the reviewed set. The SECURITY DEFINER warnings
+  remain a function-by-function review queue, not a count of confirmed
+  vulnerabilities.
+
+Production release guard:
+- Android Release and OTA workflows now require the explicit GitHub Actions
+  secret PRODUCTION_BACKEND_RELEASE_READY to equal "true" before production
+  builds or production OTA publishing can proceed.
+- The gate was added because production is still missing 37 development
+  migration versions and has not passed the full release acceptance plan.
+- Leave this secret unset until the production schema and two-device tests
+  have been reconciled. Preview builds/OTA remain available.
+- CI now has static assertions for the verified preview/production project
+  identities and this production readiness gate.
+
+Validation status:
+- The latest quality/OTA/Android build workflows are queued or running.
+  Do not claim the latest APK or production release is ready until the
+  artifact and workflow conclusions are verified.
