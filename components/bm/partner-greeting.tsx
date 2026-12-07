@@ -26,14 +26,19 @@ export function PartnerGreeting() {
   const rid = bm.relationship?.relationship_id ?? "";
   const [uri, setUri] = useState("");
   useEffect(() => {
+    setUri("");
     if (!uid || !rid) return;
     let alive = true;
-    void loadCoupleSettings(rid, uid).then(async (settings) => {
-      if (!alive || !settings || typeof settings !== "object" || (settings as { voiceGreetingEnabled?: boolean }).voiceGreetingEnabled !== true) return;
-      const greeting = await requestPartnerGreeting();
-      if (alive) setUri(greeting.url);
-    }).catch(() => undefined);
-    return () => { alive = false; };
+    // The optional greeting should not compete with the first screen's critical reads.
+    const timer = setTimeout(() => {
+      if (!alive || AppState.currentState !== "active") return;
+      void loadCoupleSettings(rid, uid).then(async (settings) => {
+        if (!alive || !settings || typeof settings !== "object" || (settings as { voiceGreetingEnabled?: boolean }).voiceGreetingEnabled !== true) return;
+        const greeting = await requestPartnerGreeting();
+        if (alive) setUri(greeting.url);
+      }).catch(() => undefined);
+    }, 750);
+    return () => { alive = false; clearTimeout(timer); };
   }, [uid, rid]);
   if (!uri) return null;
   return <View pointerEvents="none"><GreetingAudio uri={uri} /></View>;

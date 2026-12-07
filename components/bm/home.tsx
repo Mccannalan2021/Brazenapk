@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import {
@@ -71,32 +71,44 @@ export function HomeScreen() {
   // Her balance: the ledger sum from the server (bm_balances).
   const points = d.balances?.wife?.points ?? 0;
   // Good Girl is hers; the tasks she sets him (switched couples) are on His rewards.
-  const herTask = (assigned: string | null) => !assigned || assigned === ids.wifeId;
-  const habitTitle = new Map(d.habits.map((h) => [h.id, h.title]));
-  const activeIds = new Set(d.habits.filter((h) => h.active).map((h) => h.id));
-  const occurrences = d.occurrences.filter(
-    (o) => activeIds.has(o.habit_id) && herTask(o.assigned_to),
+  const habitTitle = useMemo(() => new Map(d.habits.map((h) => [h.id, h.title])), [d.habits]);
+  const activeIds = useMemo(() => new Set(d.habits.filter((h) => h.active).map((h) => h.id)), [d.habits]);
+  const occurrences = useMemo(
+    () => d.occurrences.filter((o) => activeIds.has(o.habit_id) && (!o.assigned_to || o.assigned_to === ids.wifeId)),
+    [d.occurrences, activeIds, ids.wifeId],
   );
   // Reviews still count when the task is on ice; she already did the work. Oldest first.
-  const pendingReviews = d.occurrences
-    .filter((o) => reviewOf(o) === "pending" && herTask(o.assigned_to))
-    .sort((a, b) => (a.completed_at ?? "").localeCompare(b.completed_at ?? ""));
+  const pendingReviews = useMemo(
+    () => d.occurrences
+      .filter((o) => reviewOf(o) === "pending" && (!o.assigned_to || o.assigned_to === ids.wifeId))
+      .sort((a, b) => (a.completed_at ?? "").localeCompare(b.completed_at ?? "")),
+    [d.occurrences, ids.wifeId],
+  );
   const overdue = occurrences.filter((o) => !o.completed_at && new Date(o.due_at) < new Date());
-  const penance = d.punishments.map((p) => {
-    const done = d.completions.some((c) => c.punishment_id === p.id);
-    return { p, done, state: penanceState(d.notes, p.id, done, ids).state };
-  });
+  const penance = useMemo(() => {
+    const completed = new Set(d.completions.map((c) => c.punishment_id));
+    return d.punishments.map((p) => {
+      const done = completed.has(p.id);
+      return { p, done, state: penanceState(d.notes, p.id, done, { wifeId: ids.wifeId, husbandId: ids.husbandId }).state };
+    });
+  }, [d.punishments, d.completions, d.notes, ids.wifeId, ids.husbandId]);
   const toServe = penance.filter((x) => x.p.active && x.p.assigned_to && !x.done);
   const penanceSentBack = penance.filter((x) => x.state === "revise").length;
   // What's waiting on me, as the server counts it (the same list as Needs you).
-  const waiting = (type: string) => d.needs.filter((n) => n.type === type).length;
+  const needsCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const item of d.needs) counts.set(item.type, (counts.get(item.type) ?? 0) + 1);
+    return counts;
+  }, [d.needs]);
+  const waiting = (type: string) => needsCounts.get(type) ?? 0;
   const title = wifeTitle(bm.relationship);
   const his = husbandTitle(bm.relationship);
   const joined = !!bm.relationship?.partner_joined;
   // Unread updates and permission asks show on Notify partner; the inbox counts the rest.
   const inboxOff = bm.profile?.in_app_notifications === false;
-  const unread = inboxOff ? 0 : d.unread.filter((n) => !isThreadNotice(n)).length;
-  const threadsUnread = inboxOff ? 0 : d.unread.filter(isThreadNotice).length;
+  const threadCount = useMemo(() => d.unread.filter(isThreadNotice).length, [d.unread]);
+  const unread = inboxOff ? 0 : d.unread.length - threadCount;
+  const threadsUnread = inboxOff ? 0 : threadCount;
   const hour = new Date().getHours();
   const greeting =
     hour < 5
@@ -112,7 +124,7 @@ export function HomeScreen() {
   const liveInvite = notifications.some(
     (n) => n.item_type === "live_session" && n.kind === "live_invite",
   );
-  const questions = openQuestions(d.notes, myId);
+  const questions = useMemo(() => openQuestions(d.notes, myId), [d.notes, myId]);
   // The ledger says which locked reminders already paid today.
   const reminders = useReminders(["ledger"]);
   const myReminders = todayList(

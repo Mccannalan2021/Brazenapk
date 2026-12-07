@@ -387,15 +387,22 @@ export function BMProvider({ children }: { children: React.ReactNode }) {
       );
     // Inbox threads (contract B7): a reply, an answer or a new ask re-reads every thread list and
     // open thread at once (their keys are "threads:<filter>" / "thread:<kind>:<id>").
-    const threads = () =>
-      void queryClient.invalidateQueries({
+    let threadTimer: ReturnType<typeof setTimeout> | null = null;
+    const threads = () => {
+      if (threadTimer) return;
+      // A single write can touch several watched tables. Refresh the thread only once per burst.
+      threadTimer = setTimeout(() => {
+        threadTimer = null;
+        void queryClient.invalidateQueries({
         predicate: (q) =>
           q.queryKey[0] === "bm" &&
           q.queryKey[1] === uid &&
           q.queryKey[2] === rid &&
           typeof q.queryKey[3] === "string" &&
           q.queryKey[3].startsWith("thread"),
-      });
+        });
+      }, 400);
+    };
     for (const table of ["bm_thread_replies", "bm_alerts", "bm_permission_requests"])
       channel = channel.on(
         "postgres_changes",
@@ -409,6 +416,7 @@ export function BMProvider({ children }: { children: React.ReactNode }) {
     return () => {
       setRecordsLive(false);
       if (timer) clearTimeout(timer);
+      if (threadTimer) clearTimeout(threadTimer);
       void supabase.removeChannel(channel);
     };
   }, [uid, rid]);

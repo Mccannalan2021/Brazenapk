@@ -79,7 +79,10 @@ export function DeadlineLockGuard() {
 
   useEffect(() => {
     void check();
-    const timer = setInterval(() => void check(), 5000);
+    // The foreground check and immediate resume check retain their existing timing.
+    const timer = setInterval(() => {
+      if (AppState.currentState === "active") void check();
+    }, 5000);
     const sub = AppState.addEventListener("change", (state) => {
       if (state === "active") void check();
     });

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
-import { View } from "react-native";
+import { AppState, View } from "react-native";
+import { useIsFocused } from "expo-router";
 import { Card, Eyebrow, Text } from "./ui";
 import LucideIcon from "~/lib/icons/LucideIcon";
 import { useBM, memberName } from "~/lib/bm/provider";
@@ -13,10 +14,21 @@ export function PresenceBeacon() {
 
 function useNow() {
   const [now, setNow] = useState(() => Date.now());
+  const focused = useIsFocused();
   useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(t);
-  }, []);
+    if (!focused) return;
+    let timer: ReturnType<typeof setInterval> | undefined;
+    const sync = (state: string | null) => {
+      clearInterval(timer);
+      if (state === "active") {
+        setNow(Date.now());
+        timer = setInterval(() => setNow(Date.now()), 1000);
+      }
+    };
+    sync(AppState.currentState);
+    const sub = AppState.addEventListener("change", sync);
+    return () => { clearInterval(timer); sub.remove(); };
+  }, [focused]);
   return now;
 }
 

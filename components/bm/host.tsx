@@ -344,17 +344,17 @@ function Chat({
   const role = bm.relationship?.role;
   const ready = !intimacy.loading && !desire.loading;
   const [leaving, setLeaving] = useState(false);
-  const unsaved = convo.lines.reduce(
+  const unsaved = React.useMemo(() => convo.lines.reduce(
     (n, l) => n + (l.edits?.filter((x) => x.state === "pending").length ?? 0),
     0,
-  );
+  ), [convo.lines]);
   // Leaving is always allowed; only pause to offer saving answers that would otherwise be lost.
   function leave() {
     if (unsaved) setLeaving(true);
     else goToApp();
   }
 
-  const snapInput = {
+  const snapInput = React.useMemo(() => ({
     role,
     wifeTitle: wifeTitle(bm.relationship),
     husbandTitle: husbandTitle(bm.relationship),
@@ -363,8 +363,8 @@ function Chat({
     desire: desire.mine,
     desireAvailable: !desire.unavailable,
     relationshipId: bm.relationship?.partner_joined ? bm.relationship.relationship_id : undefined,
-  };
-  const progress = coverage(snapInput).percent;
+  }), [role, bm.relationship, bm.profile?.display_name, intimacy.mine, desire.mine, desire.unavailable]);
+  const progress = React.useMemo(() => coverage(snapInput).percent, [snapInput]);
   const opener =
     support === "plan"
       ? PLAN_OPENER

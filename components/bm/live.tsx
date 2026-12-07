@@ -3,6 +3,7 @@ import {
   ActivityIndicator,
   Animated,
   AppState,
+  FlatList,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -445,8 +446,10 @@ function EventRow({ e, mine, name }: { e: LiveEvent; mine: boolean; name: string
     </View>
   );
 }
+const MemoEventRow = React.memo(EventRow);
+
 /** Chat thread: fills the screen, newest at the bottom, follows new messages unless you scroll up. */
-function Thread({
+const Thread = React.memo(function Thread({
   events,
   me,
   partnerName,
@@ -455,7 +458,8 @@ function Thread({
   me: string;
   partnerName: string;
 }) {
-  const ref = useRef<ScrollView>(null);
+  const ref = useRef<FlatList<LiveEvent>>(null);
+  const recentEvents = React.useMemo(() => events.slice(-80), [events]);
   const stick = useRef(true);
   const onScroll = (ev: NativeSyntheticEvent<NativeScrollEvent>) => {
     const { contentOffset, contentSize, layoutMeasurement } = ev.nativeEvent;
@@ -463,30 +467,31 @@ function Thread({
   };
   return (
     <View className="min-h-0 flex-1 overflow-hidden rounded-[28px] border border-border bg-card/50">
-      <ScrollView
+      <FlatList
         ref={ref}
+        data={recentEvents}
+        keyExtractor={(event) => String(event.id)}
+        renderItem={({ item }) => <MemoEventRow e={item} mine={item.sender_id === me} name={partnerName} />}
+        initialNumToRender={12}
+        maxToRenderPerBatch={8}
+        windowSize={5}
         onScroll={onScroll}
         scrollEventThrottle={64}
         keyboardShouldPersistTaps="handled"
         onContentSizeChange={() => stick.current && ref.current?.scrollToEnd({ animated: true })}
         contentContainerClassName="grow justify-end gap-3 p-4"
         accessibilityLabel="Live chat"
-      >
-        {events.length ? (
-          events
-            .slice(-80)
-            .map((e) => <EventRow key={e.id} e={e} mine={e.sender_id === me} name={partnerName} />)
-        ) : (
+        ListEmptyComponent={
           <View className="items-center gap-2 py-10">
             <LucideIcon name="HeartHandshake" className="h-8 w-8 text-secondary-foreground" />
             <Text className="text-h4 text-secondary-foreground">Just the two of you</Text>
             <Hint>Say something sweet… or something wicked.</Hint>
           </View>
-        )}
-      </ScrollView>
+        }
+      />
     </View>
   );
-}
+});
 /** 0–10 heat meter. The follower taps it to say how they feel; the leader watches it rise. */
 function HeatMeter({
   catalog,

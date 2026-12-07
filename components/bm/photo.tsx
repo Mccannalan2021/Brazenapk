@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from "react";
+import React, { useCallback, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
 import { Image } from "expo-image";
 import { useFocusEffect } from "expo-router";
@@ -96,19 +96,32 @@ export function AddPhoto({
  */
 export function PhotoView({ path, height = 220 }: { path: string | null | undefined; height?: number }) {
   const { theme } = useTheme();
-  const [url, setUrl] = useState("");
+  const [loaded, setLoaded] = useState<{ path: string; url: string } | null>(null);
+  const url = loaded?.path === path ? loaded?.url ?? "" : "";
   const [failed, setFailed] = useState(false);
+  const request = useRef(0);
+  const focused = useRef(false);
   const load = useCallback(() => {
-    if (!path) return;
+    if (!path || !focused.current) return;
+    const ticket = ++request.current;
     setFailed(false);
     photoUrl(path)
-      .then(setUrl)
-      .catch(() => setFailed(true));
+      .then((next) => {
+        if (ticket === request.current && focused.current) setLoaded({ path, url: next });
+      })
+      .catch(() => {
+        if (ticket === request.current && focused.current) setFailed(true);
+      });
   }, [path]);
   useFocusEffect(
     useCallback(() => {
+      focused.current = true;
       load();
-      return () => setUrl("");
+      return () => {
+        focused.current = false;
+        request.current++;
+        setLoaded(null);
+      };
     }, [load]),
   );
   if (!path) return null;
@@ -125,7 +138,7 @@ export function PhotoView({ path, height = 220 }: { path: string | null | undefi
           cachePolicy="none"
           accessibilityLabel="Attached photo"
           onError={() => {
-            setUrl("");
+            setLoaded(null);
             setFailed(true);
           }}
         />
