@@ -74,7 +74,7 @@ function Verse({uid,rid}:{uid:string;rid:string}){
         </View>
         <Eyebrow>YOUR SHARED CONSTELLATION</Eyebrow>
         {ready?<><Figure value={progress.stars} size={42} className="text-foreground"/><Text className="text-h6">Stars · Explorer level {progress.level}</Text>
-          <View className="w-full h-2 rounded-full bg-background overflow-hidden"><View className="h-2 rounded-full bg-tertiary" style={{width:pct+"%"}}/></View>
+          <View className="w-full h-2 rounded-full bg-background overflow-hidden"><View className="h-2 rounded-full bg-tertiary" style={{width:`${pct}%` as `${number}%`}}/></View>
           <Hint>{progress.next?progress.next.stars+" stars unlock "+progress.next.title:"All beta worlds discovered!"}</Hint></>:<Hint>Loading your constellation…</Hint>}
         <Hint>One star per existing love note from either partner. No spending, penalties, streak loss or changes to your points.</Hint>
       </View>
