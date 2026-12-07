@@ -1,215 +1,214 @@
-BRAZENAPK - FULL BRANCH AUDIT
-Date: 2026-12-05
-Repo: Mccannalan2021/Brazenapk
-Method: GitHub API (branches, compare, PRs, workflow runs) plus a static read of
-the App branch. Nothing was built, run or deployed. Live Supabase/Expo state,
-secret values, branch protection and device behaviour were NOT verified.
+BRAZENAPK — CURRENT REPOSITORY AUDIT
+Date: 2026-12-06
+Repository: Mccannalan2021/Brazenapk
+Authoritative app branch: App
+Audit scope: GitHub repository structure, current App source tree, workflow
+configuration, available CI runs, and the documented backend snapshot.
+This is a static repository audit. It is not a fresh live penetration test,
+full Git-history secret scan, physical-device test, or production release test.
 
 =====================================================================
-1. OVERALL FINDINGS (priority order)
+1. EXECUTIVE ASSESSMENT
 =====================================================================
 
-HIGH
-H1. Exposed legacy Supabase service_role key still not rotated.
-    App:AGENTS.md:78 and CLAUDE.md:78 state: "the exposed legacy service_role
-    key still needs rotating" ("no open task"). If that key ever appeared in
-    git history or a client bundle, treat it as compromised: rotate it in
-    Supabase, then purge/verify history. Rotation is an operator action.
+The App branch is the real application source tree. The default branch,
+main, is a small documentation/workflow shell with unrelated Git history.
+Do not merge these histories merely to make the graph look tidy. Keep app
+development and fixes on App; keep main's operational material separate
+unless a deliberate migration is designed and reviewed.
 
-H2. google-services.json (Firebase API key, project brazen-c1bbb, package
-    brazen.scott) is committed on App. Firebase client keys are not secret by
-    design, but the key must be restricted (package name + SHA-1, API
-    restrictions) in Google Cloud. Verify restrictions. Dev APK build
-    (devapk) was changed on several branches to isolate Firebase config; the
-    fix is not on App yet (see codex/fix-dev-apk-build).
+Current App head at audit time: 60e81e9c407729e0c13a38b31db476293af2883a
+The App tree contains approximately 370 tracked files. It is 52 commits
+ahead of the previously reviewed baseline 3759b2dd1850fc5d9123fcaa4f119b65f6cc4907.
 
-H3. Workflow credential exposure and mutable lockfile installs.
-    App's Android Release and OTA publisher and main's Android Release expose
-    EXPO_TOKEN and Supabase client values at job level, including while
-    running checked-out preparation code and installing dependencies.
-    OTA Insights and main's OTA publisher expose only EXPO_TOKEN at job
-    level; App's devapk.yml exposes it only to the EAS build step. App's
-    Android APK job exposes Supabase client values at job level. Branch code
-    executed in these scopes could access the corresponding values.
-    "yarn install --no-immutable" uses the lockfile but permits it to change,
-    reducing reproducibility. OTA Insights run 47544564759 instead failed
-    under --immutable because the lockfile would have needed changes.
-    Fix: commit a correct lockfile and use --immutable; protect relevant
-    branches and use GitHub environments with required reviewers for
-    production jobs.
-    STATUS (PR #17, merged): main's two workflows now scope EXPO_TOKEN and
-    Supabase values to the steps that need them. App copies, lockfile and
-    environments/reviewers remain open.
+Current quality workflow: PASS
+https://github.com/Mccannalan2021/Brazenapk/actions/runs/47724214905
 
-H4. Release actions fire automatically.
-    On App: publish-ota-update.yml publishes on every push to App (and on
-    hardening/security-performance-review) to preview and production.
-    android-release.yml builds a preview artifact on App pushes matching its
-    path filter. android-ota-insights.yml runs only when its workflow file
-    changes on App and reads adoption metrics; it does not build or publish.
-    Same Supabase values are written to both preview and production EAS
-    environments (per README), so
-    dev/preview/prod are not separated. PR #12 proposes separation (draft,
-    unmerged).
+Current preview OTA workflow: PASS
+https://github.com/Mccannalan2021/Brazenapk/actions/runs/47724214922
 
-MEDIUM
-M1. main and App have NO common ancestry ("No common ancestor"). All
-    feature branches descend from App (merge bases 24f6e63 / d25d2d9). main
-    holds only README + two workflows. The main copies of workflows check out
-    ref: App, and the main OTA workflow does not set the Supabase
-    EXPO_PUBLIC_* variables (App's copy does) - the two have drifted.
-    Push triggers in main's copy have no effect for App pushes.
-M2. Unpinned tooling: "npm install -g eas-cli" (no version), actions pinned
-    by tag (@v4) not SHA.
-    STATUS (PR #17, merged): on main, eas-cli pinned to 28.1.1 and actions
-    pinned by SHA; checkout uses persist-credentials: false. App copies open.
-M3. Android build quota exhausted (Release run 47477020214, Dev APK run
-    47540348142). Operator must check Expo billing before retrying.
-M4. iOS internal build failed (run 47537923348): no internal-distribution
-    credentials in non-interactive mode; encryption info needs review in App
-    Store Connect.
-M5. Branch sprawl: 19 branches; 5 near-duplicate Live Play branches, 3
-    merged "Initial plan" Copilot branches, a stale SDK branch. Consolidate.
-M6. google-services/Firebase, Supabase schema: 179 authenticated-callable
-    SECURITY DEFINER functions reported by the advisor
-    (App:docs/security-performance-review.md). Review remaining grants/RLS in
-    a test project.
+These passes establish that the configured checks and preview publication
+workflow completed. They do not establish that every feature works, that
+the backend is secure, or that a fresh native APK/iOS build has passed.
 
-LOW
-L1. inputs.profile is interpolated into run: (choice-validated, but pass via
-    env for hygiene).
-    STATUS (PR #17, merged): fixed on main (BUILD_PROFILE env var).
-L2. No branch protection is reported (every branch "protected: false").
-L3. README on main is accurate to the workflows but cites commit hashes
-    (1881b63, 3759b2d) that predate the current main (02480db).
-    STATUS: README now notes the snapshot predates later merges (PR #17).
-    main is now 356c248.
+Overall opinion: the repository is progressing and the App branch is the
+right place to continue. It is not yet release-proven. The biggest gap is
+not a lack of features; it is the lack of repeatable automated and physical
+two-account tests proving that the features work together.
 
 =====================================================================
-2. BRANCH-BY-BRANCH
+2. VERIFIED REPOSITORY AND BRANCH FINDINGS
 =====================================================================
-"vs App" = commits ahead/behind App. Last commit times are 2026-12-05 UTC
-unless stated. CI = latest known workflow result.
 
-main (02480db)  PR #13/#14/#15 merged
-  README + android-release.yml + publish-ota-update.yml only. No app code,
-  no tests. Android Release run 47548335564 failed on old commit (no jobs;
-  fixed by removing a stray line). No ancestry with App. See H3, H4, M1, M2.
-  Status: OK as docs/ops branch; workflows need hardening.
-
-App (3759b2d)  "Security and performance hardening"
-  The production app branch (321 files; Expo/React Native, Supabase,
-  nativewind). Hardening quality gates (typecheck + lint) PASSED, run
-  47555335067. Contains 8 workflows (android-apk, ota-insights, release,
-  devapk, hardening-quality, ios-internal, publish-ota, web-preview).
-  Issues: H1, H2, H3, H4, M6. android-apk.yml has contents: write.
-  Status: builds typecheck/lint clean; release process unsafe (H3/H4).
-
-arcade-mode-main-app (36dafa6)  PR #2 MERGED into App
-  ahead 51 / behind 12 vs App, 25 files. Last: "Document Arcade mode in
-  What's new". Already merged; stale. Safe to delete after confirming PR #2
-  content is in App.
-
-hardening/security-performance-review (d437548)  PR #3 MERGED
-  ahead 18 / behind 11, 10 files. Quality gates eventually green (earlier runs
-  failed/cancelled). Still listed as an OTA push-trigger branch in
-  publish-ota-update.yml, so a push here publishes an update. Delete the
-  branch and remove the trigger.
-
-upgrade/sdk57-hermes-fix (d25d2d9, 2026-12-03)
-  ahead 0 / behind 12 vs App: fully contained in App. Stale. Delete.
-
-codex/fix-dev-apk-build (e9ecfe0)
-  ahead 1 / behind 11, 4 files. "Fix Android dev APK build". No PR. Based on
-  older 24f6e63. Needed for H2/devapk Firebase isolation; open a PR to App
-  or confirm it is superseded by feature/husband-gui-text-editor (which
-  carries a similar "Fix dev APK Firebase mismatch").
-
-feature/couple-workflow-redesign (722db06)  PR #1 OPEN (draft)
-  ahead 50 / behind 12, 25 files. Latest: "fix(android): isolate Firebase
-  configuration for the dev APK". Brazen Dev APK run 47540348142 FAILED
-  (Android build quota exhausted - not a code fault). Draft since start;
-  scope is large and overlaps arcade-mode (same merge base d25d2d9).
-
-feature/husband-gui-text-editor (a2ce75c)  PR #6 OPEN (draft)
-  ahead 4 / behind 11, 24 files. GUI editor checks: static copy test passed,
-  TYPECHECK FAILED (computed percentage width in components/bm/home.tsx,
-  run 47512684481). Fix typed width, keep progress calculation, rerun.
-
-feature/couple-live-play-lockdown-spec (4ff1075)  PR #4 OPEN (draft)
-  ahead 3 / behind 11, 1 file. Docs/spec only ("make peak phase optional").
-  Low risk.
-
-feature/implement-couple-live-play-lockdown (af9678f)  PR #5 CLOSED
-feature/implement-couple-live-play-lockdown-final2 (af9678f)  PR #8 CLOSED
-feature/implement-couple-live-play-lockdown-final (d425128)  PR #7 CLOSED
-feature/implement-couple-live-play-lockdown-release (8c1e637)  PR #9 CLOSED
-  All superseded; checks failed (many failing runs on the first branch).
-  -release and -reviewed point to the SAME commit 8c1e637; -lockdown and
-  -final2 point to the SAME commit af9678f. Delete all four.
-
-feature/implement-couple-live-play-lockdown-reviewed (8c1e637)  PR #10 OPEN (draft)
-  ahead 65 / behind 11, 24 files. Feature branch checks PASSED (run
-  47488747153). The only Live Play candidate to keep. PR lists remaining
-  work: archive completion and notification delivery; two-account testing
-  and backend deploy still outstanding.
-
-feature/voice-labs (1475f6d)  PR #11 OPEN (draft)
-  ahead 73 / behind 11, 28 files. Feature branch checks FAILED (run
-  47489218704): unknown icon "Mic2" in components/bm/settings.tsx and three
-  unsupported Card.className props in components/bm/voice-labs.tsx. Fix on
-  branch preserving spacing. Backend config/deploy and two-account testing
-  outstanding. Has 73 commits ahead - likely includes Live Play history;
-  rebase/ancestry should be checked before merge.
-
-privacy-data-safety-hardening (bfedbc3)  PR #12 OPEN (draft)
-  ahead 8 / behind 11, 4 files. Privacy docs + OTA environment separation.
-  DRAFT, NOT READY TO PUBLISH: operator/legal must verify identity/contact
-  details, provider terms, data inventory, retention, deletion. No legal or
-  privacy compliance is claimed. Review its workflow changes against the
-  current App workflows before use; it addresses H4.
-
-copilot/audit-repository-fixes (e7118ef)  PR #13 MERGED
-copilot/audit-fix-ci-issues (8918187)  PR #14 MERGED
-copilot/fix-repo-controlled-code-issues (98362af)  PR #15 MERGED
-  Docs-only audit branches; all merged into main (0 ahead). Delete.
+- GitHub currently defaults to main, but App contains the actual application.
+- main has only a small set of operational/documentation files; App has the
+  full application source.
+- main and App have no common ancestor. A normal merge is not an appropriate
+  cleanup technique.
+- There are 36 branches. This is branch sprawl, but deletion must be based on
+  ancestry and whether unique work is already present in App. Do not bulk
+  delete branches.
+- App and main were both reported as unprotected. This should be corrected.
+- Set App as the default branch if repository administration and release
+  workflows permit. Otherwise, require every PR to target App explicitly.
+- Keep main intact until its workflows and documentation have a deliberate
+  replacement. Do not force-merge it into App.
 
 =====================================================================
-3. CI SUMMARY (latest relevant runs)
+3. CI, RELEASE AND SUPPLY-CHAIN FINDINGS
 =====================================================================
- App quality gates ...................... PASS  (47555335067)
- App OTA publish ........................ PASS  (several)
- App OTA Insights ....................... earlier FAIL (immutable install),
-                                          later PASS (47553136942)
- Live Play -reviewed .................... PASS  (47488747153)
- Voice Labs ............................. FAIL  typecheck (47489218704)
- GUI editor ............................. FAIL  typecheck (47512684481)
- Dev APK (couple-workflow-redesign) ..... FAIL  build quota (47540348142)
- iOS internal ........................... FAIL  credentials (47537923348)
- main Android Release ................... FAIL  old commit, no jobs
-                                          (47548335564); not re-run
- Other Live Play branches ............... FAIL / superseded
+
+Positive:
+- The current App quality workflow passes.
+- The current App preview OTA workflow passes.
+- The OTA workflow has improved credential scoping: EXPO_TOKEN is scoped to
+  the publishing step rather than exposed to the entire job.
+- Production OTA publication is manual-dispatch, not an automatic production
+  publish on every App push.
+- Development Firebase configuration is now isolated in app.config.js.
+  The previous claim that this fix was absent from App is outdated.
+
+Still needs work:
+- The quality workflow checks TypeScript, Expo Doctor and ESLint. It is not
+  a substitute for business-logic, integration, or end-to-end tests.
+- Android Release still exposes EXPO_TOKEN at job scope. Move it to the
+  smallest step that needs it.
+- Several workflows still use yarn install --no-immutable. Make dependency
+  preparation deterministic, commit the resulting lockfile, and use
+  yarn install --immutable in validation and release jobs.
+- Pin all third-party GitHub Actions to full commit SHAs and pin EAS CLI to
+  an explicit version. Avoid @latest.
+- Use protected GitHub environments and required approval for production.
+- Confirm Firebase package/SHA-1/API restrictions in Google Cloud Console.
+  The presence of google-services.json alone does not establish whether the
+  key is adequately restricted.
+- Current push runs did not establish a fresh Android APK or iOS build from
+  the current App head. Build and test installable artifacts before release.
 
 =====================================================================
-4. RECOMMENDED ACTIONS
+4. TEST COVERAGE AND APPLICATION READINESS
 =====================================================================
- 1. Rotate the legacy Supabase service_role key; verify Firebase key
-    restrictions (H1, H2).
- 2. Enable branch protection on App and main; require PR + checks.
- 3. Switch workflows to "yarn install --immutable"; use GitHub
-    environments with required reviewers for production; remove push
-    triggers that publish releases; pin eas-cli and actions (H3, H4, M2).
- 4. Separate preview/production Supabase + EAS env values (PR #12 review).
- 5. Fix typecheck on feature/voice-labs and feature/husband-gui-text-editor.
- 6. Keep one Live Play branch (-reviewed). Delete duplicates and merged or
-    stale branches: arcade-mode-main-app, upgrade/sdk57-hermes-fix,
-    hardening/security-performance-review, copilot/* (3), Live Play
-    lockdown / -final / -final2 / -release.
- 7. Decide whether codex/fix-dev-apk-build is superseded; PR or delete.
- 8. Operator: resolve Expo build quota/billing and iOS signing before
-    retrying builds.
- 9. Run two-account tests and backend deploys in a non-production Supabase
-    project before releasing Voice Labs / Live Play.
 
-Limitations: static review only; file counts are from GitHub compare; the
-secret scan was a keyword/pattern search of App HEAD, not of full history.
+The repository currently has two small static test scripts:
+- scripts/test-android-config.cjs
+- scripts/test-gui-copy.cjs
+
+There is no established unit, Supabase integration, Maestro, Playwright,
+Detox, or full end-to-end suite in the current App tree. Add tests in layers:
+
+1. Unit tests for business rules, permissions, deadlines, state transitions,
+   validation, and role-specific behaviour.
+2. Backend integration tests using separate husband, wife, unlinked, and
+   unrelated test accounts. Include negative authorization tests.
+3. Android end-to-end tests for sign-in, linking, task/reward/penance flows,
+   notifications, private media, voice ownership, account deletion, and
+   recovery from network loss.
+4. Physical two-phone acceptance testing before production.
+
+The free test plan in Issue #31 is a good starting point, but it should be
+treated as a release gate with evidence, not as a completed test result.
+
+=====================================================================
+5. SECURITY AND BACKEND REVIEW
+=====================================================================
+
+- Preserve the rule that service-role credentials must never be embedded in
+  the client application.
+- Verify Firebase restrictions in the provider console.
+- Review all SECURITY DEFINER functions individually for caller identity,
+  relationship scoping, input validation, and privilege boundaries. The
+  function count alone is not a vulnerability finding.
+- The current security-performance document records a prior snapshot of
+  103 public tables with RLS enabled, nine private storage buckets, and
+  187 authenticated-callable SECURITY DEFINER functions. That snapshot
+  predates the latest migrations and must not be presented as a fresh live
+  database inventory.
+- Re-run the Supabase security advisor and inventory after migrations.
+  Test actual access with separate accounts; do not infer isolation merely
+  from RLS being enabled.
+- Verify Edge Function secrets through the authorized dashboard without
+  copying secret values into GitHub or audit documents.
+- Redact operational project identifiers, internal app IDs, relationship
+  identifiers, and unnecessary deployment details from public repository
+  guidance.
+- docs/privacy-policy.md is a draft. It is not ready to be treated as a
+  verified public privacy policy.
+
+=====================================================================
+6. ACCOUNTABILITY AND DEADLINE LOCK
+=====================================================================
+
+The current app includes a deadline lock guard and alarm keeper mounted in
+the root layout. The guard checks while the app is open and checks again
+when the app resumes. The lock is an in-app restriction, not an Android
+operating-system/device lock: it cannot prevent leaving the app, force
+stopping it, uninstalling it, or opening system settings.
+
+The feature needs explicit acceptance tests for:
+- automatic overdue detection and the exact deadline boundary;
+- manual partner activation;
+- mutual opt-in and correct partner permissions;
+- alarm/notification permission granted and denied;
+- app background, force-stop, restart, offline, and reconnect behaviour;
+- lock persistence and authorized unlock-code expiry/reuse;
+- what happens when the underlying penance is completed or accepted while
+  a lock is already active;
+- the independent emergency safety exit.
+
+Important product distinction: a safety exit must remain available for
+immediate personal safety. It should not be confused with an ordinary
+penance-completion shortcut or an unauthorized partner unlock.
+
+=====================================================================
+7. PRIORITY PLAN — MY RECOMMENDATION
+=====================================================================
+
+P0 — Protect the repository and release path
+- Protect App with PR review and required passing checks.
+- Scope EXPO_TOKEN to the exact release step.
+- Make installs immutable and pin release tooling/actions.
+- Require an approval gate for production publishing.
+- Verify Firebase restrictions and redact operational details.
+
+P1 — Prove backend authorization
+- Recheck live RLS, storage policies, RPC grants, and Edge Function auth.
+- Add negative tests using unrelated accounts.
+- Review SECURITY DEFINER functions by behaviour, not by count.
+- Confirm voice profile ownership and deletion boundaries.
+
+P2 — Prove the app works as a couple
+- Add unit and backend integration tests.
+- Run Issue #31 on two physical Android devices.
+- Include accountability/deadline lock, alarm permissions, background and
+  restart behaviour, and the emergency safety exit.
+- Test voice, Bluetooth, media, notifications, and reconnect flows.
+
+P3 — Prove release quality
+- Build a fresh Android APK from a known App commit.
+- Verify installation, upgrade, startup, crash-free use, and data retention.
+- Complete iOS signing/APNs setup and a fresh internal build.
+- Record the exact commit, artifact, devices, OS versions, and test results.
+
+P4 — Repository cleanup
+- Review the 36 branches one by one. Delete only branches proven merged or
+  superseded, and retain unique unfinished work.
+- Make App the default branch or enforce App as the only application PR base.
+- Keep main's unrelated history separate unless a reviewed migration is
+  specifically required.
+
+=====================================================================
+8. FINAL VERDICT
+=====================================================================
+
+The App branch is the correct application baseline and its latest configured
+quality and preview-publish workflows pass. That is a good engineering
+foundation, not proof of production readiness.
+
+My recommendation is to stop adding large features temporarily and spend the
+next cycle on security boundaries, automated tests, two-phone acceptance,
+and a fresh installable build. Once those pass with evidence tied to an exact
+commit, the app will have a much stronger release case.
+
+Audit limitations: no full historical Git scan, live Supabase re-audit,
+physical-device test, fresh APK build, or iOS signing test was performed as
+part of this static review.
