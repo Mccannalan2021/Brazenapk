@@ -13,16 +13,29 @@ export function DeadlineLockGuard() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const checking = useRef(false);
+  const uid = bm.session?.user.id ?? "";
+  const rid = bm.relationship?.relationship_id ?? "";
+  const contextKey = role === "wife" && uid && rid ? `${rid}:${uid}` : "";
+  const contextRef = useRef(contextKey);
+  contextRef.current = contextKey;
 
   const check = useCallback(async () => {
-    const uid = bm.session?.user.id;
-    const rid = bm.relationship?.relationship_id;
-    if (role !== "wife" || !uid || !rid || checking.current) return;
+    const uid = bm.session?.user.id ?? "";
+    const rid = bm.relationship?.relationship_id ?? "";
+    if (role !== "wife" || !uid || !rid) {
+      setLock(null); setCode(""); setMessage("");
+      return;
+    }
+    if (checking.current) return;
+    const activeContext = `${rid}:${uid}`;
+    const isCurrentContext = () => contextRef.current === activeContext;
     checking.current = true;
     const cacheKey = `deadline-active-lock:${rid}:${uid}`;
     const respectEmergencyBypass = async (current: DeadlineLock) => {
       const bypassKey = `deadline-emergency-bypass:${current.id}`;
-      if (!(await SecureStore.getItemAsync(bypassKey))) return false;
+      const bypass = await SecureStore.getItemAsync(bypassKey);
+      if (!isCurrentContext()) return true;
+      if (!bypass) return false;
       setLock(null);
       try {
         await emergencyDeadlineExit();
@@ -33,18 +46,22 @@ export function DeadlineLockGuard() {
     };
     try {
       const current = await syncDeadlineLock();
+      if (!isCurrentContext()) return;
       if (current) {
         if (await respectEmergencyBypass(current)) return;
+        if (!isCurrentContext()) return;
         await SecureStore.setItemAsync(cacheKey, JSON.stringify(current));
       } else {
         await SecureStore.deleteItemAsync(cacheKey);
       }
-      setLock(current);
+      if (isCurrentContext()) setLock(current);
     } catch {
       // Preserve a previously active lock across a temporary outage or app restart.
       // A fresh server response of null clears it; emergency exit remains independently available.
+      if (!isCurrentContext()) return;
       try {
         const saved = await SecureStore.getItemAsync(cacheKey);
+        if (!isCurrentContext()) return;
         const cached = saved ? JSON.parse(saved) as DeadlineLock : null;
         if (cached && typeof cached.id === "string" && typeof cached.task_title === "string") {
           if (await respectEmergencyBypass(cached)) return;
@@ -57,6 +74,10 @@ export function DeadlineLockGuard() {
   }, [role, bm.session?.user.id, bm.relationship?.relationship_id]);
 
   useEffect(() => {
+    setLock(null); setCode(""); setMessage("");
+  }, [contextKey]);
+
+  useEffect(() => {
     void check();
     const timer = setInterval(() => void check(), 5000);
     const sub = AppState.addEventListener("change", (state) => {
@@ -66,10 +87,12 @@ export function DeadlineLockGuard() {
   }, [check]);
 
   const verify = async () => {
-    if (code.length !== 6 || busy) return;
+    if (code.length !== 6 || busy || !contextRef.current) return;
+    const verifyContext = contextRef.current;
     setBusy(true); setMessage("");
     try {
       const ok = await verifyDeadlineCode(code);
+      if (contextRef.current !== verifyContext) return;
       if (ok) {
         setLock(null); setCode("");
         const rid = bm.relationship?.relationship_id, uid = bm.session?.user.id;
@@ -81,13 +104,20 @@ export function DeadlineLockGuard() {
     } finally { setBusy(false); }
   };
   const emergency = async () => {
+    if (!lock || !contextRef.current) return;
+    const emergencyContext = contextRef.current;
     setBusy(true);
-    const bypassKey = lock ? `deadline-emergency-bypass:${lock.id}` : "";
+    const bypassKey = `deadline-emergency-bypass:${lock.id}`;
     if (bypassKey) await SecureStore.setItemAsync(bypassKey, "1");
     const rid = bm.relationship?.relationship_id, uid = bm.session?.user.id;
     if (rid && uid) await SecureStore.deleteItemAsync(`deadline-active-lock:${rid}:${uid}`);
     setLock(null); setCode(""); setMessage("");
-    try { await emergencyDeadlineExit(); if (bypassKey) await SecureStore.deleteItemAsync(bypassKey); }
+    try {
+      if (contextRef.current === emergencyContext) {
+        await emergencyDeadlineExit();
+        if (bypassKey) await SecureStore.deleteItemAsync(bypassKey);
+      }
+    }
     catch { /* Local safety exit persists until the server can record it. */ }
     finally { setBusy(false); }
   };
