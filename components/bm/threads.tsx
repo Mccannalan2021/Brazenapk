@@ -211,23 +211,24 @@ export function ThreadSheet({
   const poll = usePoll(15000);
   const q = useQuery({
     queryKey: dataKey(uid, rid, "thread:" + (thread?.kind ?? "") + ":" + (thread?.id ?? "")),
-    enabled: !!thread,
+    enabled: !!thread && !!uid && !!rid,
     refetchInterval: poll,
     queryFn: () => readThread(thread!.kind, thread!.id),
   });
   // Opening it marks its inbox rows seen.
   useEffect(() => {
-    if (!thread) return;
+    if (!thread || !uid || !rid) return;
+    let alive=true;
     void seeThread(thread.kind, thread.id).then(() => {
+      if(!alive)return;
       void invalidate("notifications", "unread");
       void rereadThreads(uid, rid);
-    });
-  }, [thread?.kind, thread?.id]);
+    }).catch(()=>undefined);
+    return ()=>{alive=false;};
+  }, [thread?.kind, thread?.id, uid, rid]);
   const t = q.data;
   const reread = async () => {
-    await q.refetch();
-    await rereadThreads(uid, rid);
-    await invalidate("records", "needs", "notifications", "unread");
+    await Promise.all([q.refetch(),rereadThreads(uid,rid),invalidate("records","needs","notifications","unread")]);
   };
   return (
     <Sheet

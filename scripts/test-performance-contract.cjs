@@ -206,3 +206,19 @@ vm.runInNewContext(ts.transpileModule(drafts,{compilerOptions:{module:ts.ModuleK
   assert.equal(await draftExports.readTextDraft("note","a","r1"),null);
   console.log("Private text draft scope and serialized cleanup passed.");
 })().catch(e=>{console.error(e);process.exitCode=1;});
+
+// Reconnect logic is deterministic and read-only: no work on unknown/initial
+// online state or duplicate online events, exactly one catch-up per outage.
+const reconnect={};
+vm.runInNewContext(ts.transpileModule(fs.readFileSync("lib/bm/reconnect-core.ts","utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{exports:reconnect});
+let reconnects=0;
+const observed=reconnect.reconnectMonitor(()=>reconnects++);
+observed({});observed({isConnected:true});assert.equal(reconnects,0);
+observed({isConnected:false});observed({});observed({isConnected:true,isInternetReachable:false});assert.equal(reconnects,0);
+observed({isConnected:true,isInternetReachable:true});observed({isConnected:true});assert.equal(reconnects,1);
+observed({isConnected:false});observed({isConnected:true});assert.equal(reconnects,2);
+assert.match(providerSource,/watchReconnect\(/);
+assert.match(providerSource,/userRef\.current!==scopedUid/);
+assert.match(fs.readFileSync("components/bm/journal.tsx","utf8"),/index\.reviews\.get\(item\.id\)/);
+assert.doesNotMatch(fs.readFileSync("components/bm/journal.tsx","utf8"),/const reviews = rec\.notes\.filter/);
+assert.match(fs.readFileSync("lib/bm/query.ts","utf8"),/store\.generation\+\+;\s*store\.key = key/);

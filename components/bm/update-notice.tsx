@@ -33,7 +33,7 @@ export function UpdateNotice({uid}:{uid:string}) {
   return <Card>
     <Eyebrow>APP UPDATE</Eyebrow>
     <Text className="text-h4">What's new</Text>
-    <Hint>New App centre with search, pending actions and device health; compact dashboard sections, local text drafts, quicker scoped saves and safer photo retries. Scott.AI chat remains paused in development.</Hint>
+    <Hint>New App centre, compact dashboard sections, local text drafts, quicker scoped saves, safer photo retries and faster recovery when your connection returns. Scott.AI chat remains paused in development.</Hint>
     <Hint>Remote phone push requires the new Firebase-enabled APK. Other compatible changes are available in this update.</Hint>
     <SmallButton icon="List" label="Read all updates" onPress={()=>{dismiss();router.push(R.updates);}} />
     <SmallButton icon="Check" label="Got it" onPress={dismiss} />

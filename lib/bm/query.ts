@@ -91,8 +91,13 @@ export function wantFullRecords() {
 export async function readRecordsFor(uid: string, rid: string) {
   const key = uid + ":" + rid;
   if (store.key !== key) {
+    // Do not make a new relationship wait on an old relationship's stalled
+    // read; the generation check also rejects A -> B -> A late completions.
+    store.generation++;
     store.key = key;
     store.cache = null;
+    store.chain = Promise.resolve();
+    store.fullAt = 0;
   }
   const ticket = store.generation;
   const next = store.chain.then(async () => {
@@ -121,5 +126,6 @@ export async function readRecordsFor(uid: string, rid: string) {
   });
   store.chain = next.catch(() => undefined);
   const cache = await next;
+  if(ticket!==store.generation||store.key!==key)throw new Error("Record scope changed during loading.");
   return { notes: recordNotes(cache), loveNotes: cache.loveNotes };
 }

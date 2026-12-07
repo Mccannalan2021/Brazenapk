@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { FlatList, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useLocalSearchParams } from "expo-router";
@@ -69,12 +69,29 @@ function ScopedJournal({header}:{header?:React.ReactNode}){
   const a = useAction();
   const pull = useAction();
   const rid = bm.relationship?.relationship_id ?? "";
-  const entries = rec.notes
-    .filter((n) => {
-      const x = journalData(n.body);
-      return x?.type === "experience" && (filter === "All" || x.category === filter);
-    })
-    .sort((x, y) => y.updated_at.localeCompare(x.updated_at));
+  // Parse a snapshot once. Previously every visible card rescanned the full
+  // history for feedback, including unrelated structured records.
+  const index=useMemo(()=>{
+    const entries: Note[]=[];
+    const parsed=new Map<string,JournalEntry|JournalReview>();
+    const reviews=new Map<string,Note[]>();
+    for(const n of rec.notes){
+      if(n.relationship_id!==rid)continue;
+      const x=journalData(n.body);
+      if(!x)continue;
+      parsed.set(n.id,x);
+      if(x.type==="experience")entries.push(n);
+      else{
+        const list=reviews.get(x.entry_id);
+        if(list)list.push(n);else reviews.set(x.entry_id,[n]);
+      }
+    }
+    entries.sort((x,y)=>y.updated_at.localeCompare(x.updated_at));
+    return {entries,parsed,reviews};
+  },[rec.notes,rid]);
+  const entries=useMemo(()=>filter==="All"?index.entries:index.entries.filter(n=>{
+    const x=index.parsed.get(n.id);return x?.type==="experience"&&x.category===filter;
+  }),[index,filter]);
   // "?add=1" (the Diary's add sheet, or an old "/journal?add=1" link) opens a new entry straight away.
   const params = useLocalSearchParams<{ add?: string }>();
   const opened = useRef(false);
@@ -102,14 +119,7 @@ function ScopedJournal({header}:{header?:React.ReactNode}){
   }
   function review(n: Note) {
     newId.current=randomUUID();
-    const existing = rec.notes.find((r) => {
-      const x = journalData(r.body);
-      return (
-        x?.type === "experience-review" &&
-        x.entry_id === n.id &&
-        r.author_id === bm.session?.user.id
-      );
-    });
+    const existing = index.reviews.get(n.id)?.find(r=>r.author_id===bm.session?.user.id);
     const x = existing ? journalData(existing.body) : null;
     setEditing(existing ?? null);
     setReviewing(n);
@@ -297,12 +307,9 @@ function ScopedJournal({header}:{header?:React.ReactNode}){
           )
         }
         renderItem={({ item }) => {
-          const x = journalData(item.body);
-          if (x?.type !== "experience") return null;
-          const reviews = rec.notes.filter((n) => {
-            const r = journalData(n.body);
-            return r?.type === "experience-review" && r.entry_id === item.id;
-          });
+          const x=index.parsed.get(item.id);
+          if(x?.type!=="experience")return null;
+          const reviews=index.reviews.get(item.id)??[];
           return (
             <Card>
               <View className="flex-row items-start justify-between gap-3">
@@ -327,7 +334,7 @@ function ScopedJournal({header}:{header?:React.ReactNode}){
               )}
               {validPhotoPath(x.photo, rid) && <PhotoView path={x.photo} height={200} />}
               {reviews.slice(0, 2).map((n) => {
-                const r = journalData(n.body);
+                const r=index.parsed.get(n.id);
                 return r?.type === "experience-review" ? (
                   <View key={n.id} className="gap-0.5 border-t border-border pt-3">
                     <Text className="text-h6">

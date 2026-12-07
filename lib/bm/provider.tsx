@@ -10,6 +10,7 @@ import type { SetName } from "./data";
 import { appInFront, pollDelay } from "./poll";
 import { lifeDraftStore } from "./life-draft-store";
 import { clearTextDrafts } from "./text-draft";
+import { watchReconnect } from "./reconnect";
 import {
   accountKey,
   queryClient,
@@ -310,6 +311,15 @@ export function BMProvider({ children }: { children: React.ReactNode }) {
       }, pollDelay(30_000));
     };
     tick();
+    // Reconnect catches up the current account without waiting for its next
+    // poll. Preserve the normal membership checks and all manual write behavior.
+    const scopedUid=session.user.id;
+    const unwatch=watchReconnect(()=>{
+      if(!alive||userRef.current!==scopedUid||!appInFront())return;
+      wantFullRecords();
+      void reload();
+      void queryClient.invalidateQueries({queryKey:accountKey(scopedUid),refetchType:"active"},{cancelRefetch:false}).catch(()=>undefined);
+    });
     // A picker, permission prompt or brief app switch should not reload all 28 record
     // tables. Always recheck membership; only stale active queries need a short-resume refresh.
     let backgroundAt: number | null = AppState.currentState === "active" ? null : Date.now();
@@ -335,6 +345,7 @@ export function BMProvider({ children }: { children: React.ReactNode }) {
     });
     return () => {
       alive = false;
+      unwatch();
       clearTimeout(timer);
       sub.remove();
     };

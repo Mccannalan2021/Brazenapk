@@ -93,7 +93,8 @@ export async function readThread(kind: ThreadKind, id: string) {
 
 /** Marks the caller's inbox rows for this thread seen (call when it's opened). */
 export async function seeThread(kind: ThreadKind, id: string) {
-  await rpc("bm_thread_seen", { thread_kind: kind, thread_id: id });
+  const r=await rpc("bm_thread_seen", { thread_kind: kind, thread_id: id });
+  if(r.error)throw new Error(r.error.message);
 }
 
 /** A short reply; `replyId` stays the same across retries of one send. */
@@ -112,6 +113,7 @@ export async function replyToThread(kind: ThreadKind, id: string, body: string, 
 export function rereadThreads(uid: string, rid: string) {
   return queryClient.invalidateQueries({
     predicate: (q) =>
+      q.queryKey[0] === "bm" &&
       q.queryKey[1] === uid &&
       q.queryKey[2] === rid &&
       String(q.queryKey[3]).startsWith("threads:"),

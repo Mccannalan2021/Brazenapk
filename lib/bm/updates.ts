@@ -10,6 +10,8 @@ export const UPDATES: Update[] = [
   {
     date: "2026-12-07",
     items: [
+      "After a confirmed network reconnect, the current account refreshes active screens immediately instead of waiting for the next poll. Sensitive writes are never automatically replayed.",
+      "Journal history and feedback reuse a single parsed snapshot; late reads from previous relationship scopes are discarded, and conversation refreshes run together.",
       "App centre brings pending actions, private title search and measured device health together.",
       "Dashboard sections can use a compact, tap-to-expand layout in addition to moving and hiding.",
       "New notes, simple tasks and experiences can keep and restore draft text locally without sending it; review the other fields before saving.",
