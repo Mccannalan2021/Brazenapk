@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { randomUUID } from "expo-crypto";
 import type { Href } from "expo-router";
 import { memberName, useBM } from "./provider";
@@ -984,8 +985,10 @@ export function useReminders(extra: SetName[] = []) {
   const rec = useData("records");
   const me = bm.session?.user.id;
   // Every stored reminder, and the list everyone sees (younger duplicates folded away).
-  const allRows = notesOfType(rec.notes, "daily-reminder", parseReminder);
-  const rows = mergeTwins(allRows);
+  const allRows = useMemo(() => notesOfType(rec.notes, "daily-reminder", parseReminder), [rec.notes]);
+  // Duplicate overlap depends on the local calendar day; recompute at the next rendered day boundary.
+  const today = dayKey(new Date());
+  const rows = useMemo(() => mergeTwins(allRows), [allRows, today]);
   // Locked reminders pay Pet Tokens, so payouts come from that ledger too.
   const more = useData(
     ...uniqSets([
@@ -999,9 +1002,9 @@ export function useReminders(extra: SetName[] = []) {
   const husbandId = bm.relationship?.members.find((m) => m.role === "husband")?.user_id;
   const wifeId = bm.relationship?.members.find((m) => m.role === "wife")?.user_id;
   // Only His approvals count; newest first, so the first match is the current decision.
-  const approvals = notesOfType(rec.notes, "reminder-approval", parseApproval).filter(
+  const approvals = useMemo(() => notesOfType(rec.notes, "reminder-approval", parseApproval).filter(
     (a) => !!husbandId && a.note.author_id === husbandId,
-  );
+  ), [rec.notes, husbandId]);
   const standing = (row: ReminderRow) => standingOf(row, approvals, wifeId);
   const ctx: ReminderCtx = {
     signals: data.signals,

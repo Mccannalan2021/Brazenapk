@@ -107,3 +107,14 @@ const { loadRecords, recordNotes, markDirty } = exportsObject;
   assert.deepEqual(fullReads, [true, true]);
   console.log("Performance contracts passed: clean polls, dirty refresh, account isolation, timing privacy, late Realtime reconciliation.");
 })().catch((e) => { console.error(e); process.exitCode = 1; });
+
+// Keep the global editor's hidden subtree off the render path; large lists must be virtualized.
+const editorSource = fs.readFileSync("components/bm/gui-copy-editor.tsx", "utf8");
+assert.match(editorSource, /const labels = open && ctx\.editing && selected === null/);
+assert.match(editorSource, /\{open && ctx\.editing && <Modal/);
+assert.match(editorSource, /<FlatList/);
+assert.doesNotMatch(editorSource, /labels\.slice\(0, 150\)\.map/);
+const reminderSource = fs.readFileSync("lib/bm/reminders.ts", "utf8");
+assert.match(reminderSource, /useMemo\(\(\) => notesOfType\(rec\.notes, "daily-reminder"/);
+assert.match(reminderSource, /mergeTwins\(allRows\), \[allRows, today\]/);
+assert.match(reminderSource, /\[rec\.notes, husbandId\]/);
