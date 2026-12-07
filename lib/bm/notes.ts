@@ -31,6 +31,11 @@ export function isStructuredNote(body: string | null | undefined) {
   return noteType(body) !== null;
 }
 
+// Many screens scan the same record snapshot for different types. Remember only the
+// classification of each row, not the parsed payload. Weak keys cannot retain an old
+// account's rows; checking body also handles edits to a reused row object.
+const classifications = new WeakMap<Note, { body: Note["body"]; type: string | null }>();
+
 /** Notes of one structured type, parsed, newest first. */
 export function notesOfType<T>(
   notes: Note[],
@@ -39,8 +44,14 @@ export function notesOfType<T>(
 ) {
   const out: { note: Note; data: T }[] = [];
   for (const note of notes) {
+    const cached = classifications.get(note);
+    if (cached && cached.body === note.body && cached.type !== type) continue;
     const x = noteJson(note.body);
+    if (!cached || cached.body !== note.body) {
+      classifications.set(note, { body: note.body, type: typeof x?.type === "string" ? x.type : null });
+    }
     if (x?.type !== type) continue;
+    // Give callers fresh JSON, as before: a parser cannot mutate another caller's data.
     const data = parse(x);
     if (data) out.push({ note, data });
   }
