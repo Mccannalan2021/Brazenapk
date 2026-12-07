@@ -4,6 +4,7 @@ import { randomUUID } from "expo-crypto";
 import {
   ALERT_PROOF_MAX_BYTES,
   type AlertPhoto,
+  type PhotoUploadStage,
   alertPhotoPath,
   alertPhotoUrl,
   uploadAlertPhoto,
@@ -67,9 +68,9 @@ export async function pickPhoto(source: "camera" | "library"): Promise<Photo | n
 }
 
 /** Uploads and returns the storage path to keep on the note. Throws a friendly error on failure. */
-export async function uploadPhoto(rid: string, uid: string, photo: Photo, id: string = randomUUID()) {
+export async function uploadPhoto(rid: string, uid: string, photo: Photo, id: string = randomUUID(), onStage?: (stage: PhotoUploadStage) => void) {
   const path = alertPhotoPath(rid, uid, id, photo.mime);
-  await uploadAlertPhoto(path, photo, PHOTO_BUCKET);
+  await uploadAlertPhoto(path, photo, PHOTO_BUCKET, ALERT_PROOF_MAX_BYTES, onStage);
   return path;
 }
 

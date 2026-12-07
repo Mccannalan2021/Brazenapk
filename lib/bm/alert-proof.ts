@@ -18,18 +18,22 @@ export function alertPhotoPath(rid: string, author: string, id: string, mime: st
 export function validAlertPhotoPath(path: string, rid: string, author: string, id: string) {
   return Object.values(EXT).some((ext) => path === rid + "/" + author + "/" + id + "/photo." + ext);
 }
+export type PhotoUploadStage = "preparing" | "uploading";
 export async function uploadAlertPhoto(
   path: string,
   asset: AlertPhoto,
   bucket: string = ALERT_PROOF_BUCKET,
   maxBytes: number = ALERT_PROOF_MAX_BYTES,
+  onStage?: (stage: PhotoUploadStage) => void,
 ) {
+  onStage?.("preparing");
   // fetch reads the selected local asset, not an external API.
   const body =
     Platform.OS === "web" && asset.file ? asset.file : await (await fetch(asset.uri)).arrayBuffer();
   const size = body instanceof ArrayBuffer ? body.byteLength : body.size;
   if (!size || size > maxBytes)
     throw new Error("Choose a file smaller than " + Math.round(maxBytes / 1048576) + " MB.");
+  onStage?.("uploading");
   const { error } = await supabase.storage
     .from(bucket)
     .upload(path, body, { contentType: asset.mime, upsert: false });

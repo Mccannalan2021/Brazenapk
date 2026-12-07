@@ -111,12 +111,14 @@ function ScopedPhoto({ scope, path, height }: {scope:string; path:string; height
   const [loaded, setLoaded] = useState<{ path: string; url: string } | null>(null);
   const url = loaded?.path === path ? loaded?.url ?? "" : "";
   const [failed, setFailed] = useState(false);
+  const [drawn,setDrawn]=useState(false);
   const request = useRef(0);
   const focused = useRef(false);
   const load = useCallback(() => {
     if (!path || !focused.current) return;
     const ticket = ++request.current;
     setFailed(false);
+    setDrawn(false);
     pendingPhoto(scope + ":" + path, () => photoUrl(path))
       .then((next) => {
         if (ticket === request.current && focused.current) setLoaded({ path, url: next });
@@ -150,13 +152,16 @@ function ScopedPhoto({ scope, path, height }: {scope:string; path:string; height
           cachePolicy="none"
           allowDownscaling
           accessibilityLabel="Attached photo"
+          onLoad={()=>{if(focused.current)setDrawn(true);}}
           onError={() => {
+            if(!focused.current)return;
             setLoaded(null);
+            setDrawn(false);
             setFailed(true);
           }}
         />
       )}
-      {!url && !failed && <ActivityIndicator color={theme.colors.primary} />}
+      {!drawn && !failed && <ActivityIndicator color={theme.colors.primary} />}
       {failed && (
         <Pressable accessibilityRole="button" onPress={load} className="p-4">
           <Hint>Tap to load the photo again.</Hint>

@@ -173,7 +173,7 @@ assert.match(fs.readFileSync("components/bm/editor-parts.tsx","utf8"),/void inva
 assert.match(fs.readFileSync("components/bm/journal.tsx","utf8"),/void invalidate\("records","activity","notifications","unread"\)/);
 assert.match(fs.readFileSync("components/bm/lair-widgets.tsx","utf8"),/current\.compact\.includes\(id\)/);
 const upload=fs.readFileSync("components/bm/alert-photo.tsx","utf8");
-assert.match(upload,/uploadPhoto\(rid,uid,photo,entry\.id\)/);
+assert.match(upload,/uploadPhoto\(rid,uid,photo,entry\.id,/);
 assert.match(upload,/entry\.pending/);
 assert.match(upload,/focused\.current&&ticket===generation\.current/);
 const search={};
@@ -187,3 +187,22 @@ assert.match(fs.readFileSync("lib/bm/journal.ts","utf8"),/result\.error\?\.code=
 assert.match(fs.readFileSync("components/bm/editor-habit.tsx","utf8"),/id:newId\.current/);
 assert.match(fs.readFileSync("components/bm/editor.tsx","utf8"),/<ScopedEditor key=\{JSON\.stringify/);
 assert.match(fs.readFileSync("components/bm/journal.tsx","utf8"),/<ScopedJournal key=\{JSON\.stringify/);
+
+assert.match(fs.readFileSync("components/bm/journal.tsx","utf8"),/Save without new photo/);
+assert.match(fs.readFileSync("lib/bm/alert-proof.ts","utf8"),/onStage\?\.\("uploading"\)/);
+const draftExports={};
+vm.runInNewContext(ts.transpileModule(drafts,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{exports:draftExports,require(name){if(name==="react-native")return {Platform:{OS:"web"}};if(name==="./storage")return {authStorage:{getItem(){throw Error("Web private drafts must not use persistent storage");}}};throw Error(name);}});
+(async()=>{
+  await draftExports.saveTextDraft("note","a","r1",{title:"Draft",detail:"Text"});
+  assert.equal((await draftExports.readTextDraft("note","a","r1")).title,"Draft");
+  assert.equal(await draftExports.readTextDraft("note","b","r1"),null);
+  assert.equal(await draftExports.readTextDraft("note","a","r2"),null);
+  await draftExports.clearTextDraft("note","b","r1");
+  assert.ok(await draftExports.readTextDraft("note","a","r1"));
+  const save=draftExports.saveTextDraft("task","a","r1",{title:"T",detail:"D"});
+  const clear=draftExports.clearTextDrafts();
+  await Promise.all([save,clear]);
+  assert.equal(await draftExports.readTextDraft("task","a","r1"),null);
+  assert.equal(await draftExports.readTextDraft("note","a","r1"),null);
+  console.log("Private text draft scope and serialized cleanup passed.");
+})().catch(e=>{console.error(e);process.exitCode=1;});

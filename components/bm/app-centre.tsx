@@ -57,7 +57,7 @@ function Search() {
     const items: SearchEntry[]=shortcuts.map(([title,path])=>({key:path,title,category:"Screen",path}));
     if(!d.ready||d.error||!rid)return items;
     for(const row of d.habits)if(row.relationship_id===rid&&row.active)items.push({key:"task:"+row.id,title:row.title,category:row.assigned_to===husband?"Good Boy Duties":"Task",path:row.assigned_to===husband?R.favours:pathTo(row.penance_title?R.habits:R.tasks,{item:row.id})});
-    for(const row of d.rewards)if(row.relationship_id===rid&&row.active)items.push({key:"reward:"+row.id,title:row.title,category:"Reward",path:R.rewards});
+    for(const row of d.rewards)if(row.relationship_id===rid&&row.active)items.push({key:"reward:"+row.id,title:row.title,category:row.assigned_to===husband?"His reward":"Reward",path:row.assigned_to===husband?pathTo(R.favours,{tab:"favours"}):R.rewards});
     for(const row of d.punishments)if(row.relationship_id===rid&&row.active)items.push({key:"penance:"+row.id,title:row.title,category:"Penance",path:pathTo(R.punishments,{item:row.id})});
     for(const row of d.loveNotes)if(row.relationship_id===rid)items.push({key:"note:"+row.id,title:row.title,category:"Love note",path:R.notes});
     for(const row of d.notes)if(row.relationship_id===rid&&journalData(row.body)?.type==="experience")items.push({key:"experience:"+row.id,title:row.title,category:"Experience",path:R.journal});

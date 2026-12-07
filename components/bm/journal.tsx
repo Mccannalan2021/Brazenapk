@@ -64,6 +64,7 @@ function ScopedJournal({header}:{header?:React.ReactNode}){
   const [feeling, setFeeling] = useState("Loved it");
   const [photo, setPhoto] = useState<Photo | null>(null);
   const [savedPhoto, setSavedPhoto] = useState<string | null>(null);
+  const [uploadFailed,setUploadFailed]=useState(false);
   const upload = usePhotoUpload();
   const a = useAction();
   const pull = useAction();
@@ -94,6 +95,7 @@ function ScopedJournal({header}:{header?:React.ReactNode}){
     setDate(x?.type === "experience" ? x.date : "");
     setNotes(x?.notes ?? "");
     setPhoto(null);
+    setUploadFailed(false);
     setSavedPhoto(x?.type === "experience" && validPhotoPath(x.photo, rid) ? x.photo : null);
     a.clear();
     setForm(true);
@@ -114,11 +116,12 @@ function ScopedJournal({header}:{header?:React.ReactNode}){
     setFeeling(x?.type === "experience-review" ? x.feeling : "Loved it");
     setNotes(x?.notes ?? "");
     setPhoto(null);
+    setUploadFailed(false);
     setSavedPhoto(null);
     a.clear();
     setForm(true);
   }
-  async function save() {
+  async function save(skipPhoto=false) {
     const rid = bm.relationship?.relationship_id,
       me = bm.session?.user.id;
     if (!rid || !me) throw new Error("Sign in to your relationship again.");
@@ -132,13 +135,13 @@ function ScopedJournal({header}:{header?:React.ReactNode}){
     )
       throw new Error("Use a real date in YYYY-MM-DD format, or leave it blank.");
     if (!reviewing && !title.trim()) throw new Error("Give this experience a name first.");
-    // The photo is optional: if it won't upload, the entry still saves without it.
-    let photoPath = savedPhoto;
-    let photoFailed = false;
-    if (!reviewing && photo) {
-      const r = await upload(rid, me, photo);
-      if (r.path) photoPath = r.path;
-      else photoFailed = true;
+    // Preserve the form and selected file on a failed upload. Saving without
+    // the optional replacement is always available as an explicit choice.
+    let photoPath=savedPhoto;
+    if(!reviewing&&photo&&!skipPhoto){
+      const r=await upload(rid,me,photo);
+      if(r.path){photoPath=r.path;setUploadFailed(false);}
+      else{setUploadFailed(true);throw new Error("Photo upload was not confirmed. Retry, or save the text without the new photo.");}
     }
     const data: JournalEntry | JournalReview = reviewing
       ? {
@@ -171,8 +174,8 @@ function ScopedJournal({header}:{header?:React.ReactNode}){
     a.setMessage(
       reviewing
         ? "Your feedback is shared."
-        : photoFailed
-          ? "Saved — but the photo didn’t upload. Edit the entry to try again."
+        : skipPhoto
+          ? "Saved without the new photo."
           : editing
             ? "Your experience is updated."
             : "Added to your experiences.",
@@ -235,7 +238,7 @@ function ScopedJournal({header}:{header?:React.ReactNode}){
           <PhotoField
             saved={savedPhoto}
             photo={photo}
-            onPhoto={setPhoto}
+            onPhoto={next=>{setPhoto(next);setUploadFailed(false);}}
             onRemoveSaved={() => setSavedPhoto(null)}
             disabled={a.busy}
           />
@@ -245,11 +248,13 @@ function ScopedJournal({header}:{header?:React.ReactNode}){
           never consent for next time.
         </Hint>
         <ErrorBox message={a.error} />
+        {!!upload.stage&&<Hint>{upload.stage==="preparing"?"Preparing photo…":"Uploading photo securely…"}</Hint>}
         <Action
-          label={a.busy ? "Saving…" : "Save to diary"}
+          label={a.busy ? upload.stage==="uploading"?"Uploading…":"Saving…" : uploadFailed?"Retry photo and save":"Save to diary"}
           disabled={a.busy}
-          onPress={() => void a.run(save)}
+          onPress={() => void a.run(()=>save())}
         />
+        {uploadFailed&&<Action secondary label="Save without new photo" disabled={a.busy} onPress={()=>void a.run(()=>save(true))}/>} 
         <Action label="Cancel" secondary disabled={a.busy} onPress={() => setForm(false)} />
       </Page>
     );

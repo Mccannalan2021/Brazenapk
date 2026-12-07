@@ -13,7 +13,7 @@ export const UPDATES: Update[] = [
       "App centre brings pending actions, private title search and measured device health together.",
       "Dashboard sections can use a compact, tap-to-expand layout in addition to moving and hiding.",
       "New notes, simple tasks and experiences can keep and restore draft text locally without sending it; review the other fields before saving.",
-      "Editors and experience saves refresh only their relevant data; retrying the same new task, note or experience in its open form uses the same record ID. Optional photo retries reuse the same upload path and private image links are discarded on blur.",
+      "Editors and experience saves refresh only their relevant data; retrying the same new task, note or experience in its open form uses the same record ID. Optional photo retries reuse the same upload path and private image links are discarded on blur. Journal uploads show preparation/upload stages and allow retry or explicit save without the new photo.",
       "A dismissible What's new card appears on Home after an update, with the full release notes one tap away.",
       "Existing development APKs can receive compatible code updates again; Android remote push still requires the new Firebase-enabled APK.",
       "Guided experiences now include solo reflection, a clearer readiness check, and improved pause, resume and stop timing.",

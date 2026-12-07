@@ -5,7 +5,7 @@ import { useFocusEffect } from "expo-router";
 import { randomUUID } from "expo-crypto";
 import { useBM } from "~/lib/bm/provider";
 import { ErrorBox, Hint, SmallButton } from "./ui";
-import { alertPhotoUrl, validAlertPhotoPath } from "~/lib/bm/alert-proof";
+import { alertPhotoUrl, validAlertPhotoPath, type PhotoUploadStage } from "~/lib/bm/alert-proof";
 import { type Photo, uploadPhoto } from "~/lib/bm/photos";
 import { AddPhoto, PhotoView } from "./photo";
 import { useTheme } from "~/theming/ThemeProvider";
@@ -145,7 +145,8 @@ export function PhotoField({
  */
 export function usePhotoUpload() {
   const last = useRef<{ photo: Photo; rid:string; uid:string; id:string; path: string|null; pending?:Promise<{path:string|null;failed:boolean}> } | null>(null);
-  return useCallback(
+  const [stage,setStage]=useState<PhotoUploadStage|null>(null);
+  const upload=useCallback(
     async (rid: string, uid: string, photo: Photo): Promise<{ path: string | null; failed: boolean }> => {
       // Same file and scope use the same immutable upload path, including a lost response.
       if(last.current?.photo!==photo||last.current.rid!==rid||last.current.uid!==uid)
@@ -153,15 +154,16 @@ export function usePhotoUpload() {
       const entry=last.current;
       if(entry.path)return {path:entry.path,failed:false};
       if(entry.pending)return entry.pending;
-      const work=uploadPhoto(rid,uid,photo,entry.id).then(path=>{
+      const work=uploadPhoto(rid,uid,photo,entry.id,next=>{if(last.current===entry)setStage(next);}).then(path=>{
         entry.path=path;
         return {path,failed:false};
-      }).catch(()=>({path:null,failed:true})).finally(()=>{entry.pending=undefined;});
+      }).catch(()=>({path:null,failed:true})).finally(()=>{entry.pending=undefined;if(last.current===entry)setStage(null);});
       entry.pending=work;
       return work;
     },
     [],
   );
+  return React.useMemo(()=>Object.assign((rid:string,uid:string,photo:Photo)=>upload(rid,uid,photo),{stage}),[upload,stage]);
 }
 
 const styles = StyleSheet.create({ photo: { width: "100%", height: 260, borderRadius: 16 } });

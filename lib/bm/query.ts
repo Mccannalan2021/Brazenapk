@@ -111,10 +111,12 @@ export async function readRecordsFor(uid: string, rid: string) {
       store.full || !prev || since > LIVE_FULL_EVERY || (!store.live && since > OFFLINE_FULL_EVERY);
     store.full = false;
     const cache = await loadRecords(rid, prev, all);
-    if (ticket === store.generation && store.key === key) {
-      store.cache = cache;
-      if (all) store.fullAt = Date.now();
-    }
+    // A request can finish after logout or a relationship switch. Reject the
+    // stale result rather than returning it to any waiting old observer.
+    if(ticket!==store.generation||store.key!==key)
+      throw new Error("Record scope changed during loading.");
+    store.cache=cache;
+    if(all)store.fullAt=Date.now();
     return cache;
   });
   store.chain = next.catch(() => undefined);
