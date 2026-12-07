@@ -19,8 +19,15 @@ type Notice = Tables<"bm_notifications">;
 type FeedItem = { kind: "notice"; key: string; at: string; unread: boolean; notice: Notice };
 
 async function markSeen(list: Notice[]) {
-  for (const n of list)
-    assertResult(await supabase.rpc("bm_mark_notification_read", { notification_id: n.id }));
+  // Bound concurrency so large unread collections do not block on a serial network waterfall.
+  let failed = false;
+  for (let i = 0; i < list.length; i += 8) {
+    const results = await Promise.allSettled(list.slice(i, i + 8).map(async (n) =>
+      assertResult(await supabase.rpc("bm_mark_notification_read", { notification_id: n.id })),
+    ));
+    if (results.some((result) => result.status === "rejected")) failed = true;
+  }
+  if (failed) throw new Error("Some notifications could not be marked as seen. Try again.");
 }
 
 /** The inbox: conversations, then one feed of notifications, unread first, with Send on top. */
@@ -107,8 +114,8 @@ export function InboxScreen() {
                 disabled={a.busy}
                 onPress={() =>
                   void a.run(async () => {
-                    await markSeen(unread);
-                    await seen();
+                    try { await markSeen(unread); }
+                    finally { await seen(); }
                   })
                 }
               />
@@ -148,7 +155,11 @@ export function InboxScreen() {
                 if (!item.read_at)
                   void supabase
                     .rpc("bm_mark_notification_read", { notification_id: item.id })
-                    .then(() => seen());
+                    .then((result) => {
+                      assertResult(result);
+                      return seen();
+                    })
+                    .catch(() => undefined);
                 router.push(routeFor(item, verdict === "pending"));
               }}
               className="flex-row items-start gap-3 rounded-xl active:opacity-80 web:focus-visible:outline-none web:focus-visible:ring-2 web:focus-visible:ring-ring"

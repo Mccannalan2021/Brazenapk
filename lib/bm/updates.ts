@@ -10,6 +10,7 @@ export const UPDATES: Update[] = [
   {
     date: "2026-12-07",
     items: [
+      "Phone notification setup now creates Android channels before asking permission, refreshes the inbox on incoming notifications, avoids replaying taps, and marks batches as seen faster.",
       "Family and personal details can recover unsynced drafts from encrypted native storage and optionally retry when the connection returns. Confirmed saves update the list without waiting for another full reload.",
       "Photo attachments use lighter previews and avoid unnecessary duplicate signed-link requests while keeping private photos out of disk caches.",
       "First loads no longer wait as long for live synchronization, short app switches avoid unnecessary full refreshes, and bug reports can include anonymous timing totals to help find slow loading.",

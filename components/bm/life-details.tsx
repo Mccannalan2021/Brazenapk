@@ -51,6 +51,7 @@ function LifeDetailsForRelationship({ mode, partnerOnly }: { mode: Mode; partner
   const [draftReady, setDraftReady] = useState(false);
   const [storageWarning, setStorageWarning] = useState("");
   const [autoRetry, setAutoRetry] = useState(false);
+  const autoRequestedAt = useRef(0);
   const scope = React.useMemo(() => uid && rid && !partnerOnly ? { user_id: uid, relationship_id: rid, mode } : null, [uid, rid, mode, partnerOnly]);
   const alive = useRef(true);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
@@ -177,7 +178,7 @@ function LifeDetailsForRelationship({ mode, partnerOnly }: { mode: Mode; partner
     return () => { active = false; clearInterval(timer); };
   }, [open, queued, autoRetry, action.busy, details.isFetching, details.refetch]);
   useEffect(() => {
-    if (!open || !queued || !autoRetry || action.busy || !canEdit || details.isFetching || AppState.currentState !== "active") return;
+    if (!open || !queued || !autoRetry || action.busy || !canEdit || details.isFetching || details.dataUpdatedAt <= autoRequestedAt.current || AppState.currentState !== "active") return;
     setAutoRetry(false);
     void action.run(() => syncNew(queued));
   }, [open, queued, autoRetry, action.busy, canEdit, details.isFetching, details.dataUpdatedAt]);
@@ -192,7 +193,11 @@ function LifeDetailsForRelationship({ mode, partnerOnly }: { mode: Mode; partner
     <MenuGroup><NavigationRow title={title} subtitle={family ? "Home, parenting, money, health, goals and more" : rows.length ? rows.length + " personal answers" : "Favourites, quirks, dreams and comfort"} icon={family ? "HeartHandshake" : "Heart"} onPress={() => { setOpen(true); setDraft(null); setCategory("All"); setCount(PAGE); setArchiveCount(PAGE); setArchived(false); action.clear(); }} /></MenuGroup>
     <Sheet open={open} onClose={() => { if (!action.busy) { setOpen(false); setDraft(null); } }} title={draft ? (family ? "Edit family plan" : "Personal answer") : title} maxHeight={0.9}>
       <ErrorBox message={action.error || (details.error ? details.error.message : "")} />
-      {!!queued && <Card><Text className="text-h6">Local draft · Not synced</Text><Text>{queued.title}</Text><Hint>{lifeDraftPersistent && !storageWarning ? "Encrypted on this device. Sync to share with your partner. Signing out clears local drafts." : "Kept in memory only. Sync before closing the app."}</Hint>{!!storageWarning && <Hint>{storageWarning}</Hint>}<Action secondary label={autoRetry ? "Cancel automatic retry" : "Sync when connection returns"} disabled={action.busy} onPress={() => setAutoRetry(v => !v)} /><Action label={action.busy ? "Syncing…" : "Sync draft"} disabled={!canEdit || action.busy} onPress={() => void action.run(() => syncNew(queued))} /><Action secondary label="Discard local draft" disabled={action.busy} onPress={() => void action.run(discardQueued)} /></Card>}
+      {!!queued && <Card><Text className="text-h6">Local draft · Not synced</Text><Text>{queued.title}</Text><Hint>{lifeDraftPersistent && !storageWarning ? "Encrypted on this device. Sync to share with your partner. Drafts are scoped to your account; sign-out attempts to clear them." : "Kept in memory only. Sync before closing the app."}</Hint>{!!storageWarning && <Hint>{storageWarning}</Hint>}<Action secondary label={autoRetry ? "Cancel automatic retry" : "Sync when connection returns"} disabled={action.busy} onPress={() => {
+        if (autoRetry) { setAutoRetry(false); return; }
+        autoRequestedAt.current = Date.now(); setAutoRetry(true);
+        if (AppState.currentState === "active") void details.refetch();
+      }} /><Action label={action.busy ? "Syncing…" : "Sync draft"} disabled={!canEdit || action.busy} onPress={() => void action.run(() => syncNew(queued))} /><Action secondary label="Discard local draft" disabled={action.busy} onPress={() => void action.run(discardQueued)} /></Card>}
       {!draft && (!rid || !uid || !details.isSuccess || details.error) ? <><Hint>{!rid || !uid ? "Connect with your partner first." : details.error ? "Saved details could not be loaded on this backend." : "Loading your saved details."}</Hint><Action secondary label="Retry" disabled={!rid || !uid || details.isFetching} onPress={() => void details.refetch()} />{canDraft && <Action secondary label="Create local draft" onPress={() => begin()} />}</> : draft ? <>
         <Hint>Saved answers are visible to your linked partner. Do not enter passwords, account numbers or information you wish to keep private.</Hint>
         <Field label="Category (you can make your own)" value={draft.category} onChange={category => setDraft(d => d ? {...d, category} : d)} maxLength={48} />
