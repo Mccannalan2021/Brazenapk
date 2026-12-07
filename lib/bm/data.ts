@@ -6,6 +6,7 @@ import { useBM } from "./provider";
 import type { Note } from "./records";
 import { dataKey, queryClient, readRecordsFor } from "./query";
 import { usePoll } from "./poll";
+import { recordPerformance } from "./performance";
 
 /**
  * Scoped server state (contract A5): every screen asks for the data sets it shows with
@@ -516,7 +517,11 @@ export function useData<K extends SetName>(...sets: K[]): Data<K> {
   const result = useQueries({
     queries: sets.map((set) => ({
       queryKey: dataKey(uid, rid, set),
-      queryFn: () => FETCH[set]({ uid, rid }),
+      queryFn: async () => {
+        const started = Date.now();
+        try { return await FETCH[set]({ uid, rid }); }
+        finally { recordPerformance("data:" + set, Date.now() - started); }
+      },
       enabled,
       // Match the focus catch-up window; quickly revisiting a screen should use its warm cache.
       // Realtime invalidation, explicit refresh and the foreground poll remain unchanged.

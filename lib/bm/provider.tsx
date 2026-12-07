@@ -304,11 +304,28 @@ export function BMProvider({ children }: { children: React.ReactNode }) {
       }, pollDelay(30_000));
     };
     tick();
+    // A picker, permission prompt or brief app switch should not reload all 28 record
+    // tables. Always recheck membership; only stale active queries need a short-resume refresh.
+    let backgroundAt: number | null = AppState.currentState === "active" ? null : Date.now();
     const sub = AppState.addEventListener("change", (state) => {
       if (state === "active") {
         supabase.auth.startAutoRefresh();
-        void refresh({ full: true });
-      } else supabase.auth.stopAutoRefresh();
+        const since = backgroundAt;
+        backgroundAt = null;
+        if (since === null) return;
+        if (Date.now() - since >= 15_000) void refresh({ full: true });
+        else {
+          void reload();
+          const uid = userRef.current;
+          if (uid) void queryClient.refetchQueries(
+            { queryKey: accountKey(uid), type: "active", stale: true },
+            { cancelRefetch: false },
+          );
+        }
+      } else {
+        backgroundAt ??= Date.now();
+        supabase.auth.stopAutoRefresh();
+      }
     });
     return () => {
       alive = false;

@@ -53,5 +53,57 @@ const { loadRecords, recordNotes, markDirty } = exportsObject;
   const other = { ...previous, rid: "r2", tables: new Map(), loveNotes: [{ id: "other" }] };
   assert.equal(recordNotes(other).map((n) => n.id).join(","), "other");
   assert.notStrictEqual(recordNotes(other), notes);
-  console.log("Performance contracts passed: clean polls, dirty refresh, account isolation.");
+  // Metrics must remain bounded, aggregate timings and reject private labels.
+  const perf = {};
+  vm.runInNewContext(ts.transpileModule(fs.readFileSync("lib/bm/performance.ts", "utf8"), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  }).outputText, { exports: perf });
+  perf.recordPerformance("network:rpc", 10);
+  perf.recordPerformance("network:rpc", 30);
+  perf.recordPerformance("network:https://example.com/private", 1000);
+  perf.recordPerformance("data:tasks", -1);
+  perf.markHomeDataReady();
+  perf.markHomeDataReady();
+  const stats = perf.recentPerformance();
+  const rpc = stats.find((x) => x.metric === "network:rpc");
+  assert.equal(rpc.count, 2);
+  assert.equal(rpc.averageMs, 20);
+  assert.equal(rpc.maxMs, 30);
+  assert.equal(stats.length, 2);
+  assert.equal(stats.find((x) => x.metric === "startup:js-to-home-data").count, 1);
+
+  // A late Realtime handshake must cause reconciliation even during the first read.
+  const queryExports = {};
+  const fullReads = [];
+  let finishFirst;
+  vm.runInNewContext(ts.transpileModule(fs.readFileSync("lib/bm/query.ts", "utf8"), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  }).outputText, {
+    exports: queryExports, setTimeout,
+    require(name) {
+      if (name === "react-native") return { Platform: { OS: "web" }, AppState: {} };
+      if (name === "@tanstack/react-query") return { QueryClient: class {}, focusManager: {} };
+      if (name === "./poll") return { pollDelay: (x) => x, serverStruggling: () => false };
+      if (name === "./records") return {
+        recordNotes: () => [],
+        loadRecords: async (rid, prev, full) => {
+          fullReads.push(full);
+          if (fullReads.length === 1) await new Promise((resolve) => { finishFirst = resolve; });
+          return { rid, loveNotes: [] };
+        },
+      };
+      throw new Error("Unexpected import " + name);
+    },
+  });
+  queryExports.resetRecords();
+  const first = queryExports.readRecordsFor("u", "r");
+  for (let attempt = 0; !finishFirst && attempt < 100; attempt++)
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  assert.ok(finishFirst, "first read starts without waiting indefinitely for realtime");
+  queryExports.setRecordsLive(true);
+  finishFirst();
+  await first;
+  await queryExports.readRecordsFor("u", "r");
+  assert.deepEqual(fullReads, [true, true]);
+  console.log("Performance contracts passed: clean polls, dirty refresh, account isolation, timing privacy, late Realtime reconciliation.");
 })().catch((e) => { console.error(e); process.exitCode = 1; });

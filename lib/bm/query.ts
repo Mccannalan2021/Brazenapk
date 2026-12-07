@@ -41,7 +41,9 @@ export const dataKey = (uid: string, rid: string, set: string) => ["bm", uid, ri
  * on every poll. The first read waits briefly for the channel so a cold start reads every table
  * once, not twice. Reads run one at a time per account.
  */
-const FIRST_READ_WAIT = 2500;
+// Do not make the first screen wait seconds for a Realtime handshake. A late
+// subscription marks the snapshot for reconciliation (including an in-flight first read).
+const FIRST_READ_WAIT = 250;
 const LIVE_FULL_EVERY = 10 * 60_000;
 const OFFLINE_FULL_EVERY = 60_000;
 const store = {
@@ -77,7 +79,7 @@ export function resetRecords() {
 /** Realtime confirmed (or lost) for record tables. */
 export function setRecordsLive(live: boolean) {
   // Anything written while the channel was down is caught by re-reading everything once.
-  if (live && !store.live && store.cache) store.full = true;
+  if (live && !store.live && store.key) store.full = true;
   store.live = live;
   store.channel.open();
 }
@@ -102,6 +104,8 @@ export async function readRecordsFor(uid: string, rid: string) {
       ]);
       prev = store.key === key ? store.cache : null;
     }
+    if (ticket !== store.generation || store.key !== key)
+      throw new Error("Record scope changed during loading.");
     const since = Date.now() - store.fullAt;
     const all =
       store.full || !prev || since > LIVE_FULL_EVERY || (!store.live && since > OFFLINE_FULL_EVERY);

@@ -23,6 +23,7 @@ import {
 } from "./ui";
 import { useBM } from "~/lib/bm/provider";
 import { useData } from "~/lib/bm/data";
+import { markHomeDataReady } from "~/lib/bm/performance";
 import { husbandTitle, wifeTitle } from "~/lib/bm/titles";
 import { PartnerCode } from "./setup";
 import { FreeUseCard } from "./free-use";
@@ -159,6 +160,7 @@ export function HomeScreen() {
   const INLINE_REVIEWS = 3;
   const inlineReviews = husband ? pendingReviews.slice(0, INLINE_REVIEWS) : [];
   const ready = d.ready && reminders.loaded;
+  useEffect(() => { if (ready) markHomeDataReady(); }, [ready]);
   const retry = async () => {
     await Promise.all([d.retry(), reminders.retry()]);
   };

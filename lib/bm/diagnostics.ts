@@ -4,6 +4,7 @@ import Constants from "expo-constants";
 import * as Device from "expo-device";
 import * as Network from "expo-network";
 import { routeInfo } from "./routes";
+import { recordPerformance, recentPerformance, type PerformanceSample } from "./performance";
 
 /**
  * Lightweight, privacy-safe diagnostics for Log a Bug.
@@ -38,6 +39,7 @@ export type Diagnostics = {
   network: { online: boolean | null; type?: string };
   recent: DiagEntry[];
   routes: RouteVisit[];
+  performance?: PerformanceSample[];
 };
 
 const MAX_RECENT = 20;
@@ -140,6 +142,7 @@ export function recordRequest(method: string, url: string, status: number, messa
  * failures are noted (method, path, status, time). Nothing else about the request is read.
  */
 export const recordingFetch: typeof fetch = async (input, init) => {
+  const started = Date.now();
   let method = "GET";
   let url = "";
   try {
@@ -162,6 +165,15 @@ export const recordingFetch: typeof fetch = async (input, init) => {
     if (!aborted)
       recordRequest(method, url, 0, e instanceof Error ? e.message : "Network request failed");
     throw e;
+  } finally {
+    // Fixed categories only: no URLs, query strings, identifiers, headers or content.
+    const group = url.includes("/rest/v1/rpc/") ? "rpc"
+      : url.includes("/rest/v1/") ? "database"
+      : url.includes("/functions/v1/") ? "edge-function"
+      : url.includes("/auth/v1/") ? "auth"
+      : url.includes("/storage/v1/") ? "storage"
+      : "other";
+    recordPerformance("network:" + group, Date.now() - started);
   }
 };
 
@@ -297,6 +309,7 @@ export async function snapshot(): Promise<Diagnostics> {
     network: await networkState(),
     recent: recentProblems(),
     routes: recentRoutes(),
+    performance: recentPerformance(),
   };
 }
 
@@ -311,6 +324,8 @@ export function compactDiagnostics(d: Diagnostics, budget: number): Diagnostics 
     routes: d.routes.map((r) => ({ ...r })),
   };
   const size = () => JSON.stringify(out).length;
+  if (out.performance) out.performance = out.performance.slice(0, 12);
+  if (size() > budget) delete out.performance;
   while (size() > budget && out.recent.length > 5) out.recent.shift();
   if (size() > budget)
     out.recent = out.recent.map((r) =>

@@ -10,6 +10,7 @@ export const UPDATES: Update[] = [
   {
     date: "2026-12-07",
     items: [
+      "First loads no longer wait as long for live synchronization, short app switches avoid unnecessary full refreshes, and bug reports can include anonymous timing totals to help find slow loading.",
       "Home, Live chat and Scott.AI use less rendering work; private image requests are discarded when leaving a screen, and background checks pause when the app is not active.",
       "Screens reuse recently loaded data and avoid redrawing unchanged shared profiles or rebuilding unchanged history, reducing background work while keeping live updates.",
       "Deadline Lockdown can now be started manually by the Husband or automatically after an overdue task or unaccepted penance, when both partners have opted in.",
