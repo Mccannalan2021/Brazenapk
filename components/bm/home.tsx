@@ -532,7 +532,7 @@ export function HomeScreen() {
   ];
   const body = <>
     {!joined && husband && <PartnerCode />}
-    <LairWidgets scope={(myId ?? "guest") + "." + (arcade ? "arcade" : "original")} widgets={widgets.filter(w => w.content !== null)} forceVisible={section === "moment" ? "moment" : undefined} />
+    <LairWidgets scope={(myId ?? "guest") + "." + (arcade ? "arcade" : "original")} widgets={widgets} forceVisible={section === "moment" ? "moment" : undefined} />
   </>;
   return (
     <Page scrollRef={scroll}>
