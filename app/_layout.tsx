@@ -152,6 +152,8 @@ function RootContent() {
             <Stack
               screenOptions={{
                 headerShown: false,
+                // Prefer immediate navigation on Android instead of waiting for a stack animation.
+                animation: Platform.OS === "android" ? "none" : "default",
                 contentStyle: { backgroundColor: theme.colors.background },
               }}
             >

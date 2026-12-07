@@ -1,6 +1,6 @@
 import { cva, type VariantProps } from "class-variance-authority";
 import * as React from "react";
-import { Pressable } from "react-native";
+import { Platform, Pressable } from "react-native";
 import { TextClassContext } from "@/components/ui/text";
 import { cn } from "@/lib/utils";
 
@@ -60,6 +60,7 @@ const buttonTextVariants = cva("web:whitespace-nowrap text-button web:transition
 
 type ButtonProps = React.ComponentProps<typeof Pressable> & VariantProps<typeof buttonVariants>;
 
+const nativeRipple = { color: "#80808044", foreground: true };
 function Button({ ref, className, variant, size, ...props }: ButtonProps) {
   return (
     <TextClassContext.Provider
@@ -72,6 +73,7 @@ function Button({ ref, className, variant, size, ...props }: ButtonProps) {
         )}
         ref={ref}
         role="button"
+        android_ripple={Platform.OS === "android" && !props.disabled ? nativeRipple : undefined}
         {...props}
         accessibilityState={{ ...props.accessibilityState, disabled: Boolean(props.disabled) }}
       />

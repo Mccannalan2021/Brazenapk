@@ -7,6 +7,7 @@ import { TABS } from "./routes";
 import { decodeGuiCopyDraft, encodeGuiCopyDraft, fetchGuiCopy, uploadGuiCopy } from "./gui-copy-sync";
 
 type Copy = Record<string, string>;
+const EMPTY_COPY: Copy = Object.freeze({});
 type ContextValue = {
   active: boolean; editing: boolean; ready: boolean;
   cloudBusy: boolean; cloudDirty: boolean; cloudStatus: string; cloudError: string;
@@ -20,11 +21,13 @@ type ContextValue = {
   reset: () => Promise<void>;
 };
 const Context = createContext<ContextValue | null>(null);
+// Ordinary text should not subscribe to editor cloud status or unrelated provider updates.
+const LabelContext = createContext<Pick<ContextValue, "active" | "register" | "resolve"> | null>(null);
 export const useGuiCopy = () => useContext(Context);
 const navLabels = new Set(TABS.map(t => t.title));
 
 export function useGuiCopyLabel<T>(value: T): T {
-  const ctx = useGuiCopy();
+  const ctx = useContext(LabelContext);
   const register = ctx?.register;
   const active = ctx?.active;
   useEffect(() => {
@@ -46,7 +49,7 @@ export function GuiCopyProvider({ children }: { children: React.ReactNode }) {
   const [cloudError, setCloudError] = useState("");
   const [editingScope, setEditingScope] = useState<string | null>(null);
   const ready = !!scope && stored?.scope === scope;
-  const copy = ready && stored ? stored.copy : {};
+  const copy = ready && stored ? stored.copy : EMPTY_COPY;
   const editing = active && ready && editingScope === scope;
   const visible = useRef(new Map<string, number>());
   const busy = useRef(false);
@@ -138,6 +141,11 @@ export function GuiCopyProvider({ children }: { children: React.ReactNode }) {
   };
   const resolve = (original: string) =>
     ready && editableGuiCopy(original) && Object.prototype.hasOwnProperty.call(copy, original) ? copy[original] : original;
+  const labelContext = React.useMemo(() => ({
+    active, register,
+    resolve: (original: string) => active && ready && editableGuiCopy(original) &&
+      Object.prototype.hasOwnProperty.call(copy, original) ? copy[original] : original,
+  }), [active, ready, copy, register]);
   // Keep the provider mounted across authentication changes so the navigation tree never remounts.
   return <Context.Provider value={{
     active, editing, ready, cloudBusy, cloudDirty: !!(ready && stored?.dirty), cloudStatus, cloudError, saveCloud, setEditing: (value) => setEditingScope(value && active ? scope : null),
@@ -145,5 +153,5 @@ export function GuiCopyProvider({ children }: { children: React.ReactNode }) {
     resolveNavigation: (original) => navLabels.has(original) ? resolve(original) : original,
     register, visible: () => [...visible.current.keys()].sort(),
     save, reset: () => persist({}),
-  }}>{children}</Context.Provider>;
+  }}><LabelContext.Provider value={labelContext}>{children}</LabelContext.Provider></Context.Provider>;
 }
