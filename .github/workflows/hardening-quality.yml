@@ -49,6 +49,9 @@ jobs:
       - name: Release backend routing tests
         run: node scripts/test-release-backend-routing.cjs
 
+      - name: Supabase migration inventory
+        run: node scripts/test-migration-inventory.cjs
+
       - name: TypeScript
         run: yarn typecheck
 
