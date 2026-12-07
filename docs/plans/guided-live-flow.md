@@ -66,3 +66,28 @@ Velvet = warm, measured; Authority = clear and composed; Mystery = playful and u
 - All new text, themes and controls remain accessible at large font sizes and reduced motion.
 - New optional external media cannot start without local permission and existing audio is released when leaving the experience.
 - QA evidence includes commit, build ID, two roles, reproduction steps, expected/actual and result. This expansion is design only; implementation and device validation are outstanding.
+
+## Our Nights — optional session memories, conversation and photos
+Make the existing Live recap an optional keepsake rather than mandatory history. A session ending must not automatically publish a keepsake.
+
+- At the end, offer "Keep this memory", "Decide later", or "Don't keep a keepsake". Explain what existing operational records already persist separately from this optional feature. Do not promise deletion of existing records unless verified against the current backend.
+- Shared keepsake contains only approved fields: title, date, optional duration, selected chapter names, optional notes, and participant-approved attachments. Private drafts and feedback are separate and never shared by default. Each participant must independently agree to the shared version before publication; new sensitive attachments need their own approval.
+- Each saved shared session has a detail screen with a conversation thread, comments, replies, optional reactions, and individually selected photos. A photo can be added using the existing camera/gallery permission-on-tap flow; show a preview and require explicit send/share. No automatic capture, recording, uploads, screenshot monitoring or gallery scraping. Do not collect intimate media by default or show media thumbnails on notifications or lock screens. Do not send private media or comments to AI or third parties by default.
+- Reuse verified private Live media storage and existing signed URL utilities where compatible; separate draft/shared/solo ownership, validate membership and attachment paths server-side, and enforce author-only editing/removal and authorized reads. Support removal requests, unsharing and deletion with clearly described effects and retention limits; remove access to affected shared attachments and invalidate future URL issuance. Existing signed URLs may remain valid until expiration. Never claim screenshots or previously downloaded copies can be recalled.
+- Keep the session thread separate from Stranger Chat and its nightly purge. If the existing Live recap API cannot support new comments or optional retention, design a minimal additive, reversible contract with explicit authorization, rather than repurpose unrestricted notes or change production backend during planning.
+- Archive navigation: recent saved memories, search by date/title, filter Solo / Together / Favourites, optional tags, collapsed older months, paginated results, thumbnail-free default and individual attachment loading. No automatic replay on opening a memory. Start again from a separately saved template with new agreement.
+
+## Solo Velvet Room
+A separate entry labelled "Just me" in the lobby, not a fake partner session. No requirement for a linked partner, no simulated second acceptance, and no remote device commands, invites, partner notifications, or relationship-level participation metrics.
+- Allow personal chapter selection, user-authored labels, a timer, optional generic voice announcements, optional local haptic reminders, manual next, pause, skip and immediate stop. Reuse local clock and lifecycle guards; stop output on blur, background, session end or account switch.
+- Offer private reflection, optional save and personal favourite templates. Local-only memory is preferred initially; clearly describe any cloud sync before enabling it. Do not store solo history in a shared relationship-readable profile, notes or live recap. Private cloud storage would require owner-only RLS and explicit tests before deployment.
+- Offer an intentional share action for a selected non-sensitive summary, with preview and recipient confirmation; never share a solo session, photo, or private note automatically. No penalties, points or mandatory reporting for solo use.
+- Personal media handling: avoid automatic capture; if supported, explicit selection, preview, opt-in retention and owner-only access. Provide removal and storage controls.
+
+## Additional acceptance tests
+- Both partners can finish without saving a shared keepsake; one decline or unanswered approval prevents shared publication. Saving a template does not save the session or its media.
+- Comments/replies and approved attachments remain linked to the correct saved session, with pagination, author permissions, expired URL recovery, upload failure/retry and duplicate-send tests.
+- Third-party, former partner and nonparticipant accounts cannot read comments, photos, private drafts or solo records, including direct storage paths or Realtime subscriptions.
+- Solo mode starts without a partner, never sends partner events or writes shared accountability records, and works with voice/haptics disabled. Test account switching, local storage errors, offline use and stop/pause.
+- Verify deletion, unsharing, sign-out and relationship closure behavior; no claims of complete erasure until storage and retention behavior are tested.
+- This is a design extension only. Existing recap retention, storage permissions and new persistence contracts need verification; no runtime implementation or deployment is claimed.
