@@ -75,9 +75,10 @@ Still needs work:
   scope. Token scope was tightened in Android Release, OTA Insights, OTA
   publishing, and Dev APK workflows (App commits 3634c69 and d0e0b45).
 - Several workflows still use yarn install --no-immutable, including Android
-  Release, OTA publishing, APK build, and quality gates. Make dependency
-  preparation deterministic, commit the resulting lockfile, and use
-  yarn install --immutable in validation and release jobs.
+  Release, OTA publishing, APK build, and quality gates. The preparation script
+  currently rewrites package.json by removing two local Draftbit packages, so
+  switching directly to --immutable can fail. First make the prepared manifest
+  and lockfile reproducible, then switch and verify every workflow.
 - The inspected App workflows now pin GitHub Actions to full commit SHAs;
   EAS CLI is explicitly versioned and the Dev APK workflow no longer uses
   @latest. Recheck future workflow additions.
