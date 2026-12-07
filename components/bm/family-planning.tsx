@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { LifeDetails } from "./life-details";
 import { Pressable, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
@@ -123,7 +124,8 @@ export function FamilyPlanningScreen() {
 
   return (
     <Page>
-      <Heading eyebrow="Us" title="Family planning" />
+      <Heading eyebrow="Us" title="Family planning" subtitle="Our home, our people, our future." />
+      <LifeDetails mode="family" />
 
       <HubGrid
         tab={tab}
