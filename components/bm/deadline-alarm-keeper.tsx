@@ -41,7 +41,7 @@ export function DeadlineAlarmKeeper() {
       try {
         const scheduled = await Notifications.getAllScheduledNotificationsAsync();
         if (!alive) return;
-        const isDeadlineNotice = (n: Notifications.NotificationRequest) => {
+        const isDeadlineNotice = (n: (typeof scheduled)[number]) => {
           const data = n.content.data as Record<string, unknown> | undefined;
           return data?.kind === "deadline_warning" || data?.kind === "deadline_overdue_alarm";
         };
@@ -49,7 +49,7 @@ export function DeadlineAlarmKeeper() {
           await Promise.all(scheduled.filter(isDeadlineNotice).map((n) => Notifications.cancelScheduledNotificationAsync(n.identifier)));
           return;
         }
-        const isCurrentContext = (n: Notifications.NotificationRequest) => {
+        const isCurrentContext = (n: (typeof scheduled)[number]) => {
           const data = n.content.data as Record<string, unknown> | undefined;
           return data?.relationshipId === rid && data?.userId === uid;
         };
