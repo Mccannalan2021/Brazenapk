@@ -376,10 +376,15 @@ export function BMProvider({ children }: { children: React.ReactNode }) {
     const pending = new Set<SetName>();
     const flush = () => {
       timer = null;
-      const sets = [...pending];
+      const sets = new Set<string>(pending);
       pending.clear();
-      for (const set of sets)
-        void queryClient.invalidateQueries({ queryKey: dataKey(uid, rid, set) });
+      // One cache scan and notification batch per Realtime burst, rather than one
+      // for every affected dataset. Preserve account and relationship boundaries.
+      void queryClient.invalidateQueries({
+        predicate: (q) =>
+          q.queryKey[0] === "bm" && q.queryKey[1] === uid && q.queryKey[2] === rid &&
+          typeof q.queryKey[3] === "string" && sets.has(q.queryKey[3]),
+      });
     };
     const mark = (sets: SetName[]) => {
       sets.forEach((s) => pending.add(s));

@@ -126,3 +126,36 @@ assert.match(guiCopySource, /\[active, ready, copy, register\]/);
 assert.match(guiCopySource, /<LabelContext.Provider value=\{labelContext\}>/);
 assert.match(fs.readFileSync("components/ui/button.tsx", "utf8"), /android_ripple=\{/);
 assert.match(fs.readFileSync("app/_layout.tsx", "utf8"), /animation: Platform.OS === "android" \? "none" : "default"/);
+
+// Repeated type scans must skip unrelated JSON without sharing mutable parsed payloads.
+const noteExports = {};
+let parseCount = 0;
+vm.runInNewContext(ts.transpileModule(fs.readFileSync("lib/bm/notes.ts", "utf8"), {
+  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+}).outputText, {
+  exports: noteExports,
+  JSON: { parse(body) { parseCount++; return JSON.parse(body); } },
+  require(name) {
+    if (name === "./client") return { supabase: {} };
+    if (name === "./records") return {};
+    throw new Error("Unexpected import " + name);
+  },
+});
+const sampleNotes = Array.from({length: 1000}, (_, i) => ({
+  body: JSON.stringify({type: i < 10 ? "wanted" : "other", value: i}), created_at: String(i).padStart(4,"0"),
+}));
+const selectNotes = () => noteExports.notesOfType(sampleNotes, "wanted", x => x);
+const firstNotes = selectNotes();
+assert.equal(firstNotes.length, 10);
+assert.equal(parseCount, 1000);
+firstNotes[0].data.value = -1;
+const secondNotes = selectNotes();
+assert.equal(parseCount, 1010, "warm scans parse only matching rows");
+assert.equal(secondNotes[0].data.value, 9);
+sampleNotes[10].body = JSON.stringify({type:"wanted", value:10});
+assert.equal(selectNotes().length, 11, "changed row classifications must be refreshed");
+const separate = [{body: JSON.stringify({type:"other"}), created_at:"0001"}];
+assert.equal(noteExports.notesOfType(separate, "wanted", x => x).length, 0);
+const providerSource = fs.readFileSync("lib/bm/provider.tsx", "utf8");
+assert.match(providerSource, /const sets = new Set<string>\(pending\)/);
+assert.match(providerSource, /q\.queryKey\[0\] === "bm" && q\.queryKey\[1\] === uid && q\.queryKey\[2\] === rid/);
