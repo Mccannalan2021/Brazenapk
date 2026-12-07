@@ -146,7 +146,7 @@ export function DeadlineAlarmKeeper() {
             if (due <= Date.now()) {
               const overdueKey = "penance:" + punishment.id + ":" + due;
               desiredOverdueKeys.add(overdueKey);
-              if (!overdueKeys.has(overdueKey)) {
+              if (!persistedOverdueKeys.has(overdueKey)) {
                 await Notifications.scheduleNotificationAsync({
                   content: {
                     title: "Penance deadline passed",
@@ -156,6 +156,7 @@ export function DeadlineAlarmKeeper() {
                   },
                   trigger: null,
                 });
+                persistedOverdueKeys.add(overdueKey);
               }
             }
             for (const minutes of warnings) {
