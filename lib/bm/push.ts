@@ -159,7 +159,7 @@ function usePushTapsNative({ ready, uid, rid }: PushScope) {
     const key = request.identifier + ":" + response.actionIdentifier;
     if (handled.current === key) return;
     handled.current = key;
-    const data = request.content.data;
+    const data = request.content.data ?? {};
     const scoped = (!data.userId || data.userId === uid) &&
       (!data.relationshipId || data.relationshipId === rid);
     if (uid && rid && scoped && response.actionIdentifier === Notifications.DEFAULT_ACTION_IDENTIFIER &&

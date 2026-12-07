@@ -153,8 +153,8 @@ export function InboxScreen() {
               onPress={() => {
                 // Opening an item counts as seeing it.
                 if (!item.read_at)
-                  void supabase
-                    .rpc("bm_mark_notification_read", { notification_id: item.id })
+                  void Promise.resolve(supabase
+                    .rpc("bm_mark_notification_read", { notification_id: item.id }))
                     .then((result) => {
                       assertResult(result);
                       return seen();
