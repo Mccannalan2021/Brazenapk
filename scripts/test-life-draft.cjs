@@ -1,0 +1,33 @@
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const vm = require("node:vm");
+const ts = require("typescript");
+const ex = {};
+vm.runInNewContext(ts.transpileModule(fs.readFileSync("lib/bm/life-draft.ts","utf8"), {
+  compilerOptions: {module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022},
+}).outputText,{exports:ex});
+const scope={user_id:"a",relationship_id:"r1",mode:"family"};
+const own={...scope,id:"1",title:"Old",category:"Home",detail:"",done:false};
+const other={...own,id:"2",user_id:"b"};
+const changed={...own,title:"New"};
+assert.equal(ex.sameLifeRow(own,changed),false);
+assert.equal(ex.sameLifeRow(own,{...own,relationship_id:"r2"}),false);
+assert.equal(ex.sameLifeRow(own,{...own}),true);
+const rows=[own,other];
+assert.equal(ex.mergeConfirmedLifeRows(rows,scope,{...changed,user_id:"b"}),rows);
+assert.equal(ex.mergeConfirmedLifeRows(undefined,scope,changed),undefined);
+const next=ex.mergeConfirmedLifeRows(rows,scope,changed);
+assert.equal(next.length,2);
+assert.equal(next.find(x=>x.id==="1").title,"New");
+assert.equal(next.find(x=>x.id==="2"),other);
+assert.equal(own.title,"Old");
+assert.equal(ex.mergeConfirmedLifeRows(next,scope,changed,true).length,1);
+assert.equal(ex.cleanLifeEntry({...own,title:"  A ",done:true},false).done,false);
+assert.throws(()=>ex.cleanLifeEntry({...own,title:" "},true));
+const component=fs.readFileSync("components/bm/life-details.tsx","utf8");
+assert.match(component,/key=\{JSON.stringify\(\[bm.session\?\.user.id, bm.relationship\?\.relationship_id, mode, partnerOnly\]\)\}/);
+assert.match(component,/Local draft · Not synced/);
+assert.match(component,/result.error\?\.code === "23505"/);
+assert.match(component,/if \(!alive.current \|\| !qc.getQueryState\(key\)\) return/);
+assert.match(component,/details.error \? \[\]/);
+console.log("Life draft and confirmed cache contracts passed.");

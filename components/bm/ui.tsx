@@ -21,6 +21,7 @@ import { Input } from "~/components/ui/input";
 import LucideIcon, { IconName } from "~/lib/icons/LucideIcon";
 import { useTheme } from "~/theming/ThemeProvider";
 import { errorMessage } from "~/lib/bm/client";
+import { recordPerformance } from "~/lib/bm/performance";
 import { flattenText, requestQuote } from "~/lib/bm/quote-store";
 import { R, ROOT_PATHS } from "~/lib/bm/routes";
 import { useBM } from "~/lib/bm/provider";
@@ -932,6 +933,7 @@ export function useAction() {
   async function run(task: () => Promise<void>) {
     if (lock.current) return;
     lock.current = true;
+    const started = Date.now();
     setBusy(true);
     setError("");
     setMessage("");
@@ -940,6 +942,7 @@ export function useAction() {
     } catch (e) {
       setError(errorMessage(e));
     } finally {
+      recordPerformance("interaction:action", Date.now() - started);
       lock.current = false;
       setBusy(false);
     }
