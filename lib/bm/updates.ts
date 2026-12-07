@@ -8,6 +8,14 @@ export type Update = { date: string; items: string[] };
 
 export const UPDATES: Update[] = [
   {
+    date: "2026-12-07",
+    items: [
+      "Deadline Lockdown can now be started manually by the Husband or automatically after an overdue task or unaccepted penance, when both partners have opted in.",
+      "Deadline alarms now cover overdue tasks and penances with duplicate protection. The one-time unlock code and independent emergency safety exit remain available.",
+      "Penance lockdown now reads the latest verdict from the current record system, so an accepted penance no longer stays incorrectly overdue.",
+    ],
+  },
+  {
     date: "2026-12-04",
     items: [
       "Live now uses lighter background refreshes, appends only new chat events, and pauses fallback polling when the app is in the background.",
