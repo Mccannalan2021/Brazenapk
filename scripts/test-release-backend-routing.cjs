@@ -16,12 +16,14 @@ assert.match(release, /BUILD_PROFILE.*production/);
 assert.ok(release.includes(productionUrl), "production EAS build must pin the production Supabase project");
 assert.ok(release.includes(previewUrl), "preview EAS build must pin the development Supabase project");
 assert.match(release, /PRODUCTION_SUPABASE_PUBLISHABLE_KEY/);
+assert.match(release, /PRODUCTION_BACKEND_RELEASE_READY/);
 assert.match(release, /PREVIEW_SUPABASE_PUBLISHABLE_KEY/);
 
 // OTA publication must apply the same backend identity check per channel.
 assert.ok(ota.includes(productionUrl), "production OTA must pin the production Supabase project");
 assert.ok(ota.includes(previewUrl), "preview OTA must pin the development Supabase project");
 assert.match(ota, /matrix\.channel == 'production'/);
+assert.match(ota, /PRODUCTION_BACKEND_RELEASE_READY/);
 
 // Public beta APK must never target production.
 assert.ok(apk.includes(previewUrl), "Android beta APK must pin the development Supabase project");
