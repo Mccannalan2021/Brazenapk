@@ -33,3 +33,15 @@ const definerHardening = fs.readFileSync(path.join(dir, "20261207051110_harden_p
 assert.equal((definerHardening.match(/SET search_path = ''/g) ?? []).length, 9, "all nine new SECURITY DEFINER functions must use an empty search_path");
 
 console.log(`Migration inventory passed: ${active.length} active files, ${manifest.production_missing_development_migrations.length} production-pending versions documented.`);
+
+// Family-life cards must not use a partner-readable account-wide JSON record.
+const life = fs.readFileSync(path.join(dir, "20261207075526_relationship_scoped_life_details.sql"), "utf8");
+assert.match(life, /alter table public\.bm_life_details enable row level security/i);
+for (const op of ["read", "insert", "update", "delete"]) assert.match(life, new RegExp("create policy life_details_" + op, "i"));
+assert.match(life, /r\.closed_at is null/i);
+assert.match(life, /grant update\(category,title,detail,done\)/i);
+assert.match(life, /create trigger reject_legacy_life_details/i);
+const lifeScreen = fs.readFileSync(path.join(root, "components/bm/life-details.tsx"), "utf8");
+assert.match(lifeScreen, /from\("bm_life_details"\)/);
+assert.doesNotMatch(lifeScreen, /patchDesireAnswers|useDesire/);
+assert.match(lifeScreen, /dataKey\(uid \?\? "", rid \?\? ""/);
