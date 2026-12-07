@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { AppState, Modal, Pressable, TextInput, View } from "react-native";
 import * as SecureStore from "expo-secure-store";
 import { Text, Eyebrow } from "./ui";
@@ -12,11 +12,13 @@ export function DeadlineLockGuard() {
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const checking = useRef(false);
 
   const check = useCallback(async () => {
     const uid = bm.session?.user.id;
     const rid = bm.relationship?.relationship_id;
-    if (role !== "wife" || !uid || !rid) return;
+    if (role !== "wife" || !uid || !rid || checking.current) return;
+    checking.current = true;
     const cacheKey = `deadline-active-lock:${rid}:${uid}`;
     const respectEmergencyBypass = async (current: DeadlineLock) => {
       const bypassKey = `deadline-emergency-bypass:${current.id}`;
@@ -49,12 +51,14 @@ export function DeadlineLockGuard() {
           setLock(cached);
         }
       } catch { /* No trusted cached lock is available. */ }
+    } finally {
+      checking.current = false;
     }
   }, [role, bm.session?.user.id, bm.relationship?.relationship_id]);
 
   useEffect(() => {
     void check();
-    const timer = setInterval(() => void check(), 30000);
+    const timer = setInterval(() => void check(), 5000);
     const sub = AppState.addEventListener("change", (state) => {
       if (state === "active") void check();
     });
