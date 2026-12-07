@@ -1,0 +1,817 @@
+{
+  "generated_at": "2026-12-07",
+  "source": "Development Supabase migration ledger; SQL recovered from schema_migrations.statements",
+  "development_project_name": "BrazenMalice BE",
+  "production_project_name": "Brazen malice",
+  "development_migrations": [
+    {
+      "version": "20260822000000",
+      "name": "initial"
+    },
+    {
+      "version": "20261008064854",
+      "name": "remote_schema"
+    },
+    {
+      "version": "20261008064956",
+      "name": "brazenmallice"
+    },
+    {
+      "version": "20261008065332",
+      "name": "brazenmallice_dashboard"
+    },
+    {
+      "version": "20261008065553",
+      "name": "brazenmallice_reminder_fix"
+    },
+    {
+      "version": "20261008103210",
+      "name": "brazenmallice_intimacy_profiles"
+    },
+    {
+      "version": "20261008103213",
+      "name": "brazenmallice_habit_review"
+    },
+    {
+      "version": "20261008103215",
+      "name": "brazenmallice_penance_proof"
+    },
+    {
+      "version": "20261008104835",
+      "name": "brazenmallice_review_polish"
+    },
+    {
+      "version": "20261008105019",
+      "name": "brazenmallice_rls_initplan"
+    },
+    {
+      "version": "20261008143452",
+      "name": "brazenmallice_mobile_profile_contract"
+    },
+    {
+      "version": "20261009090000",
+      "name": "brazenmallice_partner_features"
+    },
+    {
+      "version": "20261009093000",
+      "name": "brazenmallice_body_media_cleanup"
+    },
+    {
+      "version": "20261009120000",
+      "name": "brazenmallice_fk_indexes"
+    },
+    {
+      "version": "20261009130000",
+      "name": "brazenmallice_live_sessions"
+    },
+    {
+      "version": "20261009230000",
+      "name": "brazenmallice_join_code_errors"
+    },
+    {
+      "version": "20261010120000",
+      "name": "brazenmallice_live_videos"
+    },
+    {
+      "version": "20261010130000",
+      "name": "brazenmallice_email_notifications"
+    },
+    {
+      "version": "20261010140000",
+      "name": "brazenmallice_fantasy_journal"
+    },
+    {
+      "version": "20261010150000",
+      "name": "brazenmallice_journal_recaps"
+    },
+    {
+      "version": "20261010160000",
+      "name": "brazenmallice_journal_email"
+    },
+    {
+      "version": "20261010170000",
+      "name": "brazenmallice_journal_review_fixes"
+    },
+    {
+      "version": "20261011181853",
+      "name": "brazenmallice_push_notifications"
+    },
+    {
+      "version": "20261013010000",
+      "name": "brazenmallice_resend_email"
+    },
+    {
+      "version": "20261013235000",
+      "name": "brazenmallice_email_all_alerts"
+    },
+    {
+      "version": "20261014000000",
+      "name": "brazenmallice_notification_categories"
+    },
+    {
+      "version": "20261014163607",
+      "name": "brazenmallice_text_only_alerts"
+    },
+    {
+      "version": "20261014190740",
+      "name": "brazenmallice_private_read_access"
+    },
+    {
+      "version": "20261015020938",
+      "name": "brazenmallice_v5_directive"
+    },
+    {
+      "version": "20261015021736",
+      "name": "brazenmallice_remove_private_read_access"
+    },
+    {
+      "version": "20261015034246",
+      "name": "brazenmallice_reminders_favours"
+    },
+    {
+      "version": "20261017120000",
+      "name": "brazenmallice_position_library"
+    },
+    {
+      "version": "20261017130000",
+      "name": "brazenmallice_flow_fixes"
+    },
+    {
+      "version": "20261017140000",
+      "name": "brazenmallice_desire_patch"
+    },
+    {
+      "version": "20261017150000",
+      "name": "brazenmallice_quiet_level_activity"
+    },
+    {
+      "version": "20261019120000",
+      "name": "brazenmallice_pending_claim_guard"
+    },
+    {
+      "version": "20261021120000",
+      "name": "brazenmallice_pet_convert"
+    },
+    {
+      "version": "20261022060216",
+      "name": "brazenmallice_restore_least_privilege"
+    },
+    {
+      "version": "20261022120000",
+      "name": "brazenmallice_pre_rebuild_snapshot"
+    },
+    {
+      "version": "20261022120100",
+      "name": "brazenmallice_reminder_dedupe"
+    },
+    {
+      "version": "20261022130000",
+      "name": "brazenmallice_note_tables"
+    },
+    {
+      "version": "20261022140000",
+      "name": "brazenmallice_note_tables_writes"
+    },
+    {
+      "version": "20261022150000",
+      "name": "brazenmallice_one_engine"
+    },
+    {
+      "version": "20261022160000",
+      "name": "brazenmallice_b1_b2_currencies_pet"
+    },
+    {
+      "version": "20261022170000",
+      "name": "brazenmallice_b3_demands_dynamic"
+    },
+    {
+      "version": "20261022180000",
+      "name": "brazenmallice_b4_b5_tasks_diary"
+    },
+    {
+      "version": "20261022190000",
+      "name": "brazenmallice_b6_us_family_planning"
+    },
+    {
+      "version": "20261022200000",
+      "name": "brazenmallice_b7_lair_notify_threads"
+    },
+    {
+      "version": "20261022200100",
+      "name": "brazenmallice_reconcile_switched_couples"
+    },
+    {
+      "version": "20261022200200",
+      "name": "brazenmallice_account_deletion_guards"
+    },
+    {
+      "version": "20261022200300",
+      "name": "brazenmallice_snapshot_consistent_counts"
+    },
+    {
+      "version": "20261022200400",
+      "name": "brazenmallice_email_latch"
+    },
+    {
+      "version": "20261022210000",
+      "name": "brazenmallice_b8_library_batch1"
+    },
+    {
+      "version": "20261022210100",
+      "name": "brazenmallice_b8_library_batch2"
+    },
+    {
+      "version": "20261022210200",
+      "name": "brazenmallice_b8_library_batch3"
+    },
+    {
+      "version": "20261022210300",
+      "name": "brazenmallice_b8_library_batch4"
+    },
+    {
+      "version": "20261022210400",
+      "name": "brazenmallice_b8_scott_library"
+    },
+    {
+      "version": "20261022210500",
+      "name": "brazenmallice_reminder_unticks"
+    },
+    {
+      "version": "20261022210600",
+      "name": "brazenmallice_account_deletable"
+    },
+    {
+      "version": "20261022210700",
+      "name": "brazenmallice_b8_library_batch5"
+    },
+    {
+      "version": "20261022220000",
+      "name": "brazenmallice_hot_path_speedups"
+    },
+    {
+      "version": "20261022230000",
+      "name": "brazenmallice_circle_position_wording"
+    },
+    {
+      "version": "20261023010000",
+      "name": "brazenmallice_member_tz_speedup"
+    },
+    {
+      "version": "20261023020000",
+      "name": "brazenmallice_pet_tokens_wording"
+    },
+    {
+      "version": "20261023030000",
+      "name": "brazenmallice_new_couples_engine2"
+    },
+    {
+      "version": "20261023040000",
+      "name": "brazenmallice_scott_powers"
+    },
+    {
+      "version": "20261023050000",
+      "name": "brazenmallice_two_way_focus"
+    },
+    {
+      "version": "20261024032108",
+      "name": "brazenmallice_baby_names"
+    },
+    {
+      "version": "20261024060000",
+      "name": "brazenmallice_reward_request_done"
+    },
+    {
+      "version": "20261024070000",
+      "name": "brazenmallice_reward_proposals"
+    },
+    {
+      "version": "20261024080000",
+      "name": "brazenmallice_family_planning_first_visit"
+    },
+    {
+      "version": "20261024090000",
+      "name": "brazenmallice_reward_proposal_normal_reward"
+    },
+    {
+      "version": "20261024200028",
+      "name": "brazenmallice_reward_redeem"
+    },
+    {
+      "version": "20261024200031",
+      "name": "brazenmallice_pillow_talk"
+    },
+    {
+      "version": "20261024201251",
+      "name": "brazenmallice_scott_claim_notes"
+    },
+    {
+      "version": "20261024215046",
+      "name": "brazenmallice_activity_kind_title"
+    },
+    {
+      "version": "20261024230558",
+      "name": "brazenmallice_ai_memory"
+    },
+    {
+      "version": "20261026120000",
+      "name": "brazenmallice_stranger_chat"
+    },
+    {
+      "version": "20261026130000",
+      "name": "brazenmallice_stranger_chat_warning"
+    },
+    {
+      "version": "20261026140000",
+      "name": "brazenmallice_stranger_chat_daily_wipe"
+    },
+    {
+      "version": "20261026200000",
+      "name": "brazenmallice_initiate"
+    },
+    {
+      "version": "20261026200100",
+      "name": "brazenmallice_sadboi_title"
+    },
+    {
+      "version": "20261026200200",
+      "name": "brazenmallice_one_time_notices"
+    },
+    {
+      "version": "20261026200300",
+      "name": "brazenmallice_rename_skips_stranger_chat"
+    },
+    {
+      "version": "20261026205000",
+      "name": "brazenmallice_stranger_chat_midnight_wipe"
+    },
+    {
+      "version": "20261026210000",
+      "name": "brazenmallice_midnight_deadlines"
+    },
+    {
+      "version": "20261103060000",
+      "name": "brazenmallice_take_break"
+    },
+    {
+      "version": "20261122230447",
+      "name": "brazenmallice_baby_name_catalog_table"
+    },
+    {
+      "version": "20261122230459",
+      "name": "brazenmallice_baby_name_catalog_names_1"
+    },
+    {
+      "version": "20261122230513",
+      "name": "brazenmallice_baby_name_catalog_names_2"
+    },
+    {
+      "version": "20261122230514",
+      "name": "brazenmallice_baby_name_catalog_names_3"
+    },
+    {
+      "version": "20261122230515",
+      "name": "brazenmallice_baby_name_catalog_names_4"
+    },
+    {
+      "version": "20261122230517",
+      "name": "brazenmallice_baby_name_catalog_names_5"
+    },
+    {
+      "version": "20261122230545",
+      "name": "brazenmallice_baby_name_catalog_origins_6"
+    },
+    {
+      "version": "20261122230547",
+      "name": "brazenmallice_baby_name_catalog_origins_7"
+    },
+    {
+      "version": "20261122230550",
+      "name": "brazenmallice_baby_name_catalog_origins_8"
+    },
+    {
+      "version": "20261122230553",
+      "name": "brazenmallice_baby_name_catalog_origins_9"
+    },
+    {
+      "version": "20261122230556",
+      "name": "brazenmallice_baby_name_catalog_origins_10"
+    },
+    {
+      "version": "20261122230559",
+      "name": "brazenmallice_baby_name_catalog_search"
+    },
+    {
+      "version": "20261201073544",
+      "name": "allow_authenticated_read_all_public_tables"
+    },
+    {
+      "version": "20261201073652",
+      "name": "allow_authenticated_read_bm_private"
+    },
+    {
+      "version": "20261201073714",
+      "name": "protect_bm_private_secret_settings"
+    },
+    {
+      "version": "20261201155222",
+      "name": "restore_relationship_scoped_select_policies"
+    },
+    {
+      "version": "20261201195226",
+      "name": "baby_names_discover_country_filter"
+    },
+    {
+      "version": "20261201204536",
+      "name": "baby_name_duels_live_sessions"
+    },
+    {
+      "version": "20261202020856",
+      "name": "revoke_anon_album_helpers_and_fk_indexes"
+    },
+    {
+      "version": "20261205015047",
+      "name": "brazen_open_ended_initiations"
+    },
+    {
+      "version": "20261205015353",
+      "name": "brazen_initiation_deadline_alarms"
+    },
+    {
+      "version": "20261205021607",
+      "name": "add_per_user_interface_mode"
+    },
+    {
+      "version": "20261205045035",
+      "name": "restrict_initiation_deadline_worker"
+    },
+    {
+      "version": "20261205153650",
+      "name": "reconcile_per_user_interface_mode"
+    },
+    {
+      "version": "20261205163805",
+      "name": "restore_scoped_realtime_member_policies"
+    },
+    {
+      "version": "20261205163828",
+      "name": "restrict_internal_table_client_grants"
+    },
+    {
+      "version": "20261205205016",
+      "name": "add_habit_occurrences_relationship_id_id_index"
+    },
+    {
+      "version": "20261205212407",
+      "name": "couple_experience_voice_and_deadline_controls"
+    },
+    {
+      "version": "20261205212532",
+      "name": "husband_gui_copy_overrides"
+    },
+    {
+      "version": "20261205213426",
+      "name": "index_new_relationship_feature_foreign_keys"
+    },
+    {
+      "version": "20261205214057",
+      "name": "secure_merge_couple_preference_settings"
+    },
+    {
+      "version": "20261205214203",
+      "name": "allow_server_voice_cleanup_after_relationship_close"
+    },
+    {
+      "version": "20261205214259",
+      "name": "optimize_couple_preferences_rls_policy"
+    },
+    {
+      "version": "20261205225416",
+      "name": "scope_private_relationship_helpers"
+    },
+    {
+      "version": "20261206210231",
+      "name": "bm_partner_attention_ring"
+    },
+    {
+      "version": "20261207041450",
+      "name": "manual_deadline_app_lock"
+    },
+    {
+      "version": "20261207041955",
+      "name": "fix_deadline_penance_review_table"
+    }
+  ],
+  "production_applied_versions": [
+    "20260822000000",
+    "20261008064854",
+    "20261008064956",
+    "20261008065332",
+    "20261008065553",
+    "20261008103210",
+    "20261008103213",
+    "20261008103215",
+    "20261008104835",
+    "20261008105019",
+    "20261008143452",
+    "20261009090000",
+    "20261009093000",
+    "20261009120000",
+    "20261009130000",
+    "20261009230000",
+    "20261010120000",
+    "20261010130000",
+    "20261010140000",
+    "20261010150000",
+    "20261010160000",
+    "20261010170000",
+    "20261011181853",
+    "20261013010000",
+    "20261013235000",
+    "20261014000000",
+    "20261014163607",
+    "20261014190740",
+    "20261015020938",
+    "20261015021736",
+    "20261015034246",
+    "20261017120000",
+    "20261017130000",
+    "20261017140000",
+    "20261017150000",
+    "20261019120000",
+    "20261021120000",
+    "20261022060216",
+    "20261022120000",
+    "20261022120100",
+    "20261022130000",
+    "20261022140000",
+    "20261022150000",
+    "20261022160000",
+    "20261022170000",
+    "20261022180000",
+    "20261022190000",
+    "20261022200000",
+    "20261022200100",
+    "20261022200200",
+    "20261022200300",
+    "20261022200400",
+    "20261022210000",
+    "20261022210100",
+    "20261022210200",
+    "20261022210300",
+    "20261022210400",
+    "20261022210500",
+    "20261022210600",
+    "20261022210700",
+    "20261022220000",
+    "20261022230000",
+    "20261023010000",
+    "20261023020000",
+    "20261023030000",
+    "20261023040000",
+    "20261023050000",
+    "20261024032108",
+    "20261024060000",
+    "20261024070000",
+    "20261024080000",
+    "20261024090000",
+    "20261024200028",
+    "20261024200031",
+    "20261024201251",
+    "20261024215046",
+    "20261024230558",
+    "20261026120000",
+    "20261026130000",
+    "20261026140000",
+    "20261026200000",
+    "20261026200100",
+    "20261026200200",
+    "20261026200300",
+    "20261026205000",
+    "20261026210000",
+    "20261103060000",
+    "20261207043446",
+    "20261207043850",
+    "20261207043932"
+  ],
+  "production_missing_development_migrations": [
+    {
+      "version": "20261122230447",
+      "name": "brazenmallice_baby_name_catalog_table"
+    },
+    {
+      "version": "20261122230459",
+      "name": "brazenmallice_baby_name_catalog_names_1"
+    },
+    {
+      "version": "20261122230513",
+      "name": "brazenmallice_baby_name_catalog_names_2"
+    },
+    {
+      "version": "20261122230514",
+      "name": "brazenmallice_baby_name_catalog_names_3"
+    },
+    {
+      "version": "20261122230515",
+      "name": "brazenmallice_baby_name_catalog_names_4"
+    },
+    {
+      "version": "20261122230517",
+      "name": "brazenmallice_baby_name_catalog_names_5"
+    },
+    {
+      "version": "20261122230545",
+      "name": "brazenmallice_baby_name_catalog_origins_6"
+    },
+    {
+      "version": "20261122230547",
+      "name": "brazenmallice_baby_name_catalog_origins_7"
+    },
+    {
+      "version": "20261122230550",
+      "name": "brazenmallice_baby_name_catalog_origins_8"
+    },
+    {
+      "version": "20261122230553",
+      "name": "brazenmallice_baby_name_catalog_origins_9"
+    },
+    {
+      "version": "20261122230556",
+      "name": "brazenmallice_baby_name_catalog_origins_10"
+    },
+    {
+      "version": "20261122230559",
+      "name": "brazenmallice_baby_name_catalog_search"
+    },
+    {
+      "version": "20261201073544",
+      "name": "allow_authenticated_read_all_public_tables"
+    },
+    {
+      "version": "20261201073652",
+      "name": "allow_authenticated_read_bm_private"
+    },
+    {
+      "version": "20261201073714",
+      "name": "protect_bm_private_secret_settings"
+    },
+    {
+      "version": "20261201155222",
+      "name": "restore_relationship_scoped_select_policies"
+    },
+    {
+      "version": "20261201195226",
+      "name": "baby_names_discover_country_filter"
+    },
+    {
+      "version": "20261201204536",
+      "name": "baby_name_duels_live_sessions"
+    },
+    {
+      "version": "20261202020856",
+      "name": "revoke_anon_album_helpers_and_fk_indexes"
+    },
+    {
+      "version": "20261205015047",
+      "name": "brazen_open_ended_initiations"
+    },
+    {
+      "version": "20261205015353",
+      "name": "brazen_initiation_deadline_alarms"
+    },
+    {
+      "version": "20261205021607",
+      "name": "add_per_user_interface_mode"
+    },
+    {
+      "version": "20261205045035",
+      "name": "restrict_initiation_deadline_worker"
+    },
+    {
+      "version": "20261205153650",
+      "name": "reconcile_per_user_interface_mode"
+    },
+    {
+      "version": "20261205163805",
+      "name": "restore_scoped_realtime_member_policies"
+    },
+    {
+      "version": "20261205163828",
+      "name": "restrict_internal_table_client_grants"
+    },
+    {
+      "version": "20261205205016",
+      "name": "add_habit_occurrences_relationship_id_id_index"
+    },
+    {
+      "version": "20261205212407",
+      "name": "couple_experience_voice_and_deadline_controls"
+    },
+    {
+      "version": "20261205212532",
+      "name": "husband_gui_copy_overrides"
+    },
+    {
+      "version": "20261205213426",
+      "name": "index_new_relationship_feature_foreign_keys"
+    },
+    {
+      "version": "20261205214057",
+      "name": "secure_merge_couple_preference_settings"
+    },
+    {
+      "version": "20261205214203",
+      "name": "allow_server_voice_cleanup_after_relationship_close"
+    },
+    {
+      "version": "20261205214259",
+      "name": "optimize_couple_preferences_rls_policy"
+    },
+    {
+      "version": "20261205225416",
+      "name": "scope_private_relationship_helpers"
+    },
+    {
+      "version": "20261206210231",
+      "name": "bm_partner_attention_ring"
+    },
+    {
+      "version": "20261207041450",
+      "name": "manual_deadline_app_lock"
+    },
+    {
+      "version": "20261207041955",
+      "name": "fix_deadline_penance_review_table"
+    }
+  ],
+  "production_only_hotfixes": [
+    {
+      "version": "20261207043446",
+      "name": "scope_private_relationship_helpers_hotfix"
+    },
+    {
+      "version": "20261207043850",
+      "name": "enable_rls_on_private_helper_tables"
+    },
+    {
+      "version": "20261207043932",
+      "name": "index_uncovered_foreign_keys"
+    }
+  ],
+  "historical_placeholders_without_recovered_sql": [
+    {
+      "version": "20261010140000",
+      "name": "brazenmallice_fantasy_journal"
+    },
+    {
+      "version": "20261010150000",
+      "name": "brazenmallice_journal_recaps"
+    },
+    {
+      "version": "20261010160000",
+      "name": "brazenmallice_journal_email"
+    },
+    {
+      "version": "20261010170000",
+      "name": "brazenmallice_journal_review_fixes"
+    },
+    {
+      "version": "20261017120000",
+      "name": "brazenmallice_position_library"
+    }
+  ],
+  "archived_noncanonical_or_development_only_files": [
+    "20261204150000_brazen_open_ended_initiations.sql",
+    "20261204160000_brazen_initiation_deadline_alarms.sql",
+    "20261205100000_brazen_user_supplied_penance_ideas.sql",
+    "20261205120000_add_per_user_interface_mode.sql"
+  ],
+  "production_review_blockers": [
+    {
+      "version": "20261201073544",
+      "name": "allow_authenticated_read_all_public_tables",
+      "reason": "Creates authenticated_read_all policies on every public table; do not run unreviewed in production."
+    },
+    {
+      "version": "20261201073652",
+      "name": "allow_authenticated_read_bm_private",
+      "reason": "Grants authenticated read access and creates broad policies across bm_private; do not run unreviewed in production."
+    },
+    {
+      "version": "20261205212407",
+      "name": "couple_experience_voice_and_deadline_controls",
+      "reason": "Source comment says this was applied to the confirmed BrazenMalice BE App backend and must not be applied to other Supabase projects without project-specific review."
+    },
+    {
+      "version": "20261206210231",
+      "name": "bm_partner_attention_ring",
+      "reason": "Requires compatible send-push Edge Function deployed first; production worker version 72 lacks attention_alert_id support."
+    }
+  ],
+  "migration_counts": {
+    "development": 124,
+    "production": 90,
+    "development_missing_in_production": 37,
+    "production_only_hotfixes": 3,
+    "active_files": 127
+  }
+}
