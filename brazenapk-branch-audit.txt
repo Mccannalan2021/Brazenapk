@@ -445,3 +445,75 @@ Validation status:
 - The latest quality/OTA/Android build workflows are queued or running.
   Do not claim the latest APK or production release is ready until the
   artifact and workflow conclusions are verified.
+
+
+=====================================================================
+12. MIGRATION SOURCE RECOVERY AND PRODUCTION DEPLOYMENT REVIEW — 2026-12-07
+=====================================================================
+
+Latest App branch head at this update: 64fd06941ecc8f24835ecfe3349ff0f47238c977.
+
+MIGRATION SOURCE RECOVERY:
+- The development database stores executed SQL in
+  supabase_migrations.schema_migrations.statements. This was used as the
+  authoritative source to restore 106 missing SQL migration files.
+- All 124 migration versions recorded in the development database are now
+  represented in the active App/supabase/migrations directory.
+- Five historical versions had empty statements arrays in the database.
+  Their original SQL could not be recovered. Matching comment-only
+  placeholders preserve their version IDs for existing environments but
+  are not a fresh-database bootstrap solution.
+- Three production-only hotfix migrations are also tracked, bringing the
+  active migration directory to 127 files.
+- Four noncanonical drafts were moved to supabase/migration_archive so the
+  Supabase CLI cannot treat them as pending migrations. This includes an
+  explicitly development-only penance seed and three duplicate-timestamp
+  versions of migrations already present under canonical development IDs.
+- A migration manifest and CI inventory test now verify the active folder
+  matches the 124 development versions plus three production-only hotfixes.
+
+PRODUCTION MIGRATION REVIEW:
+- Production is missing 37 versions from the development ledger. The
+  migration SQL is now available, but the sequence is not safe to push
+  without adaptation and a rehearsal.
+- 20261201073544_allow_authenticated_read_all_public_tables creates broad
+  authenticated_read_all policies across public tables. It is later
+  removed by a subsequent migration. Do not apply it unreviewed to
+  production because it creates a temporary cross-relationship read window.
+- 20261201073652_allow_authenticated_read_bm_private grants authenticated
+  access and creates broad read policies in bm_private. It is also later
+  cleaned up. Do not apply it unreviewed.
+- 20261205212407_couple_experience_voice_and_deadline_controls contains an
+  explicit source comment that it was applied to the confirmed
+  BrazenMalice BE App backend and must not be applied to other Supabase
+  projects without project-specific review.
+- 20261206210231_bm_partner_attention_ring requires the compatible
+  send-push Edge Function to be deployed first. The development send-push
+  worker (version 12) supports attention_alert_id and the partner-attention
+  sound. The inspected production worker (version 72) does not yet include
+  attention_alert_id support.
+- Therefore no production migration catch-up was performed. The
+  PRODUCTION_BACKEND_RELEASE_READY gate remains unset and blocks production
+  Android builds and production OTA publication.
+
+LIVE PRIVILEGE COMPARISON:
+- Development has 103 public tables; 101 currently grant SELECT to
+  authenticated and 95 grant SELECT to anon. RLS is enabled on all 103.
+  The presence of a table-level grant does not by itself bypass RLS.
+- Production has 96 public tables; 93 currently grant SELECT to
+  authenticated and none grant SELECT to anon. RLS is enabled on all 96.
+- Development has two public tables without authenticated SELECT:
+  bm_deadline_lock_codes and bm_position_proposals.
+- Production has three public tables without authenticated SELECT:
+  bm_partner_codes, bm_pregnancy_choices, and bm_pregnancy_plans.
+- This is another reason not to blindly apply broad grant migrations. Use
+  explicit table grants and relationship-scoped policies after reviewing
+  which new tables the production app actually needs.
+
+CI:
+- Added scripts/test-migration-inventory.cjs and a CI step to verify the
+  migration directory against the manifest.
+- Added release-routing assertions that verify preview/production Supabase
+  project identity and the production readiness gate.
+- Latest CI run for the new migration inventory check is queued/running;
+  await its result before claiming the new check passed.
