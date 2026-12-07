@@ -488,9 +488,7 @@ export function HomeScreen() {
               <Text className="text-caption text-muted-foreground">active tasks</Text>
             </View>
           </View>
-          <View className="h-2 overflow-hidden rounded-full bg-muted">
-            <View className="h-full rounded-full bg-primary" style={{ width: `${(toDo.length + toServe.length) ? Math.min(100, Math.max(8, (toDo.length / (toDo.length + toServe.length)) * 100)) : 0}%` as `${number}%` }} />
-          </View>
+          <Hint>See real completion and skip rates in Accountability.</Hint>
           <Hint>Every task, reward and point still comes from your shared Brazen account.</Hint>
         </View>
       </Section>
