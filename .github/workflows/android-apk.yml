@@ -1,15 +1,7 @@
 name: Android APK
 
 on:
-  push:
-    branches:
-      - App
-    paths:
-      - app.config.js
-      - package.json
-      - yarn.lock
-      - assets/images/brazen-heart-check.png
-      - .github/workflows/android-apk.yml
+  # Native builds require an explicit manual dispatch.
   workflow_dispatch:
 
 permissions:

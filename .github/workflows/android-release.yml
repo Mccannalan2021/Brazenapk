@@ -1,16 +1,7 @@
 name: Android Release (EAS local)
 
 on:
-  push:
-    branches:
-      - App
-    paths:
-      - 'package.json'
-      - 'yarn.lock'
-      - 'app.config.js'
-      - 'eas.json'
-      - '.github/workflows/android-release.yml'
-      - '.github/scripts/prepare-apk-build.mjs'
+  # Native builds require an explicit manual dispatch.
   workflow_dispatch:
     inputs:
       profile:

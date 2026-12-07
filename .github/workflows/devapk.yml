@@ -1,20 +1,7 @@
 name: Brazen Dev APK
 
 on:
-  push:
-    branches:
-      - App
-    paths:
-      - "app.config.js"
-      - "eas.json"
-      - "app/**"
-      - "components/**"
-      - "lib/**"
-      - "assets/**"
-      - "package.json"
-      - "yarn.lock"
-      - ".github/workflows/devapk.yml"
-      - ".github/scripts/prepare-apk-build.mjs"
+  # Native builds require an explicit manual dispatch.
   workflow_dispatch:
 
 permissions:
