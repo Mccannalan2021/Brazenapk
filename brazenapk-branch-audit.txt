@@ -519,3 +519,37 @@ CI:
   project identity and the production readiness gate.
 - Latest CI run for the new migration inventory check is queued/running;
   await its result before claiming the new check passed.
+
+
+=====================================================================
+13. ACCOUNT-SCOPED LOCK AND NOTIFICATION HARDENING — 2026-12-07
+=====================================================================
+
+Latest App branch head: 1d49e81a954fbd49ea39736aa8575ec3e0e87f0e.
+
+Application changes:
+- DeadlineLockGuard now clears stale lock UI when the signed-in account,
+  relationship, or role changes. Async lock checks verify that the account
+  context is still current before applying results, preventing a cached
+  lock from one account from appearing in another.
+- DeadlineAlarmKeeper now tags scheduled notifications with relationship
+  and user IDs, scopes existing reminders to the active account, cancels
+  stale reminders from a previous account, and waits for auth hydration
+  before clearing schedules. Logging out cancels the app's deadline
+  reminders; initial auth loading no longer wipes them.
+- The independent emergency safety exit remains available. This is an
+  in-app restriction, not an Android OS/device lock.
+
+CI result:
+- Hardening quality workflow passed on App commit 1d49e81a.
+- Regression tests, backend-routing tests, migration-inventory test,
+  TypeScript, Expo Doctor, and ESLint all passed.
+- Preview OTA for 1d49e81a was still pending at the time of this update.
+- The local Dev APK artifact was not yet verified; the local build workflow
+  remained pending/running.
+
+Release status:
+- Production remains blocked by PRODUCTION_BACKEND_RELEASE_READY.
+- Production migration ledger has 91 versions, with 37 development versions
+  still missing. Four production-only hotfix versions are tracked in App.
+- No production migration catch-up or production OTA was performed.
