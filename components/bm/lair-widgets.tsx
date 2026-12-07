@@ -57,11 +57,12 @@ export function LairWidgets({ scope, widgets, forceVisible }: { scope: string; w
     {!shown.length && <Hint>Your dashboard is tucked away. Arrange dashboard to bring back any section.</Hint>}
     <Sheet open={editing} onClose={() => {if (!busy) setEditing(false);}} title="Arrange your Lair" eyebrow="Make it yours" maxHeight={0.9}>
       <Hint>Move or hide your optional sections. Your partner has a separate layout. Hidden sections are still accessible from their normal screens; no tasks or history are deleted.</Hint>
-      {draft.order.map((id, i) => <View key={id} className="flex-row items-center gap-2 rounded-2xl border border-border bg-card p-3">
-        <Text className="flex-1 text-h6">{widgets.find(w => w.id === id)?.title ?? id}</Text>
-        <SmallButton icon="ChevronUp" label="Move up" disabled={busy || i === 0} onPress={() => move(id,-1)} />
+      {draft.order.map((id, i) => <View key={id} className="gap-2 rounded-2xl border border-border bg-card p-3">
+        <View className="flex-row items-center justify-between gap-2"><Text className="flex-1 text-h6">{widgets.find(w => w.id === id)?.title ?? id}</Text>
+        <Toggle label={"Show " + (widgets.find(w => w.id === id)?.title ?? id)} value={!draft.hidden.includes(id)} disabled={busy} onPress={() => setDraft(p=>({...p,hidden:p.hidden.includes(id)?p.hidden.filter(x=>x!==id):[...p.hidden,id]}))} /></View>
+        <View className="flex-row flex-wrap gap-2"><SmallButton icon="ChevronUp" label="Move up" disabled={busy || i === 0} onPress={() => move(id,-1)} />
         <SmallButton icon="ChevronDown" label="Move down" disabled={busy || i === draft.order.length-1} onPress={() => move(id,1)} />
-        <Toggle label={"Show " + (widgets.find(w => w.id === id)?.title ?? id)} value={!draft.hidden.includes(id)} onPress={() => {if (!busy) setDraft(p=>({...p,hidden:p.hidden.includes(id)?p.hidden.filter(x=>x!==id):[...p.hidden,id]}));}} />
+        </View>
       </View>)}
       <ErrorBox message={error}/>
       <Action secondary label="Restore default layout" disabled={busy} onPress={() => setDraft(normalize(null,ids))}/>
