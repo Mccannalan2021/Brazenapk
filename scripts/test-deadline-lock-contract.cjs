@@ -11,6 +11,10 @@ const reviewMigration = fs.readFileSync(
   path.join(root, "supabase/migrations/20261207041955_fix_deadline_penance_review_table.sql"),
   "utf8"
 );
+const codeMigration = fs.readFileSync(
+  path.join(root, "supabase/migrations/20261205212407_couple_experience_voice_and_deadline_controls.sql"),
+  "utf8"
+);
 const client = fs.readFileSync(path.join(root, "lib/bm/couple-experience.ts"), "utf8");
 const guard = fs.readFileSync(path.join(root, "components/bm/deadline-lock-guard.tsx"), "utf8");
 const alarms = fs.readFileSync(path.join(root, "components/bm/deadline-alarm-keeper.tsx"), "utf8");
@@ -26,6 +30,8 @@ function functionBody(source, name) {
 
 const manual = functionBody(migration, "bm_deadline_lock_manual");
 const sync = functionBody(reviewMigration, "bm_deadline_lock_sync");
+const codeVerify = functionBody(codeMigration, "bm_deadline_code_verify");
+const emergencyExit = functionBody(codeMigration, "bm_deadline_lock_emergency_exit");
 
 // Schema and least-privilege guarantees.
 assert.match(migration, /alter\s+column\s+occurrence_id\s+drop\s+not\s+null/i);
@@ -56,6 +62,14 @@ assert.match(sync, /penance-review/i);
 assert.match(sync, /<>\s*'accepted'/i);
 assert.match(sync, /order\s+by\s+n\.created_at\s+desc/i);
 assert.match(sync, /prior\.unlocked_at\s+is\s+not\s+null/i);
+
+// Unlock codes are short-lived, one-use, attempt-limited, and tied to the active lock.
+assert.match(codeVerify, /expires_at\s*>\s*now\(\)/i);
+assert.match(codeVerify, /attempts\s*>=\s*5/i);
+assert.match(codeVerify, /used_at\s*=\s*now\(\)/i);
+assert.match(codeVerify, /unlock_reason\s*=\s*'code'/i);
+assert.match(emergencyExit, /locked_user_id\s*=\s*auth\.uid\(\)/i);
+assert.match(emergencyExit, /unlock_reason\s*=\s*'emergency'/i);
 
 // Client entry points and safeguards remain wired.
 assert.match(client, /manuallyLockPartnerApp/);
