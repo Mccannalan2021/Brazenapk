@@ -7,21 +7,25 @@ const migration = fs.readFileSync(
   path.join(root, "supabase/migrations/20261207041450_manual_deadline_app_lock.sql"),
   "utf8"
 );
+const reviewMigration = fs.readFileSync(
+  path.join(root, "supabase/migrations/20261207041955_fix_deadline_penance_review_table.sql"),
+  "utf8"
+);
 const client = fs.readFileSync(path.join(root, "lib/bm/couple-experience.ts"), "utf8");
 const guard = fs.readFileSync(path.join(root, "components/bm/deadline-lock-guard.tsx"), "utf8");
 const alarms = fs.readFileSync(path.join(root, "components/bm/deadline-alarm-keeper.tsx"), "utf8");
 const settings = fs.readFileSync(path.join(root, "components/bm/couple-experience.tsx"), "utf8");
 
-function functionBody(name) {
-  const start = migration.search(new RegExp("create\\s+or\\s+replace\\s+function\\s+public\\." + name + "\\s*\\(", "i"));
+function functionBody(source, name) {
+  const start = source.search(new RegExp("create\\s+or\\s+replace\\s+function\\s+public\\." + name + "\\s*\\(", "i"));
   assert.notEqual(start, -1, name + " RPC exists in migration");
-  const end = migration.indexOf("$$;", start);
+  const end = source.indexOf("$;", start);
   assert.notEqual(end, -1, name + " RPC body is terminated");
-  return migration.slice(start, end);
+  return source.slice(start, end);
 }
 
-const manual = functionBody("bm_deadline_lock_manual");
-const sync = functionBody("bm_deadline_lock_sync");
+const manual = functionBody(migration, "bm_deadline_lock_manual");
+const sync = functionBody(reviewMigration, "bm_deadline_lock_sync");
 
 // Schema and least-privilege guarantees.
 assert.match(migration, /alter\s+column\s+occurrence_id\s+drop\s+not\s+null/i);
@@ -44,6 +48,10 @@ assert.match(sync, /v_own_opt/i);
 assert.match(sync, /v_partner_opt/i);
 assert.match(sync, /o\.due_at\s*<=\s*now\(\)/i);
 assert.match(sync, /p\.due_at\s*<=\s*now\(\)/i);
+assert.match(sync, /bm_penance_reviews/i);
+assert.match(sync, /n\.punishment_id\s*=\s*p\.id/i);
+assert.match(sync, /engine_version\s*>=\s*2/i);
+assert.match(sync, /bm_notes/i); // legacy engine v1 compatibility
 assert.match(sync, /'penance-review'/i);
 assert.match(sync, /<>\s*'accepted'/i);
 assert.match(sync, /order\s+by\s+n\.created_at\s+desc/i);
