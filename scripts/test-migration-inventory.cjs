@@ -6,7 +6,7 @@ const root = path.join(__dirname, "..");
 const dir = path.join(root, "supabase", "migrations");
 const manifest = JSON.parse(fs.readFileSync(path.join(dir, "manifest.json"), "utf8"));
 const active = fs.readdirSync(dir).filter(name => name.endsWith(".sql")).sort();
-const activeVersions = active.map(name => name.match(/^(\\d{14})_/ )?.[1]);
+const activeVersions = active.map(name => name.match(/^(\d{14})_/ )?.[1]);
 assert.ok(activeVersions.every(Boolean), "every active migration must use a 14-digit version prefix");
 assert.equal(new Set(activeVersions).size, activeVersions.length, "migration version prefixes must be unique");
 
