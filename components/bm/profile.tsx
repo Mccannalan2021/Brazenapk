@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { LifeDetails } from "./life-details";
 import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
 import { Image } from "expo-image";
 import { randomUUID } from "expo-crypto";
@@ -1383,6 +1384,7 @@ function MyProfile({ bm, theme, intimacy, desire }: ProfileData) {
         </Text>
       )}
       <Action label={saveLabel} disabled={a.busy} onPress={() => void a.run(save)} />
+      {!locked && <LifeDetails mode="profile" />}
       <Section title="More about you">
         <MenuGroup>
           <NavigationRow
@@ -1598,6 +1600,7 @@ function PartnerProfile({ bm, theme, intimacy, desire }: ProfileData) {
                   )}
                 </Card>
               )}
+              <LifeDetails mode="profile" partnerOnly />
               <Card glow>
                 <View className="flex-row items-center gap-2">
                   <LucideIcon name="OctagonX" className="h-5 w-5 text-destructive" />

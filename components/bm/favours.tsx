@@ -125,6 +125,7 @@ export function FavoursScreen() {
       });
   }, [f.loaded, params.prefill, params.make]);
   const [othersOpen, setOthersOpen] = useState(false);
+  const [otherCount, setOtherCount] = useState(8);
   // Every hook runs before the loading return below, so the hook order never changes.
   const [doneOpen, setDoneOpen] = useState(false);
   const act = useAction();
@@ -132,7 +133,7 @@ export function FavoursScreen() {
   if (!f.loaded)
     return (
       <Page>
-        <Heading eyebrow={f.isWife ? "For " + his : "From " + hers} title="His rewards" />
+        <Heading eyebrow={f.isWife ? "For " + his : "From " + hers} title={f.isWife ? "For Him" : "His rewards"} />
         <Loading error={f.error} onRetry={f.retry} />
       </Page>
     );
@@ -172,13 +173,10 @@ export function FavoursScreen() {
     <Page>
       <Heading
         eyebrow={f.isWife ? "For " + his : "From " + hers}
-        title="His rewards"
+        title={f.isWife ? "For Him" : "His rewards"}
         subtitle={
           f.isWife
-            ? "Set " +
-              his +
-              " his tasks and what each one is worth. You approve each one before his points land. " +
-              "He spends his points on rewards only you can give."
+            ? "Little favours, appreciation and rewards for " + his + ". Agree on tasks together, then approve the ones he completes."
             : hers +
               " sets your tasks. Each one done earns points once she approves it" +
               " — spend them on the rewards she offers."
@@ -273,7 +271,7 @@ export function FavoursScreen() {
             )}
             <ErrorBox message={act.error} />
             {f.isWife && (
-              <Action icon="Plus" label={"Set " + his + " a task"} onPress={() => openTask()} />
+              <Action icon="Plus" label="Ask him a little favour" onPress={() => openTask()} />
             )}
           </Section>
           {f.isWife && !!f.otherTasks.length && (
@@ -281,7 +279,7 @@ export function FavoursScreen() {
               <Pressable
                 accessibilityRole="button"
                 accessibilityState={{ expanded: othersOpen }}
-                onPress={() => setOthersOpen((v) => !v)}
+                onPress={() => { setOthersOpen((v) => !v); setOtherCount(8); }}
                 className="min-h-12 flex-row items-center gap-3 px-4 py-3 active:bg-muted web:hover:bg-muted"
               >
                 <Text className="flex-1 text-h6">{"Other days · " + f.otherTasks.length}</Text>
@@ -291,7 +289,7 @@ export function FavoursScreen() {
                 />
               </Pressable>
               {othersOpen &&
-                f.otherTasks.map((t) => (
+                f.otherTasks.slice(0, otherCount).map((t) => (
                   <Pressable
                     key={t.id}
                     accessibilityRole="button"
@@ -308,6 +306,7 @@ export function FavoursScreen() {
                     <LucideIcon name="Pencil" className="h-4 w-4 text-muted-foreground" />
                   </Pressable>
                 ))}
+              {othersOpen && f.otherTasks.length > otherCount && <Action secondary label="Show more scheduled tasks" onPress={() => setOtherCount(n => n + 8)} />}
             </MenuGroup>
           )}
         </>
@@ -459,6 +458,7 @@ function FavoursTab({
   // One request id per opened confirmation, so a retry can't claim twice.
   const request = useRef<string>("");
   const [archiveOpen, setArchiveOpen] = useState(false);
+  const [archiveCount, setArchiveCount] = useState(8);
   const [sheet, setSheet] = useState<ClaimTarget | null>(null);
   // His requests for a new reward (from her): the form and the one open in its sheet.
   const props = useData("proposals");
@@ -711,7 +711,7 @@ function FavoursTab({
             </Hint>
           )}
           {notes}
-          {f.isWife && <Action icon="Plus" label="Offer him a reward" onPress={onNew} />}
+          {f.isWife && <Action icon="Plus" label="Spoil him with a reward" onPress={onNew} />}
         </Section>
       )}
 
@@ -720,7 +720,7 @@ function FavoursTab({
           <Pressable
             accessibilityRole="button"
             accessibilityState={{ expanded: archiveOpen }}
-            onPress={() => setArchiveOpen((v) => !v)}
+            onPress={() => { setArchiveOpen((v) => !v); setArchiveCount(8); }}
             className="min-h-12 flex-row items-center gap-3 px-4 py-3 active:bg-muted web:hover:bg-muted"
           >
             <LucideIcon name="Archive" className="h-5 w-5 text-muted-foreground" />
@@ -731,7 +731,7 @@ function FavoursTab({
             />
           </Pressable>
           {archiveOpen &&
-            f.completed.map((c: HisClaim) => (
+            f.completed.slice(0, archiveCount).map((c: HisClaim) => (
               <View key={c.id} className="flex-row items-center gap-3 px-4 py-3">
                 <LucideIcon name="CircleCheck" className="h-5 w-5 text-success" />
                 <View className="flex-1">
@@ -750,6 +750,7 @@ function FavoursTab({
                 </View>
               </View>
             ))}
+          {archiveOpen && f.completed.length > archiveCount && <Action secondary label="Show more completed rewards" onPress={() => setArchiveCount(n => n + 8)} />}
         </MenuGroup>
       )}
       <ProposeSheet

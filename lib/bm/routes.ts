@@ -70,6 +70,7 @@ export const R = {
   coupleExperience: "/experience",
   voiceLabs: "/voice-labs",
   backups: "/backups",
+  accountability: "/accountability",
 } as const;
 
 export type RoutePath = (typeof R)[keyof typeof R];
@@ -152,6 +153,7 @@ export const ROUTES: RouteInfo[] = [
   { path: R.coupleExperience, title: "Live Play & controls", parent: R.settings },
   { path: R.voiceLabs, title: "Voice Labs", parent: R.settings },
   { path: R.backups, title: "Safety copies", parent: R.settings },
+  { path: R.accountability, title: "Accountability", parent: R.home },
 ];
 
 const BY_PATH = new Map<string, RouteInfo>(ROUTES.map((r) => [r.path, r]));

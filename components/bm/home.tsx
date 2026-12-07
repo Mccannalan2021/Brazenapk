@@ -42,6 +42,7 @@ import { R, to } from "~/lib/bm/routes";
 import { HerLatest, TodayDemands } from "./lair-today";
 import { PERSONAS, usePersona } from "~/lib/bm/persona";
 import { OpenInitiationComposer } from "./initiate";
+import { LairWidgets } from "./lair-widgets";
 export function HomeScreen() {
   const bm = useBM();
   // "/home?section=moment" (e.g. the retired /tonight) scrolls to "In the moment".
@@ -462,61 +463,15 @@ export function HomeScreen() {
   );
   // The Lair (README decisions 1–4, contract B7). The pet, Scott,
   // Our story, Keepsakes and From the diary live on Us and Diary instead.
-  const originalBody = husband ? (
-    <>
-      {!joined && <PartnerCode />}
-      {joined && needsBlock}
-      {joined && <HerLatest />}
-      <View className="flex-row">
-        <LinkTile
-          icon={bot.icon}
-          title={"Talk to " + bot.name}
-          caption="Open the chat"
-          onPress={() => router.push(R.host)}
-        />
-      </View>
-      {setMoodBlock}
-      {joined && <FocusPin />}
-      {joined && <HerFocusPin compact />}
-      {joined && <TodayDemands />}
-      {momentBlock}
-      {joined && workflowBlock}
-      {joined && remindersBlock}
-    </>
-  ) : (
-    <>
-      {joined && <FocusPin />}
-      {/* Hers for him with its Set button: Good Girl no longer shows it (her request). */}
-      {joined && <HerFocusPin />}
-      {joined && !!herUrgent.length && (
-        <MenuGroup>
-          {herUrgent.map((t) => (
-            <TodoRow key={t.label} {...t} />
-          ))}
-        </MenuGroup>
-      )}
-      {joined && <TodayDemands />}
-      {remindersBlock}
-      {momentBlock}
-      {joined && workflowBlock}
-      {joined && (
-        <Section title="Your asks & to-dos" action={{ label: "See all", onPress: () => router.push(R.approvals) }}>
-          {herAsks.length || herRest.length ? (
-            <MenuGroup>
-              {[...herAsks, ...herRest].map((t) => (
-                <TodoRow key={t.label} {...t} />
-              ))}
-            </MenuGroup>
-          ) : (
-            <Hint>{"Nothing waiting on " + his + ", and nothing waiting on you."}</Hint>
-          )}
-        </Section>
-      )}
-    </>
-  );
-  const arcadeBody = (
-    <>
-      <Section title="Arcade board">
+  const arcade = bm.profile?.ui_mode === "arcade";
+  const accountability = joined ? <MenuGroup>
+    <NavigationRow title="Accountability" subtitle="Progress, tasks, skips, penance, rewards and points for both of you" icon="ClipboardCheck" onPress={() => router.push(R.accountability)} />
+    <NavigationRow title="For Him" subtitle="His tasks, rewards and points" icon="Gift" onPress={() => router.push(R.favours)} />
+  </MenuGroup> : null;
+  const asksWidget = joined ? <Section title="Your asks & to-dos" action={{ label: "See all", onPress: () => router.push(R.approvals) }}>
+    {herAsks.length || herRest.length ? <MenuGroup>{[...herAsks, ...herRest].map(t => <TodoRow key={t.label} {...t} />)}</MenuGroup> : <Hint>{"Nothing waiting on " + his + ", and nothing waiting on you."}</Hint>}
+  </Section> : null;
+  const arcadeBoard = <><Section title="Arcade board">
         <View className="rounded-3xl border border-primary/30 bg-card p-4 gap-3">
           <Eyebrow>YOUR PROGRESS</Eyebrow>
           <View className="flex-row items-end justify-between gap-3">
@@ -533,9 +488,7 @@ export function HomeScreen() {
               <Text className="text-caption text-muted-foreground">active tasks</Text>
             </View>
           </View>
-          <View className="h-2 overflow-hidden rounded-full bg-muted">
-            <View className="h-full rounded-full bg-primary" style={{ width: `${(toDo.length + toServe.length) ? Math.min(100, Math.max(8, (toDo.length / (toDo.length + toServe.length)) * 100)) : 0}%` as `${number}%` }} />
-          </View>
+          <Hint>See real completion and skip rates in Accountability.</Hint>
           <Hint>Every task, reward and point still comes from your shared Brazen account.</Hint>
         </View>
       </Section>
@@ -550,23 +503,35 @@ export function HomeScreen() {
             { icon: "Users", label: "Play together", href: R.dateNight },
           ]}
         />
-      </Section>
-      {joined && needsBlock}
-      {joined && <HerLatest />}
-      {joined && <FocusPin />}
-      {joined && <HerFocusPin compact />}
-      {joined && <TodayDemands />}
-      {joined && workflowBlock}
-      {momentBlock}
-      {remindersBlock}
-      {joined && (
-        <Section title="Quest log" action={{ label: "Open diary", onPress: () => router.push(R.history) }}>
-          <Hint>Completed tasks, rewards, points and shared moments are recorded in your existing Diary and system history.</Hint>
-        </Section>
-      )}
-    </>
-  );
-  const body = bm.profile?.ui_mode === "arcade" ? arcadeBody : originalBody;
+      </Section></>;
+  const common = [
+    { id: "accountability", title: "Accountability & For Him", content: accountability },
+    { id: "focus", title: "Focus", content: joined ? <><FocusPin /><HerFocusPin compact={husband || arcade} /></> : null },
+    { id: "demands", title: "Today's demands", content: joined ? <TodayDemands /> : null },
+    { id: "moment", title: "In the moment", content: momentBlock },
+    { id: "together", title: "Start something together", content: joined ? workflowBlock : null },
+    { id: "reminders", title: "Reminders", content: remindersBlock },
+  ];
+  const husbandWidgets = [
+    { id: "needs", title: "Needs you", content: joined ? needsBlock : null },
+    { id: "latest", title: "Latest updates", content: joined ? <HerLatest /> : null },
+    { id: "ai", title: "AI companion", content: <View className="flex-row"><LinkTile icon={bot.icon} title={"Talk to " + bot.name} caption="Open the chat" onPress={() => router.push(R.host)} /></View> },
+    { id: "mood", title: "Set the mood", content: setMoodBlock },
+  ];
+  const wifeWidgets = [
+    { id: "urgent", title: "Urgent items", content: joined && herUrgent.length ? <MenuGroup>{herUrgent.map(t => <TodoRow key={t.label} {...t} />)}</MenuGroup> : null },
+    { id: "asks", title: "Your asks & to-dos", content: asksWidget },
+  ];
+  const widgets = [
+    ...(arcade ? [{ id: "arcade", title: "Arcade board", content: arcadeBoard }] : []),
+    ...common.slice(0,1),
+    ...(husband || arcade ? husbandWidgets : wifeWidgets),
+    ...common.slice(1),
+  ];
+  const body = <>
+    {!joined && husband && <PartnerCode />}
+    <LairWidgets scope={(myId ?? "guest") + "." + (arcade ? "arcade" : "original")} widgets={widgets} forceVisible={section === "moment" ? "moment" : undefined} />
+  </>;
   return (
     <Page scrollRef={scroll}>
       <View className="flex-row items-center justify-between gap-3">

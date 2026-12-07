@@ -666,6 +666,11 @@ export function Heading({
 }
 type MenuWidget = { id: string; title: string; icon: IconName; href: Href };
 const MENU_WIDGETS: MenuWidget[] = [
+  { id: "accountability", title: "Accountability", icon: "ClipboardCheck", href: R.accountability },
+  { id: "for-him", title: "For Him", icon: "Gift", href: R.favours },
+  { id: "family", title: "Family planning", icon: "HeartHandshake", href: R.familyPlanning },
+  { id: "profile", title: "My profile", icon: "Heart", href: R.profile },
+  { id: "stranger", title: "Stranger chat", icon: "VenetianMask", href: R.strangerChat },
   { id: "live", title: "Live", icon: "Radio", href: R.live },
   { id: "circle", title: "The Circle", icon: "Orbit", href: R.positions },
   { id: "penance", title: "Penance", icon: "Gavel", href: R.punishments },
@@ -680,7 +685,7 @@ const MENU_WIDGETS: MenuWidget[] = [
   { id: "settings", title: "Settings", icon: "SlidersHorizontal", href: R.preferences },
 ];
 const LEGACY_DEFAULT_WIDGETS = ["live", "circle", "penance", "diary"];
-const DEFAULT_WIDGETS = ["live", "circle", "inbox", "date"];
+const DEFAULT_WIDGETS = ["accountability", "live", "circle", "inbox", "date"];
 function WidgetDock() {
   const bm = useBM();
   const uid = bm.session?.user.id;
@@ -691,6 +696,8 @@ function WidgetDock() {
   useEffect(() => {
     let alive = true;
     setReady(false);
+    setSelected([...DEFAULT_WIDGETS]);
+    setEditing(false);
     if (!key) return () => { alive = false; };
     void (async () => {
       try {
@@ -707,7 +714,7 @@ function WidgetDock() {
             const wasPreviousDefault =
               valid.length === LEGACY_DEFAULT_WIDGETS.length &&
               valid.every((id, index) => id === LEGACY_DEFAULT_WIDGETS[index]);
-            setSelected(wasPreviousDefault ? [...DEFAULT_WIDGETS] : valid);
+            setSelected(wasPreviousDefault ? [...DEFAULT_WIDGETS] : [...new Set(valid)]);
           }
         }
       } catch {
@@ -724,7 +731,7 @@ function WidgetDock() {
     const raw = JSON.stringify(next);
     try {
       if (Platform.OS === "web") globalThis.localStorage?.setItem(key, raw);
-      else void SecureStore.setItemAsync(key, raw);
+      else void SecureStore.setItemAsync(key, raw).catch(() => undefined);
     } catch {
       // Keep the layout usable for this session if device storage is unavailable.
     }
@@ -810,6 +817,7 @@ export function Page({
   scrollRef?: React.Ref<ScrollView>;
 }) {
   const inner = !useIsRoot();
+  const pathname = usePathname();
   return (
     <SafeAreaView edges={["top", "left", "right"]} className="flex-1 bg-background">
       <Glow />
@@ -827,7 +835,7 @@ export function Page({
             (inner ? "pt-3" : "pt-6") + " px-5 pb-12 gap-5 w-full max-w-2xl self-center"
           }
         >
-          <WidgetDock />
+          {pathname === R.home && <WidgetDock />}
           {children}
         </ScrollView>
       </KeyboardAvoidingView>

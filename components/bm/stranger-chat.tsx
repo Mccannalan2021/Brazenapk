@@ -33,6 +33,11 @@ import {
 /** A message on its way: shown at once, dimmed, until the server has it. */
 type Pending = StrangerMessage & { failed?: boolean };
 const SCENES = [
+  { id: "coffee", label: "Coffee shop", opener: "I ordered a coffee, but I think your smile is going to keep me awake." },
+  { id: "train", label: "Night train", opener: "If you could get off at any station and start a new adventure, where would we go?" },
+  { id: "market", label: "Night market", opener: "We have one hour and no plan. Show me your favourite corner of this place." },
+  { id: "wedding", label: "Wedding guest", opener: "Do you know the couple, or are you here purely for the cake?" },
+  { id: "museum", label: "Museum after hours", opener: "You look like someone with a very interesting story. May I hear it?" },
   { id: "hotel", label: "Hotel bar", opener: "I was beginning to think this seat was taken. Mind if I join you?" },
   { id: "gallery", label: "Art gallery", opener: "You have been studying that painting for ages. What do you see that everyone else is missing?" },
   { id: "bookshop", label: "Bookshop", opener: "We keep reaching for the same book. I think the universe is trying to introduce us." },
@@ -59,7 +64,7 @@ export function StrangerChatScreen() {
   const [picked, setPicked] = useState<string | null>(null);
   const [scene, setScene] = useState(SCENES[0].id);
   const [flirtLevel, setFlirtLevel] = useState(2);
-  const [showScene, setShowScene] = useState(true);
+  const [showScene, setShowScene] = useState(false);
   const list = useRef<FlatList<StrangerMessage | Pending>>(null);
 
   const uid = bm.session?.user.id ?? null;
@@ -204,12 +209,13 @@ export function StrangerChatScreen() {
                     <View className="flex-row flex-wrap gap-2">
                       {SCENES.map((s) => <Pressable key={s.id} onPress={() => setScene(s.id)} className={"rounded-full px-3 py-2 " + (scene === s.id ? "bg-primary" : "bg-muted")}><Text>{s.label}</Text></Pressable>)}
                     </View>
+                    <Action secondary label="Surprise me with a scene" onPress={() => setScene(SCENES.filter(s => s.id !== scene)[Math.floor(Math.random() * (SCENES.length - 1))].id)} />
                     <Text className="text-caption text-muted-foreground">Flirtiness</Text>
                     <View className="flex-row gap-2">
                       {["Subtle", "Playful", "Bold", "Very bold"].map((label, i) => <Pressable key={label} onPress={() => setFlirtLevel(i)} className={"flex-1 items-center rounded-xl py-2 " + (flirtLevel === i ? "bg-primary" : "bg-muted")}><Text className="text-xs">{label}</Text></Pressable>)}
                     </View>
                     <Text className="text-body leading-6">{SCENES.find((s) => s.id === scene)?.opener}</Text>
-                    <Action label="Send this opening line" icon="Sparkles" secondary onPress={() => void send(SCENES.find((s) => s.id === scene)!.opener + (flirtLevel >= 2 ? " I have a feeling this conversation could get interesting." : ""))} />
+                    <Action label="Use this opening line" icon="Sparkles" secondary onPress={() => { setDraft(SCENES.find(s => s.id === scene)!.opener + (["", " Tell me something unexpected.", " I have a feeling this conversation could get interesting.", " I would love to steal another moment of your evening."][flirtLevel] ?? "")); setShowScene(false); }} />
                     <Hint>Private role-play with your linked partner only. Either of you can pass on a scene or leave the game at any time.</Hint>
                   </>
                 ) : null}
