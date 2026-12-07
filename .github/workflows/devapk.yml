@@ -16,12 +16,26 @@ jobs:
     name: Build installable Brazen Dev APK locally
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    env:
+      PREVIEW_SUPABASE_URL: ${{ secrets.PREVIEW_SUPABASE_URL || secrets.EXPO_PUBLIC_SUPABASE_URL }}
+      PREVIEW_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.PREVIEW_SUPABASE_PUBLISHABLE_KEY || secrets.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
     steps:
       - name: Check out App branch
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: App
           persist-credentials: false
+
+      - name: Validate development backend
+        shell: bash
+        run: |
+          [[ -n "$PREVIEW_SUPABASE_PUBLISHABLE_KEY" ]] || { echo "::error::Missing preview Supabase publishable key."; exit 1; }
+          [[ "${PREVIEW_SUPABASE_URL%/}" == "https://ponctxvihhgtkxeyczcu.supabase.co" ]] || { echo "::error::Development APK must use the verified preview Supabase project."; exit 1; }
+          curl --fail --silent --show-error \
+            -H "apikey: $PREVIEW_SUPABASE_PUBLISHABLE_KEY" \
+            "$PREVIEW_SUPABASE_URL/auth/v1/settings" -o /dev/null
+          echo "EXPO_PUBLIC_SUPABASE_URL=${PREVIEW_SUPABASE_URL%/}" >> "$GITHUB_ENV"
+          echo "EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY=$PREVIEW_SUPABASE_PUBLISHABLE_KEY" >> "$GITHUB_ENV"
 
       - name: Set up Node
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
@@ -45,6 +59,9 @@ jobs:
 
       - name: Install dependencies
         run: yarn install --no-immutable
+
+      - name: Regression tests
+        run: yarn test:regression
 
       - name: TypeScript check
         run: yarn typecheck
