@@ -3,7 +3,7 @@ name: Brazen Dev APK
 on:
   push:
     branches:
-      - feature/couple-workflow-redesign
+      - App
     paths:
       - "app.config.js"
       - "eas.json"
@@ -21,8 +21,11 @@ jobs:
     name: Build installable Brazen Dev APK
     runs-on: ubuntu-latest
     steps:
-      - name: Check out upgrade branch
+      - name: Check out App branch
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: App
+          persist-credentials: false
 
       - name: Set up Node
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
