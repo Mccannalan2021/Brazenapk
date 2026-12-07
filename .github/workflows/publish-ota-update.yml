@@ -4,7 +4,7 @@ on:
   push:
     branches:
       - App
-    # Routine app changes publish to preview only. Production requires an explicit dispatch.
+    # Routine app changes publish to preview and devapk. Production requires an explicit dispatch.
     paths-ignore:
       - '**/*.md'
       - 'docs/**'
@@ -19,7 +19,7 @@ on:
   workflow_dispatch:
     inputs:
       channel:
-        description: Which Android update channel should receive this release
+        description: Preview updates both preview and devapk; production requires explicit dispatch
         required: true
         type: choice
         options:
@@ -143,3 +143,10 @@ jobs:
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         run: eas update --platform android --channel "$OTA_CHANNEL" --environment "$OTA_CHANNEL" --message "$OTA_MESSAGE" --non-interactive
+
+      - name: Publish development APK OTA update
+        if: ${{ matrix.channel == 'preview' }}
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          APP_VARIANT: devapk
+        run: eas update --platform android --channel devapk --environment preview --message "$OTA_MESSAGE" --non-interactive

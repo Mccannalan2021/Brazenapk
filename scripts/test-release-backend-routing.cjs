@@ -7,6 +7,8 @@ const read = file => fs.readFileSync(path.join(root, file), "utf8");
 const release = read(".github/workflows/android-release.yml");
 const ota = read(".github/workflows/publish-ota-update.yml");
 const apk = read(".github/workflows/android-apk.yml");
+const dev = read(".github/workflows/devapk.yml");
+const eas = JSON.parse(read("eas.json"));
 
 const previewUrl = "https://ponctxvihhgtkxeyczcu.supabase.co";
 const productionUrl = "https://qpvtzwxqogklwpdkwknc.supabase.co";
@@ -24,6 +26,22 @@ assert.ok(ota.includes(productionUrl), "production OTA must pin the production S
 assert.ok(ota.includes(previewUrl), "preview OTA must pin the development Supabase project");
 assert.match(ota, /matrix\.channel == 'production'/);
 assert.match(ota, /PRODUCTION_BACKEND_RELEASE_READY/);
+
+// Development APKs have a distinct update channel but share the preview backend.
+assert.equal(eas.build.devapk.channel, "devapk");
+assert.equal(eas.build.devapk.environment, "preview");
+assert.equal(eas.build.devapk.env.APP_VARIANT, "devapk");
+assert.match(ota, /name: Publish development APK OTA update\s+if: \$\{\{ matrix\.channel == 'preview' \}\}\s+env:[\s\S]*?APP_VARIANT: devapk\s+run: eas update --platform android --channel devapk --environment preview/);
+assert.match(ota, /github\.event_name == 'push' && fromJSON\('\["preview"\]'\)/);
+assert.ok(!ota.includes("--environment devapk"), "development OTA must not invent an EAS environment");
+
+// Native builds must never be automatically dispatched.
+for (const workflow of [release, apk, dev]) {
+  assert.match(workflow, /workflow_dispatch:/);
+  assert.doesNotMatch(workflow, /^\s{2}(?:push|pull_request|schedule|workflow_run):/m);
+}
+assert.match(dev, /inputs\.confirm_build == true/);
+assert.match(release, /inputs\.confirm_build == true/);
 
 // Public beta APK must never target production.
 assert.ok(apk.includes(previewUrl), "Android beta APK must pin the development Supabase project");
