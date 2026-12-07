@@ -46,6 +46,9 @@ jobs:
       - name: Regression tests
         run: yarn test:regression
 
+      - name: Release backend routing tests
+        run: node scripts/test-release-backend-routing.cjs
+
       - name: TypeScript
         run: yarn typecheck
 
