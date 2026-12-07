@@ -38,6 +38,8 @@ jobs:
       BUILD_PROFILE: ${{ inputs.profile || 'preview' }}
       PREVIEW_SUPABASE_URL: ${{ secrets.PREVIEW_SUPABASE_URL || secrets.EXPO_PUBLIC_SUPABASE_URL }}
       PREVIEW_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.PREVIEW_SUPABASE_PUBLISHABLE_KEY || secrets.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
+      PRODUCTION_SUPABASE_URL: ${{ secrets.PRODUCTION_SUPABASE_URL }}
+      PRODUCTION_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.PRODUCTION_SUPABASE_PUBLISHABLE_KEY }}
     steps:
       - name: Check out App branch
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -55,17 +57,29 @@ jobs:
             exit 1
           fi
 
-      - name: Validate shared Supabase environment
+      - name: Select and validate build backend
         shell: bash
         run: |
-          for name in PREVIEW_SUPABASE_URL PREVIEW_SUPABASE_PUBLISHABLE_KEY; do
-            if [[ -z "${!name}" ]]; then
-              echo "::error::Missing shared Supabase credential: $name"
+          if [[ "$BUILD_PROFILE" == "production" ]]; then
+            [[ -n "$PRODUCTION_SUPABASE_URL" ]] || { echo "::error::Missing PRODUCTION_SUPABASE_URL. Production Android builds are blocked until a production backend is configured."; exit 1; }
+            [[ -n "$PRODUCTION_SUPABASE_PUBLISHABLE_KEY" ]] || { echo "::error::Missing PRODUCTION_SUPABASE_PUBLISHABLE_KEY."; exit 1; }
+            [[ -n "$PREVIEW_SUPABASE_URL" ]] || { echo "::error::Missing preview Supabase URL."; exit 1; }
+            [[ -n "$PREVIEW_SUPABASE_PUBLISHABLE_KEY" ]] || { echo "::error::Missing preview Supabase publishable key."; exit 1; }
+            if [[ "$PRODUCTION_SUPABASE_URL" == "$PREVIEW_SUPABASE_URL" ]]; then
+              echo "::error::Production and preview Supabase URLs must be different."
               exit 1
             fi
-          done
-          echo "EXPO_PUBLIC_SUPABASE_URL=$PREVIEW_SUPABASE_URL" >> "$GITHUB_ENV"
-          echo "EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY=$PREVIEW_SUPABASE_PUBLISHABLE_KEY" >> "$GITHUB_ENV"
+            echo "EXPO_PUBLIC_SUPABASE_URL=$PRODUCTION_SUPABASE_URL" >> "$GITHUB_ENV"
+            echo "EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY=$PRODUCTION_SUPABASE_PUBLISHABLE_KEY" >> "$GITHUB_ENV"
+          elif [[ "$BUILD_PROFILE" == "preview" ]]; then
+            [[ -n "$PREVIEW_SUPABASE_URL" ]] || { echo "::error::Missing preview Supabase URL."; exit 1; }
+            [[ -n "$PREVIEW_SUPABASE_PUBLISHABLE_KEY" ]] || { echo "::error::Missing preview Supabase publishable key."; exit 1; }
+            echo "EXPO_PUBLIC_SUPABASE_URL=$PREVIEW_SUPABASE_URL" >> "$GITHUB_ENV"
+            echo "EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY=$PREVIEW_SUPABASE_PUBLISHABLE_KEY" >> "$GITHUB_ENV"
+          else
+            echo "::error::Unsupported Android build profile: $BUILD_PROFILE"
+            exit 1
+          fi
 
       - name: Set up Node.js
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
