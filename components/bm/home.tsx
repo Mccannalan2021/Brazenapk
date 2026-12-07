@@ -603,6 +603,7 @@ export function HomeScreen() {
       />
       {joined && <PartnerLastActive />}
       {myId && <UpdateNotice key={myId} uid={myId} />}
+      {joined && <MenuGroup><NavigationRow icon="Search" title="App centre" subtitle="Search, pending actions and app health" onPress={() => router.push(R.appCentre)} /></MenuGroup>}
       <ErrorBox message={bm.error || (ready ? d.error : "")} />
       {/* Nothing below may show a zero or an empty list before the server has answered. */}
       {!ready ? (

@@ -1,0 +1,96 @@
+import React, { useMemo, useState } from "react";
+import { View } from "react-native";
+import { router } from "expo-router";
+import * as Updates from "expo-updates";
+import * as Application from "expo-application";
+import { useQueryClient } from "@tanstack/react-query";
+import { useBM } from "~/lib/bm/provider";
+import { useData } from "~/lib/bm/data";
+import { useNeedsYou } from "~/lib/bm/approvals";
+import { R, pathTo, isAppLink, type RoutePath } from "~/lib/bm/routes";
+import { journalData } from "~/lib/bm/journal";
+import { searchEntries, type SearchEntry } from "~/lib/bm/app-centre";
+import { snapshot } from "~/lib/bm/diagnostics";
+import { recentPerformance, type PerformanceSample } from "~/lib/bm/performance";
+import { Action, Card, Choice, ErrorBox, Field, Heading, Hint, Loading, MenuGroup, NavigationRow, Page, Section, Text, useAction } from "./ui";
+const sections = ["Activity","Search","Health"];
+export function AppCentre() {
+  const bm = useBM();
+  const scope = JSON.stringify([bm.session?.user.id,bm.relationship?.relationship_id]);
+  return <ScopedCentre key={scope} />;
+}
+function ScopedCentre() {
+  const [tab,setTab]=useState("Activity");
+  return <Page>
+    <Heading title="App centre" subtitle="Your pending actions, search and device health in one place." />
+    <Choice label="Show" choices={sections} value={tab} onChange={setTab} />
+    {tab==="Activity"?<Activity />:tab==="Search"?<Search />:<Health />}
+  </Page>;
+}
+function Activity() {
+  const n=useNeedsYou();
+  const d=useData("unread");
+  return <>
+    <MenuGroup>
+      <NavigationRow icon="Bell" title="Inbox" subtitle={d.ready&&!d.error?d.unread.length+" unread":"Open your inbox"} onPress={()=>router.push(R.notifications)} />
+      <NavigationRow icon="ClipboardCheck" title="Needs you" subtitle={n.loaded&&!n.error?n.total+" awaiting your action":"Open approvals"} onPress={()=>router.push(R.approvals)} />
+      <NavigationRow icon="ListTodo" title="Good Boy Duties" subtitle="His duties, rewards and penance" onPress={()=>router.push(R.favours)} />
+      <NavigationRow icon="Gavel" title="Penance" subtitle="Review or respond to agreed requests" onPress={()=>router.push(R.punishments)} />
+      <NavigationRow icon="Gift" title="Rewards" onPress={()=>router.push(R.rewards)} />
+      <NavigationRow icon="BookHeart" title="History" onPress={()=>router.push(R.history)} />
+    </MenuGroup>
+    {!n.loaded||n.error?<Loading error={n.error} onRetry={n.retry}/>:<Section title="Awaiting your action">
+      {!n.total && <Hint>No outstanding items in the approvals list.</Hint>}
+      {n.sections.slice(0,8).map(s=><MenuGroup key={s.key}>{s.items.slice(0,5).map(item=><NavigationRow key={item.key} icon={s.icon} title={item.title} subtitle={item.sub} onPress={()=>router.push(item.href)} />)}</MenuGroup>)}
+      {n.total>0 && <Action secondary label="Open all approvals" onPress={()=>router.push(R.approvals)} />}
+    </Section>}
+  </>;
+}
+const shortcuts: [string,RoutePath][] = [["Good Boy Duties",R.favours],["Good Girl",R.habits],["Tasks",R.tasks],["Penance",R.punishments],["Rewards",R.rewards],["Love notes",R.notes],["Experiences",R.journal],["Calendar",R.calendar],["Preferences",R.preferences],["What's new",R.updates],["Accountability",R.accountability],["Photos",R.albums],["Reminders",R.reminders]];
+function Search() {
+  const [query,setQuery]=useState("");
+  const bm=useBM();
+  const d=useData("tasks","rewards","penance","records");
+  const rid=bm.relationship?.relationship_id;
+  const husband=bm.relationship?.members.find(m=>m.role==="husband")?.user_id;
+  const index=useMemo(()=>{
+    const items: SearchEntry[]=shortcuts.map(([title,path])=>({key:path,title,category:"Screen",path}));
+    if(!d.ready||d.error||!rid)return items;
+    for(const row of d.habits)if(row.relationship_id===rid&&row.active)items.push({key:"task:"+row.id,title:row.title,category:row.assigned_to===husband?"Good Boy Duties":"Task",path:row.assigned_to===husband?R.favours:pathTo(row.penance_title?R.habits:R.tasks,{item:row.id})});
+    for(const row of d.rewards)if(row.relationship_id===rid&&row.active)items.push({key:"reward:"+row.id,title:row.title,category:"Reward",path:R.rewards});
+    for(const row of d.punishments)if(row.relationship_id===rid&&row.active)items.push({key:"penance:"+row.id,title:row.title,category:"Penance",path:pathTo(R.punishments,{item:row.id})});
+    for(const row of d.loveNotes)if(row.relationship_id===rid)items.push({key:"note:"+row.id,title:row.title,category:"Love note",path:R.notes});
+    for(const row of d.notes)if(row.relationship_id===rid&&journalData(row.body)?.type==="experience")items.push({key:"experience:"+row.id,title:row.title,category:"Experience",path:R.journal});
+    return items;
+  },[rid,husband,d.ready,d.error,d.habits,d.rewards,d.punishments,d.loveNotes,d.notes]);
+  const found=useMemo(()=>searchEntries(index,query),[index,query]);
+  return <>
+    <Field label="Search names and titles" value={query} onChange={setQuery} maxLength={100} placeholder="Search your app…" />
+    <Hint>Search stays on this device and uses only the current relationship’s authorized records. Some results open their section rather than an individual card.</Hint>
+    {!d.ready||!!d.error?<Hint>Record search is not ready. Screen shortcuts remain available.</Hint>:null}
+    {!!d.error&&<Action secondary label="Retry records" onPress={()=>void d.retry()}/>}
+    {!!query.trim()&&<MenuGroup>{found.map(item=><NavigationRow key={item.key} icon="Search" title={item.title||"Untitled"} subtitle={item.category} onPress={()=>{if(isAppLink(item.path))router.push(item.path as RoutePath);}} />)}</MenuGroup>}
+    {!!query.trim()&&!found.length&&<Hint>No matching titles.</Hint>}
+    {found.length===30&&<Hint>Showing the first 30 matches. Refine your search.</Hint>}
+  </>;
+}
+type HealthData={online:boolean|null;recent:number;failed:number;timings:PerformanceSample[];queries:number;fetching:number;stale:number;at:string};
+function Health(){
+  const bm=useBM();
+  const qc=useQueryClient();
+  const a=useAction();
+  const [info,setInfo]=useState<HealthData|null>(null);
+  async function inspect(){
+    const d=await snapshot();
+    const uid=bm.session?.user.id,rid=bm.relationship?.relationship_id;
+    const queries=qc.getQueryCache().findAll({queryKey:["bm",uid,rid]});
+    setInfo({online:d.network.online,recent:d.recent.length,failed:d.recent.filter(x=>x.kind==="request").length,timings:recentPerformance(),queries:queries.length,fetching:queries.filter(q=>q.state.fetchStatus==="fetching").length,stale:queries.filter(q=>q.state.isInvalidated).length,at:new Date().toLocaleTimeString()});
+  }
+  return <>
+    <Card><Text className="text-h5">Installed update</Text><Text>Version: {Application.nativeApplicationVersion??"Unavailable"}</Text><Text>Runtime: {Updates.runtimeVersion??"Unavailable"}</Text><Text>Channel: {Updates.channel??"Unavailable"}</Text><Text>Source: {Updates.isEmbeddedLaunch?"APK":Updates.updateId?"OTA":"Unknown"}</Text><Action secondary label="Check for app updates" onPress={()=>router.push(R.updates)}/></Card>
+    <Card><Text className="text-h5">Device health</Text><Hint>Local snapshot only; no logs, message contents or credentials are sent. Counts cover the current app process, not just this session.</Hint><Action label={a.busy?"Checking…":"Inspect now"} disabled={a.busy} onPress={()=>void a.run(inspect)}/><ErrorBox message={a.error}/>
+    {info&&<><Hint>Measured at {info.at}</Hint><Text>Network: {info.online===null?"Unknown":info.online?"Connected":"Offline"}</Text><Text>Recent diagnostic entries: {info.recent} ({info.failed} request failures)</Text><Text>Scoped cached queries: {info.queries} · {info.fetching} fetching · {info.stale} invalidated</Text></>}
+    </Card>
+    {!!info&&<Card><Text className="text-h5">Measured performance</Text><Hint>Observed JavaScript/request durations, not native frame-rate or tap latency.</Hint>{!info.timings.length&&<Hint>No timings captured yet.</Hint>}{info.timings.slice(0,16).map(row=><View key={row.metric} className="gap-1"><Text className="text-caption">{row.metric}</Text><Text>{row.averageMs} ms average · {row.maxMs} ms max · {row.count} samples</Text></View>)}</Card>}
+  </>;
+}

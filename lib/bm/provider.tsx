@@ -9,6 +9,7 @@ import { WATCHED_TABLES, markDirty } from "./records";
 import type { SetName } from "./data";
 import { appInFront, pollDelay } from "./poll";
 import { lifeDraftStore } from "./life-draft-store";
+import { clearTextDrafts } from "./text-draft";
 import {
   accountKey,
   queryClient,
@@ -254,7 +255,10 @@ export function BMProvider({ children }: { children: React.ReactNode }) {
       if (!alive) return;
       const previousUser = userRef.current;
       const changed = previousUser !== next?.user.id;
-      if (previousUser && changed) void lifeDraftStore.clear().catch(() => undefined);
+      if (previousUser && changed) {
+        void lifeDraftStore.clear().catch(() => undefined);
+        void clearTextDrafts().catch(() => undefined);
+      }
       userRef.current = next?.user.id || null;
       setSession(next);
       if (changed) {

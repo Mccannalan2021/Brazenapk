@@ -79,3 +79,5 @@ The Supabase Backend repo's `docs/rebuild/` (README, REPORT, mobile-handoff, `co
 
 ## Personal layout and accountability
 Read `docs/plans/wife-experience-accountability-widgets.md` for the implementation contract and verification checklist. Optional Lair sections and shortcut widgets are cosmetic per-account preferences; never use visibility settings as authorization. Use existing backend data and preserve independent consent, safety access and history.
+
+- **App centre:** `/app-centre` (Home) includes approvals shortcuts, ephemeral authorized title search and aggregate local device health. No raw error logs or sensitive message bodies in search/health. Text draft controls are explicit, scoped to account/relationship, encrypted native or web memory; only title and text are saved, not schedules, consent or attachments. Do not silently send drafts or retry irreversible actions. Compact dashboard settings are cosmetic.

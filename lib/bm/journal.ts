@@ -53,6 +53,7 @@ export async function saveJournal(
   title: string,
   data: JournalData,
   id?: string,
+  newId?: string,
 ) {
   const clean = { ...data };
   if (clean.type === "experience" && !clean.photo) delete clean.photo;
@@ -60,6 +61,6 @@ export async function saveJournal(
   if (!name) throw new Error("Give this experience a name first.");
   // Only the author edits (the server refuses anyone else).
   if (id) await updateNote(id, name, clean);
-  else await insertNote(relationshipId, userId, randomUUID(), name, clean);
+  else await insertNote(relationshipId, userId, newId ?? randomUUID(), name, clean);
 }
 export type Note = Tables<"bm_notes">;

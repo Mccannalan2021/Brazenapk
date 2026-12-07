@@ -159,3 +159,26 @@ assert.equal(noteExports.notesOfType(separate, "wanted", x => x).length, 0);
 const providerSource = fs.readFileSync("lib/bm/provider.tsx", "utf8");
 assert.match(providerSource, /const sets = new Set<string>\(pending\)/);
 assert.match(providerSource, /q\.queryKey\[0\] === "bm" && q\.queryKey\[1\] === uid && q\.queryKey\[2\] === rid/);
+
+// Stability 2.0: private title search, explicit local drafts, scoped saves, compact widgets and photo retry IDs.
+const centre=fs.readFileSync("components/bm/app-centre.tsx","utf8");
+assert.match(centre,/row\.relationship_id===rid/);
+assert.match(centre,/searchEntries\(index,query\)/);
+assert.doesNotMatch(centre,/d\.recent\.map/);
+const drafts=fs.readFileSync("lib/bm/text-draft.ts","utf8");
+assert.match(drafts,/v\.uid===uid&&v\.rid===rid/);
+assert.match(drafts,/Platform\.OS==="web"/);
+assert.match(providerSource,/clearTextDrafts\(\)/);
+assert.match(fs.readFileSync("components/bm/editor-parts.tsx","utf8"),/void invalidate\(\.\.\.affected\[kind\]\)/);
+assert.match(fs.readFileSync("components/bm/journal.tsx","utf8"),/void invalidate\("records","activity","notifications","unread"\)/);
+assert.match(fs.readFileSync("components/bm/lair-widgets.tsx","utf8"),/current\.compact\.includes\(id\)/);
+const upload=fs.readFileSync("components/bm/alert-photo.tsx","utf8");
+assert.match(upload,/uploadPhoto\(rid,uid,photo,entry\.id\)/);
+assert.match(upload,/entry\.pending/);
+assert.match(upload,/focused\.current&&ticket===generation\.current/);
+const search={};
+vm.runInNewContext(ts.transpileModule(fs.readFileSync("lib/bm/app-centre.ts","utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{exports:search});
+const items=[{key:"1",title:"Clean kitchen",category:"Task",path:"/tasks"},{key:"2",title:"Clean car",category:"Task",path:"/tasks"}];
+assert.equal(search.searchEntries(items,"KITCHEN task").length,1);
+assert.equal(search.searchEntries(items,"").length,0);
+assert.equal(search.searchEntries(items,"clean",1).length,1);

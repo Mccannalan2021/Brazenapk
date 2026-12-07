@@ -71,3 +71,6 @@ For the separate `devapk` EAS profile, set the EAS Preview file variable `BRAZEN
 - [Data inventory and release verification checklist](docs/data-inventory.md)
 
 These are engineering review documents, not a legal compliance certification. Complete the publication checklist and obtain legal review before publishing the policy.
+
+### Stability & Performance 2.0
+App centre on Home includes pending approvals, local authorized title search and aggregate diagnostic measurements. Dashboard widgets can collapse; optional local text drafts and scoped editor refreshes reduce interrupted-work and loading friction. Native Firebase changes still require a separately approved APK.

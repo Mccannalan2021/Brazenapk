@@ -1,4 +1,7 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
+import { randomUUID } from "expo-crypto";
+import { TextDraftControls } from "./text-draft";
+import { clearTextDraft } from "~/lib/bm/text-draft";
 import { useData } from "~/lib/bm/data";
 import { assertResult, supabase } from "~/lib/bm/client";
 import { markDirty } from "~/lib/bm/records";
@@ -13,23 +16,21 @@ export function NoteEditor() {
   const [title, setTitle] = useState(item?.title || "");
   const [description, setDescription] = useState(item?.body || "");
   const allowed = !item || item.author_id === uid;
+  const newId=useRef(randomUUID());
   async function save() {
     const { relationship, uid: author, editId, clean } = begin(allowed, !!item, title);
     if (!description.trim()) throw new Error("A blank love note? Write something.");
     const value = { title: clean, body: description.trim() };
-    assertResult(
-      editId
-        ? await supabase.from("bm_notes").update(value).eq("id", editId).select().single()
-        : await supabase
-            .from("bm_notes")
-            .insert({
-              ...value,
-              relationship_id: relationship.relationship_id,
-              author_id: author,
-            })
-            .select()
-            .single(),
-    );
+    if(editId) assertResult(await supabase.from("bm_notes").update(value).eq("id",editId).select().single());
+    else {
+      const intended={...value,id:newId.current,relationship_id:relationship.relationship_id,author_id:author};
+      const result=await supabase.from("bm_notes").insert(intended).select().single();
+      if(result.error?.code==="23505"){
+        const existing=assertResult(await supabase.from("bm_notes").select("*").eq("id",intended.id).eq("relationship_id",intended.relationship_id).eq("author_id",author).maybeSingle());
+        if(!existing||existing.title!==value.title||existing.body!==value.body)throw new Error("This note may already have saved. Reopen it before changing the text.");
+      }else assertResult(result);
+      await clearTextDraft("note",author,relationship.relationship_id).catch(()=>undefined);
+    }
     markDirty("bm_notes");
     await finish("");
   }
@@ -50,6 +51,7 @@ export function NoteEditor() {
         onDescription={setDescription}
         descriptionLabel="Your note"
       />
+      {!id&&<TextDraftControls kind="note" title={title} detail={description} disabled={a.busy} onRestore={draft=>{setTitle(draft.title);setDescription(draft.detail);}}/>}
     </EditorShell>
   );
 }

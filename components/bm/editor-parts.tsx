@@ -20,6 +20,7 @@ import { useBM, memberName } from "~/lib/bm/provider";
 import { wifeTitle } from "~/lib/bm/titles";
 import type { HouseSettings } from "~/lib/bm/house";
 import { R, RoutePath } from "~/lib/bm/routes";
+import { useInvalidate, type SetName } from "~/lib/bm/data";
 
 export type EditorKind = "habit" | "reward" | "punishment" | "note";
 export const EDITOR_KINDS: EditorKind[] = ["habit", "reward", "punishment", "note"];
@@ -88,6 +89,7 @@ export function useEditor(kind: EditorKind) {
   const params = useLocalSearchParams<{ kind: string; id?: string; prefill?: string }>();
   const bm = useBM();
   const a = useAction();
+  const invalidate=useInvalidate();
   // From the library (contract B8): fields to open a new item with; nothing saves until Save.
   const prefill = useMemo(() => {
     if (params.id || !params.prefill) return {} as Record<string, unknown>;
@@ -121,7 +123,13 @@ export function useEditor(kind: EditorKind) {
   async function finish(savedId: string, extras?: () => Promise<void>) {
     if (savedId && !params.id) created.current = savedId;
     if (extras) await extras();
-    void bm.refresh();
+    const affected: Record<EditorKind,SetName[]> = {
+      habit:["tasks","needs","records","activity","notifications","unread"],
+      reward:["rewards","rewardStatus","records","needs","activity","notifications","unread"],
+      punishment:["penance","records","needs","activity","notifications","unread"],
+      note:["records","activity","notifications","unread"],
+    };
+    void invalidate(...affected[kind]);
     router.replace(AFTER_SAVE[kind]);
   }
 

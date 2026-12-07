@@ -2,6 +2,8 @@ import React, { useCallback, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
 import { Image } from "expo-image";
 import { useFocusEffect } from "expo-router";
+import { randomUUID } from "expo-crypto";
+import { useBM } from "~/lib/bm/provider";
 import { ErrorBox, Hint, SmallButton, useAction } from "./ui";
 import { alertPhotoUrl, validAlertPhotoPath } from "~/lib/bm/alert-proof";
 import { type Photo, uploadPhoto } from "~/lib/bm/photos";
@@ -25,8 +27,17 @@ export function AlertPhotoViewer({
   /** Private bucket holding the photo; defaults to alert proof. */
   bucket?: string;
 }) {
+  const bm=useBM();
+  const uid=bm.session?.user.id;
+  const rid=bm.relationship?.relationship_id;
+  if(!uid||rid!==relationshipId||!validAlertPhotoPath(path,relationshipId,authorId,alertId))return null;
+  return <ScopedAlertPhoto key={JSON.stringify([uid,rid,path,bucket])} path={path} relationshipId={relationshipId} authorId={authorId} alertId={alertId} bucket={bucket}/>;
+}
+function ScopedAlertPhoto({path,relationshipId,authorId,alertId,bucket}:{path:string;relationshipId:string;authorId:string;alertId:string;bucket?:string}){
   const { theme } = useTheme();
   const [url, setUrl] = useState("");
+  const generation=useRef(0);
+  const focused=useRef(false);
   const [hidden, setHidden] = useState(false);
   const [drawn, setDrawn] = useState(false);
   const a = useAction();
@@ -35,14 +46,17 @@ export function AlertPhotoViewer({
     void a.run(async () => {
       if (!validAlertPhotoPath(path, relationshipId, authorId, alertId))
         throw new Error("This photo’s reference is invalid.");
-      setUrl(await alertPhotoUrl(path, bucket));
+      const ticket=++generation.current;
+      const next=await alertPhotoUrl(path,bucket);
+      if(focused.current&&ticket===generation.current)setUrl(next);
     });
   }, [path, relationshipId, authorId, alertId, bucket]);
   // Fresh link each time the screen comes into view; drop it when leaving (links expire).
   useFocusEffect(
     useCallback(() => {
+      focused.current=true;
       if (!hidden) load();
-      return () => setUrl("");
+      return () => {focused.current=false;generation.current++;setUrl("");};
     }, [hidden, load]),
   );
   if (hidden)
@@ -61,6 +75,7 @@ export function AlertPhotoViewer({
             style={StyleSheet.absoluteFill}
             contentFit="contain"
             cachePolicy="none"
+            allowDownscaling
             accessibilityLabel="Photo proof"
             onLoad={() => setDrawn(true)}
             onError={() => {
@@ -130,17 +145,21 @@ export function PhotoField({
  * throws: a failed upload returns `failed` so the form can still save without the photo.
  */
 export function usePhotoUpload() {
-  const last = useRef<{ photo: Photo; path: string } | null>(null);
+  const last = useRef<{ photo: Photo; rid:string; uid:string; id:string; path: string|null; pending?:Promise<{path:string|null;failed:boolean}> } | null>(null);
   return useCallback(
     async (rid: string, uid: string, photo: Photo): Promise<{ path: string | null; failed: boolean }> => {
-      if (last.current?.photo === photo) return { path: last.current.path, failed: false };
-      try {
-        const path = await uploadPhoto(rid, uid, photo);
-        last.current = { photo, path };
-        return { path, failed: false };
-      } catch {
-        return { path: null, failed: true };
-      }
+      // Same file and scope use the same immutable upload path, including a lost response.
+      if(last.current?.photo!==photo||last.current.rid!==rid||last.current.uid!==uid)
+        last.current={photo,rid,uid,id:randomUUID(),path:null};
+      const entry=last.current;
+      if(entry.path)return {path:entry.path,failed:false};
+      if(entry.pending)return entry.pending;
+      const work=uploadPhoto(rid,uid,photo,entry.id).then(path=>{
+        entry.path=path;
+        return {path,failed:false};
+      }).catch(()=>({path:null,failed:true})).finally(()=>{entry.pending=undefined;});
+      entry.pending=work;
+      return work;
     },
     [],
   );

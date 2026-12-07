@@ -2,6 +2,8 @@ import React, { useState } from "react";
 import { useData } from "~/lib/bm/data";
 import { Choice, Field, Hint, Text, Toggle } from "./ui";
 import { View } from "react-native";
+import { TextDraftControls } from "./text-draft";
+import { clearTextDraft } from "~/lib/bm/text-draft";
 import { TIERS, tierLabel } from "~/lib/bm/demands";
 import type { Idea } from "./ideas";
 import { assertResult, supabase } from "~/lib/bm/client";
@@ -104,6 +106,7 @@ export function HabitEditor() {
             .single(),
     );
     const savedId = row?.id ?? "";
+    if(!id && task) await clearTextDraft("task",uid,relationship.relationship_id).catch(()=>undefined);
     await finish(savedId, () =>
       saveHouseExtras(
         saveHouse,
@@ -140,6 +143,7 @@ export function HabitEditor() {
         onDescription={setDescription}
         descriptionLabel={task ? "What she does (keep it cute)" : "Her instructions (leave nothing to the imagination)"}
       />
+      {!id&&task&&<TextDraftControls kind="task" title={title} detail={description} disabled={a.busy} onRestore={draft=>{setTitle(draft.title);setDescription(draft.detail);}}/>}
       <PrivacyCard />
       <ScheduleFields label="Starts" schedule={schedule} />
       <Choice

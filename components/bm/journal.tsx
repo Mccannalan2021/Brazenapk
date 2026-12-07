@@ -23,7 +23,10 @@ import {
 import { PhotoView } from "./photo";
 import { PhotoField, usePhotoUpload } from "./alert-photo";
 import { memberName, useBM } from "~/lib/bm/provider";
-import { useData } from "~/lib/bm/data";
+import { useData, useInvalidate } from "~/lib/bm/data";
+import { TextDraftControls } from "./text-draft";
+import { clearTextDraft } from "~/lib/bm/text-draft";
+import { randomUUID } from "expo-crypto";
 import { type Photo, validPhotoPath } from "~/lib/bm/photos";
 import {
   CATEGORIES,
@@ -43,6 +46,8 @@ const INTRO = "What you want to try, what you tried, and what you’d do again."
 export function JournalScreen({ header }: { header?: React.ReactNode } = {}) {
   const bm = useBM();
   const rec = useData("records");
+  const invalidate=useInvalidate();
+  const newId=useRef(randomUUID());
   const [filter, setFilter] = useState("All");
   const [editing, setEditing] = useState<Note | null>(null);
   const [form, setForm] = useState(false);
@@ -75,6 +80,7 @@ export function JournalScreen({ header }: { header?: React.ReactNode } = {}) {
     }
   }, [params.add]);
   function edit(n?: Note) {
+    newId.current=randomUUID();
     const x = n ? journalData(n.body) : null;
     setEditing(n ?? null);
     setReviewing(null);
@@ -89,6 +95,7 @@ export function JournalScreen({ header }: { header?: React.ReactNode } = {}) {
     setForm(true);
   }
   function review(n: Note) {
+    newId.current=randomUUID();
     const existing = rec.notes.find((r) => {
       const x = journalData(r.body);
       return (
@@ -152,8 +159,10 @@ export function JournalScreen({ header }: { header?: React.ReactNode } = {}) {
       reviewing ? "Feedback: " + reviewing.title.slice(0, 140) : title,
       data,
       editing?.id,
+      newId.current,
     );
-    await bm.refresh();
+    if(!editing&&!reviewing) await clearTextDraft("journal",me,rid).catch(()=>undefined);
+    void invalidate("records","activity","notifications","unread");
     setForm(false);
     a.setMessage(
       reviewing
@@ -217,6 +226,7 @@ export function JournalScreen({ header }: { header?: React.ReactNode } = {}) {
           maxLength={4000}
           placeholder="What felt good? What would you change?"
         />
+        {!reviewing&&!editing&&<TextDraftControls kind="journal" title={title} detail={notes} disabled={a.busy} onRestore={draft=>{setTitle(draft.title);setNotes(draft.detail);}}/>}
         {!reviewing && (
           <PhotoField
             saved={savedPhoto}
