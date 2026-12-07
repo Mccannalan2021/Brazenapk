@@ -24,30 +24,30 @@ const manual = functionBody("bm_deadline_lock_manual");
 const sync = functionBody("bm_deadline_lock_sync");
 
 // Schema and least-privilege guarantees.
-assert.match(migration, /alter\\s+column\\s+occurrence_id\\s+drop\\s+not\\s+null/i);
-assert.match(migration, /add\\s+column\\s+if\\s+not\\s+exists\\s+punishment_id\\s+uuid\\s+references\\s+public\\.bm_punishments/i);
-assert.match(migration, /revoke\\s+all\\s+on\\s+function\\s+public\\.bm_deadline_lock_manual\\(\\)\\s+from\\s+public\\s*,\\s*anon/i);
-assert.match(migration, /revoke\\s+all\\s+on\\s+function\\s+public\\.bm_deadline_lock_sync\\(\\)\\s+from\\s+public\\s*,\\s*anon/i);
+assert.match(migration, /alter\s+column\s+occurrence_id\s+drop\s+not\s+null/i);
+assert.match(migration, /add\s+column\s+if\s+not\s+exists\s+punishment_id\s+uuid\s+references\s+public\.bm_punishments/i);
+assert.match(migration, /revoke\s+all\s+on\s+function\s+public\.bm_deadline_lock_manual\(\)\s+from\s+public\s*,\s*anon/i);
+assert.match(migration, /revoke\s+all\s+on\s+function\s+public\.bm_deadline_lock_sync\(\)\s+from\s+public\s*,\s*anon/i);
 
 // Manual activation is husband-only, targets the wife, and requires both partners' consent.
-assert.match(manual, /m\\.role\\s*=\\s*'husband'/i);
-assert.match(manual, /role\\s*=\\s*'wife'/i);
+assert.match(manual, /m\.role\s*=\s*'husband'/i);
+assert.match(manual, /role\s*=\s*'wife'/i);
 assert.match(manual, /v_husband_opt/i);
 assert.match(manual, /v_wife_opt/i);
 assert.match(manual, /both partners must opt in/i);
-assert.match(manual, /locked_user_id\\s*=\\s*v_wife/i);
-assert.match(manual, /lock_source\\).*'manual'/i);
+assert.match(manual, /locked_user_id\s*=\s*v_wife/i);
+assert.match(manual, /lock_source\).*'manual'/i);
 
 // Automatic activation is wife-side only, opt-in on both accounts, and never before the deadline.
-assert.match(sync, /v_role\\s*<>\\s*'wife'/i);
+assert.match(sync, /v_role\s*<>\s*'wife'/i);
 assert.match(sync, /v_own_opt/i);
 assert.match(sync, /v_partner_opt/i);
-assert.match(sync, /o\\.due_at\\s*<=\\s*now\\(\\)/i);
-assert.match(sync, /p\\.due_at\\s*<=\\s*now\\(\\)/i);
+assert.match(sync, /o\.due_at\s*<=\s*now\(\)/i);
+assert.match(sync, /p\.due_at\s*<=\s*now\(\)/i);
 assert.match(sync, /'penance-review'/i);
-assert.match(sync, /<>\\s*'accepted'/i);
-assert.match(sync, /order\\s+by\\s+n\\.created_at\\s+desc/i);
-assert.match(sync, /prior\\.unlocked_at\\s+is\\s+not\\s+null/i);
+assert.match(sync, /<>\s*'accepted'/i);
+assert.match(sync, /order\s+by\s+n\.created_at\s+desc/i);
+assert.match(sync, /prior\.unlocked_at\s+is\s+not\s+null/i);
 
 // Client entry points and safeguards remain wired.
 assert.match(client, /manuallyLockPartnerApp/);
