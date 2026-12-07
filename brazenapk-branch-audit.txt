@@ -222,7 +222,7 @@ part of this static review.
 9. LIVE FOLLOW-UP — 2026-12-07
 =====================================================================
 
-Latest App branch head at this follow-up: 9dc74d61090294b00d5f8566226e1ba74b4828d4.
+Latest App branch head at this follow-up: 53f07a414299e170fe841a92fb065056656a63a7.
 
 Workflow changes committed on App:
 - 63b3dabc: Android Release now selects preview or production Supabase URL
@@ -246,8 +246,8 @@ Validation status at time of this addendum:
 
 LIVE SUPABASE RECHECK:
 - Development project migration ledger: 124 versions.
-- Production project migration ledger: 87 versions.
-- Production is missing 37 versions present in development, not 35.
+- Production project migration ledger: 88 versions after a targeted security hotfix.
+- Production is missing 36 development versions after that hotfix.
 - The missing migration names/versions were enumerated in the related
   GitHub Issue #30. They include historical baby-name catalog migrations,
   private-schema access/grant changes, realtime policies, per-user settings,
@@ -286,7 +286,7 @@ LIVE SECURITY CONFIGURATION:
   impact and provider configuration.
 - Review SECURITY DEFINER functions individually. Counts are inventory
   data, not vulnerability counts.
-- No production data was modified during this follow-up.
+- No production data rows were modified during this follow-up. A targeted SECURITY DEFINER function-definition hotfix was applied; see Section 10.
 
 RELEASE CONFIGURATION:
 - Android Release previously injected preview Supabase credentials even
@@ -305,3 +305,76 @@ NEXT PRIORITIES:
 5. Protect App and set it as default branch through repository administration.
 6. Run separate-account authorization tests and two-device lock/notification
    acceptance tests.
+
+
+=====================================================================
+10. PRODUCTION HOTFIX AND CURRENT SNAPSHOT — 2026-12-07
+=====================================================================
+
+Targeted production database change:
+- Applied migration version 20261207043446, name
+  scope_private_relationship_helpers_hotfix.
+- Added matching source to App:
+  supabase/migrations/20261207043446_scope_private_relationship_helpers_hotfix.sql
+- The hotfix replaces bm_private.member_of(rid,target) so the caller must
+  be authenticated and be a member of the requested relationship before
+  the function can return whether the target user belongs to that same
+  relationship.
+- The hotfix replaces bm_private.engine_of(rid) so it returns the engine
+  version only when auth.uid() is a member of the requested relationship.
+- Both functions remain SECURITY DEFINER with an empty search_path.
+- Post-change SQL verification confirmed an unauthenticated call returns
+  NULL for engine_of and false for member_of with arbitrary UUIDs.
+- This is a targeted schema/function hardening change. No user rows were
+  modified. The development database already had the scoped definitions.
+- The original development migration 20261205225416_scope_private_relationship_helpers
+  remains among the older migration versions missing from production.
+  The hotfix is separately recorded as 20261207043446 so production can
+  receive the security fix without pretending the other missing migrations
+  have been reconciled.
+
+UPDATED LIVE DATABASE INVENTORY:
+- Development: 124 migration versions, 103 public tables with RLS enabled,
+  and 9 of 9 Storage buckets private.
+- Production: 88 migration versions, 96 public tables with RLS enabled,
+  and 7 of 7 Storage buckets private.
+- Production remains 36 migration versions behind development.
+- Only 17 SQL migration files are currently tracked in App. This remains
+  the largest release reproducibility risk; no bulk production migration
+  push should be attempted until the missing migration source is recovered
+  or a reviewed baseline is created.
+
+SECURITY ADVISORY COUNTS:
+- Development currently reports 189 authenticated-callable SECURITY
+  DEFINER warnings and leaked-password protection disabled.
+- Production currently reports 154 authenticated-callable SECURITY DEFINER
+  warnings and leaked-password protection disabled.
+- No public SECURITY DEFINER function was found executable by anon in the
+  production project. The 154 warnings are not 154 confirmed vulnerabilities:
+  they include the intended application RPC surface and need per-function
+  authorization review.
+- A static source review of functions without a direct auth.uid() reference
+  found that many delegate to guarded helpers (for example require_developer,
+  library_caller, journal_member, role_in, or live_lock) or another guarded
+  RPC. The three dynamic-SQL candidates, bm_dev_inspect, bm_dev_resync, and
+  bm_export, call require_developer before reading or changing data.
+- The two production bm_private tables with RLS disabled still have no
+  direct anon/authenticated table privileges. anon lacks bm_private schema
+  USAGE. Treat this as defense-in-depth, not a confirmed table data leak.
+- Production's 96 public tables all have RLS enabled; all 7 Storage buckets
+  are private. Development's 103 public tables all have RLS enabled; all 9
+  Storage buckets are private.
+
+BUILD STATUS:
+- The first remote Dev APK build failed because the Expo Free plan's monthly
+  Android cloud build quota was exhausted.
+- Dev APK was switched to a local EAS build in GitHub Actions. Its local
+  build/artifact validation is still pending; do not claim an APK is ready
+  until the workflow uploads a verified artifact.
+- Android Release now chooses production vs preview Supabase settings based
+  on the selected EAS profile and fails closed if production secrets are
+  missing or the production URL matches preview. Workflow validation is
+  pending.
+- Current App head is 53f07a414299e170fe841a92fb065056656a63a7. The latest
+  Android build/quality/OTA workflows are still running or queued at the
+  time of this audit update.
