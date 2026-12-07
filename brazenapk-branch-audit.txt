@@ -553,3 +553,86 @@ Release status:
 - Production migration ledger has 91 versions, with 37 development versions
   still missing. Four production-only hotfix versions are tracked in App.
 - No production migration catch-up or production OTA was performed.
+
+
+=====================================================================
+14. CURRENT SNAPSHOT — 2026-12-07
+=====================================================================
+
+Authoritative App branch head: 32108ec05d267f2ab890666bf177e4e927d51503.
+
+MIGRATION INVENTORY:
+- Development ledger: 125 versions.
+- Production ledger: 91 versions.
+- Production is missing 38 development versions; four production-only
+  hotfixes are recorded in App.
+- Active App migration directory: 129 SQL files, matching all 125
+  development versions plus four production-only hotfixes.
+- 106 historical SQL sources were recovered from the development ledger.
+  Five versions with empty stored statement arrays are documented
+  placeholders, not a fresh-database bootstrap.
+- Four duplicate/development-only drafts were archived outside the active
+  migration folder. The explicitly development-only penance seed is not
+  eligible for production deployment.
+- Migration inventory manifest and CI test are present.
+
+SECURITY DEFINER INVENTORY:
+- Development: 187 public SECURITY DEFINER functions; 171 executable by
+  authenticated; zero executable by anon; all 187 use empty search_path.
+- Production: 169 public SECURITY DEFINER functions; 154 executable by
+  authenticated; zero executable by anon; all 169 use empty search_path.
+- A development migration hardened nine newly introduced functions by
+  qualifying table references and setting search_path to empty.
+- Production hotfix 20261207045820 revoked PUBLIC/anon EXECUTE on
+  bm_private.album_readable, album_referenced, and album_uploadable while
+  retaining authenticated execution. Live privilege checks confirmed the
+  anon execution grant is gone.
+- Supabase's authenticated-execution advisor warnings remain review items,
+  not automatic proof of vulnerabilities. Test each function's role and
+  relationship authorization; do not blanket-revoke RPCs.
+
+PRODUCTION MIGRATION BLOCKERS:
+- Do not apply the two broad authenticated-read migrations unreviewed.
+  They temporarily create cross-relationship read policies before later
+  migrations remove them.
+- The couple-experience voice/deadline migration explicitly limits itself
+  to the confirmed BrazenMalice BE App backend and requires project-specific
+  review before any other project.
+- The partner-attention-ring migration requires a compatible send-push
+  worker first. The inspected development worker supports attention alerts;
+  the inspected production worker does not.
+- The new empty-search-path hardening migration depends on the target
+  functions being created by earlier migrations.
+- No production migration catch-up was performed. Production release remains
+  gated by PRODUCTION_BACKEND_RELEASE_READY.
+
+APPLICATION HARDENING:
+- DeadlineLockGuard clears stale lock UI when account, relationship, or role
+  changes and ignores asynchronous results from a stale context.
+- DeadlineAlarmKeeper tags reminders with relationship/user IDs, cancels
+  reminders from prior accounts, and preserves existing schedules during
+  initial auth hydration.
+- Google Cast pending private-media requests have unique IDs and a 90-second
+  expiry. Canceled picker sessions and failed loads clear the request, so a
+  later unrelated Cast session cannot unexpectedly start an old video.
+- Cast receiver metadata includes the Live video title.
+
+LIVE SERVICE OBSERVATIONS:
+- Development and production both report RLS enabled on every inspected
+  public table (103/103 and 96/96 respectively).
+- Three HTTP 503 responses to bm-host were recorded on Dec 6. The function
+  returns non-secret diagnostic codes for missing Supabase configuration,
+  missing Anthropic API key, or rejected API key, but the response body is
+  not retained in the inspected logs. Verify the secret names and key
+  validity in the Supabase dashboard without exposing values.
+- The production project still has leaked-password protection disabled.
+  This requires an authorized Auth settings change.
+
+CI / BUILD STATUS:
+- Hardening quality and preview OTA passed on App head 1efd0223.
+- The newer migration-manifest/security hardening head 32108ec0 had fresh
+  quality and preview OTA runs pending at the time of this snapshot.
+- A fresh Android APK build was still running and no downloadable artifact
+  had yet been verified.
+- No physical two-phone, Cast receiver, Bluetooth, or iOS acceptance test
+  has been claimed as complete.
