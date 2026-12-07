@@ -559,7 +559,7 @@ Release status:
 14. CURRENT SNAPSHOT — 2026-12-07
 =====================================================================
 
-Authoritative App branch head: 32108ec05d267f2ab890666bf177e4e927d51503.
+Authoritative App branch head: 4cf3d3cdfcbdcc5618f6036e0cede1274a031e19.
 
 MIGRATION INVENTORY:
 - Development ledger: 125 versions.
@@ -629,9 +629,8 @@ LIVE SERVICE OBSERVATIONS:
   This requires an authorized Auth settings change.
 
 CI / BUILD STATUS:
-- Hardening quality and preview OTA passed on App head 1efd0223.
-- The newer migration-manifest/security hardening head 32108ec0 had fresh
-  quality and preview OTA runs pending at the time of this snapshot.
+- Hardening quality and preview OTA passed on App head 32108ec0.
+- The later App commit 4cf3d3cd only added Edge Function deployment notes.
 - A fresh Android APK build was still running and no downloadable artifact
   had yet been verified.
 - No physical two-phone, Cast receiver, Bluetooth, or iOS acceptance test
