@@ -33,6 +33,7 @@ export function CastBridge() {
         mediaInfo: {
           contentUrl: request.url,
           contentType: request.contentType,
+          metadata: { type: "generic", title: request.title },
         },
       })
       .then(() => {
