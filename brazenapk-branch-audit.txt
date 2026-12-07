@@ -78,8 +78,10 @@ Still needs work:
   Release, OTA publishing, APK build, and quality gates. Make dependency
   preparation deterministic, commit the resulting lockfile, and use
   yarn install --immutable in validation and release jobs.
-- Pin all third-party GitHub Actions to full commit SHAs and pin EAS CLI to
-  an explicit version. Avoid @latest.
+- The App quality and Android release workflows now pin their GitHub Actions
+  to full commit SHAs. EAS CLI is explicitly versioned in these workflows.
+  Complete a repository-wide pin audit, including the remaining workflows;
+  avoid @latest.
 - Use protected GitHub environments and required approval for production.
 - Confirm Firebase package/SHA-1/API restrictions in Google Cloud Console.
   The presence of google-services.json alone does not establish whether the
