@@ -1,16 +1,7 @@
 name: Android Release (EAS local)
 
 on:
-  push:
-    branches:
-      - App
-    paths:
-      - 'package.json'
-      - 'yarn.lock'
-      - 'app.config.js'
-      - 'eas.json'
-      - '.github/workflows/android-release.yml'
-      - '.github/scripts/prepare-apk-build.mjs'
+  # Native builds require an explicit manual dispatch.
   workflow_dispatch:
     inputs:
       profile:
@@ -36,38 +27,63 @@ jobs:
     timeout-minutes: 90
     env:
       BUILD_PROFILE: ${{ inputs.profile || 'preview' }}
-      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
       PREVIEW_SUPABASE_URL: ${{ secrets.PREVIEW_SUPABASE_URL || secrets.EXPO_PUBLIC_SUPABASE_URL }}
       PREVIEW_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.PREVIEW_SUPABASE_PUBLISHABLE_KEY || secrets.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
+      PRODUCTION_SUPABASE_URL: ${{ secrets.PRODUCTION_SUPABASE_URL }}
+      PRODUCTION_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.PRODUCTION_SUPABASE_PUBLISHABLE_KEY }}
+      PRODUCTION_BACKEND_RELEASE_READY: ${{ secrets.PRODUCTION_BACKEND_RELEASE_READY }}
     steps:
       - name: Check out App branch
-        uses: actions/checkout@v5
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: App
           persist-credentials: false
 
       - name: Check required secrets
         shell: bash
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         run: |
           if [[ -z "$EXPO_TOKEN" ]]; then
             echo "::error::Missing GitHub Actions secret: EXPO_TOKEN"
             exit 1
           fi
 
-      - name: Validate shared Supabase environment
+      - name: Select and validate build backend
         shell: bash
         run: |
-          for name in PREVIEW_SUPABASE_URL PREVIEW_SUPABASE_PUBLISHABLE_KEY; do
-            if [[ -z "${!name}" ]]; then
-              echo "::error::Missing shared Supabase credential: $name"
+          if [[ "$BUILD_PROFILE" == "production" ]]; then
+            [[ "$PRODUCTION_BACKEND_RELEASE_READY" == "true" ]] || { echo "::error::Production builds are blocked until the production migration backlog and release acceptance tests are verified. Set PRODUCTION_BACKEND_RELEASE_READY=true only after that review."; exit 1; }
+            [[ -n "$PRODUCTION_SUPABASE_URL" ]] || { echo "::error::Missing PRODUCTION_SUPABASE_URL. Production Android builds are blocked until a production backend is configured."; exit 1; }
+            [[ -n "$PRODUCTION_SUPABASE_PUBLISHABLE_KEY" ]] || { echo "::error::Missing PRODUCTION_SUPABASE_PUBLISHABLE_KEY."; exit 1; }
+            [[ -n "$PREVIEW_SUPABASE_URL" ]] || { echo "::error::Missing preview Supabase URL."; exit 1; }
+            [[ -n "$PREVIEW_SUPABASE_PUBLISHABLE_KEY" ]] || { echo "::error::Missing preview Supabase publishable key."; exit 1; }
+            if [[ "${PRODUCTION_SUPABASE_URL%/}" != "https://qpvtzwxqogklwpdkwknc.supabase.co" ]]; then
+              echo "::error::Production Android builds must use the verified production Supabase project."
               exit 1
             fi
-          done
-          echo "EXPO_PUBLIC_SUPABASE_URL=$PREVIEW_SUPABASE_URL" >> "$GITHUB_ENV"
-          echo "EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY=$PREVIEW_SUPABASE_PUBLISHABLE_KEY" >> "$GITHUB_ENV"
+            if [[ "${PREVIEW_SUPABASE_URL%/}" != "https://ponctxvihhgtkxeyczcu.supabase.co" ]]; then
+              echo "::error::Preview Supabase secret must point to the verified development project."
+              exit 1
+            fi
+            echo "EXPO_PUBLIC_SUPABASE_URL=$PRODUCTION_SUPABASE_URL" >> "$GITHUB_ENV"
+            echo "EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY=$PRODUCTION_SUPABASE_PUBLISHABLE_KEY" >> "$GITHUB_ENV"
+          elif [[ "$BUILD_PROFILE" == "preview" ]]; then
+            [[ -n "$PREVIEW_SUPABASE_URL" ]] || { echo "::error::Missing preview Supabase URL."; exit 1; }
+            [[ -n "$PREVIEW_SUPABASE_PUBLISHABLE_KEY" ]] || { echo "::error::Missing preview Supabase publishable key."; exit 1; }
+            if [[ "${PREVIEW_SUPABASE_URL%/}" != "https://ponctxvihhgtkxeyczcu.supabase.co" ]]; then
+              echo "::error::Preview Android builds must use the verified development Supabase project."
+              exit 1
+            fi
+            echo "EXPO_PUBLIC_SUPABASE_URL=$PREVIEW_SUPABASE_URL" >> "$GITHUB_ENV"
+            echo "EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY=$PREVIEW_SUPABASE_PUBLISHABLE_KEY" >> "$GITHUB_ENV"
+          else
+            echo "::error::Unsupported Android build profile: $BUILD_PROFILE"
+            exit 1
+          fi
 
       - name: Set up Node.js
-        uses: actions/setup-node@v5
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
           package-manager-cache: false
@@ -92,6 +108,8 @@ jobs:
         run: npm install --global eas-cli@28.2.0
 
       - name: Verify EAS project configuration
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         run: eas project:info --non-interactive
 
       - name: Verify Supabase URL and publishable key
@@ -104,12 +122,14 @@ jobs:
           echo "Supabase URL and publishable key accepted by Auth."
 
       - name: Set up Java
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
         with:
           distribution: temurin
           java-version: '17'
 
       - name: Build Android artifact locally
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         run: |
           mkdir -p "$RUNNER_TEMP/brazen-artifacts"
           if [[ "$BUILD_PROFILE" == "production" ]]; then
@@ -126,7 +146,7 @@ jobs:
           sha256sum "$RUNNER_TEMP"/brazen-artifacts/brazen.*
 
       - name: Upload Android artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: brazen-android-${{ env.BUILD_PROFILE }}
           path: ${{ runner.temp }}/brazen-artifacts/
