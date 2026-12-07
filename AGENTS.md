@@ -76,3 +76,6 @@ The Supabase Backend repo's `docs/rebuild/` (README, REPORT, mobile-handoff, `co
 - Production web: https://brazenmalice.quest (and https://dbd48f6900.draftbit.dev); staging https://7e696bdd7e.draftbit.dev. Native builds/publishing come from Draftbit Publishing; iPhone push still needs a real bundle id, an APNs key and a new build.
 - The real couple's relationship is 1968c5cd… (engine 2 since 2026-10-23). Never leave it or delete its accounts.
 - Account deletion now works for every couple, favours included.
+
+## Personal layout and accountability
+Read `docs/plans/wife-experience-accountability-widgets.md` for the implementation contract and verification checklist. Optional Lair sections and shortcut widgets are cosmetic per-account preferences; never use visibility settings as authorization. Use existing backend data and preserve independent consent, safety access and history.
