@@ -51,4 +51,12 @@ assert.match(apk, /target_commitish: \$\{\{ steps\.source\.outputs\.sha \}\}/);
 assert.ok(apk.includes(previewUrl), "Android beta APK must pin the development Supabase project");
 assert.ok(!apk.includes(productionUrl), "Android beta APK workflow must not contain production backend routing");
 
-console.log("Android release, OTA, and beta backend-routing checks passed.");
+// Device troubleshooting must display the actual native version, runtime and channel.
+const updateScreen = read("components/bm/updates.tsx");
+for (const field of ["Updates.channel", "Updates.runtimeVersion", "Updates.updateId", "Updates.isEmbeddedLaunch", "Application.nativeBuildVersion"]) {
+  assert.ok(updateScreen.includes(field), "missing installed update detail: " + field);
+}
+assert.match(updateScreen, /Updates\.isEnabled/);
+assert.match(updateScreen, /if \(busy\.current\) return/);
+assert.match(updateScreen, /disabled=\{checking \|\| !canUpdate\}/);
+console.log("Android release, OTA, beta routing and update diagnostics checks passed.");
