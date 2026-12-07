@@ -21,11 +21,9 @@ const alarms = fs.readFileSync(path.join(root, "components/bm/deadline-alarm-kee
 const settings = fs.readFileSync(path.join(root, "components/bm/couple-experience.tsx"), "utf8");
 
 function functionBody(source, name) {
-  const matches = Array.from(source.matchAll(
-    new RegExp("create\\\\s+or\\\\s+replace\\\\s+function\\\\s+public\\\\." + name + "\\\\s*\\\\(", "ig")
-  ));
-  assert.ok(matches.length > 0, name + " RPC exists in migration");
-  const start = matches[matches.length - 1].index;
+  const signature = ("create or replace function public." + name + "(").toLowerCase();
+  const start = source.toLowerCase().lastIndexOf(signature);
+  assert.notEqual(start, -1, name + " RPC exists in migration");
   const end = source.indexOf("$$;", start);
   assert.notEqual(end, -1, name + " RPC body is terminated");
   return source.slice(start, end);
