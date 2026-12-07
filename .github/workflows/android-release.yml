@@ -65,8 +65,12 @@ jobs:
             [[ -n "$PRODUCTION_SUPABASE_PUBLISHABLE_KEY" ]] || { echo "::error::Missing PRODUCTION_SUPABASE_PUBLISHABLE_KEY."; exit 1; }
             [[ -n "$PREVIEW_SUPABASE_URL" ]] || { echo "::error::Missing preview Supabase URL."; exit 1; }
             [[ -n "$PREVIEW_SUPABASE_PUBLISHABLE_KEY" ]] || { echo "::error::Missing preview Supabase publishable key."; exit 1; }
-            if [[ "$PRODUCTION_SUPABASE_URL" == "$PREVIEW_SUPABASE_URL" ]]; then
-              echo "::error::Production and preview Supabase URLs must be different."
+            if [[ "${PRODUCTION_SUPABASE_URL%/}" != "https://qpvtzwxqogklwpdkwknc.supabase.co" ]]; then
+              echo "::error::Production Android builds must use the verified production Supabase project."
+              exit 1
+            fi
+            if [[ "${PREVIEW_SUPABASE_URL%/}" != "https://ponctxvihhgtkxeyczcu.supabase.co" ]]; then
+              echo "::error::Preview Supabase secret must point to the verified development project."
               exit 1
             fi
             echo "EXPO_PUBLIC_SUPABASE_URL=$PRODUCTION_SUPABASE_URL" >> "$GITHUB_ENV"
@@ -74,6 +78,10 @@ jobs:
           elif [[ "$BUILD_PROFILE" == "preview" ]]; then
             [[ -n "$PREVIEW_SUPABASE_URL" ]] || { echo "::error::Missing preview Supabase URL."; exit 1; }
             [[ -n "$PREVIEW_SUPABASE_PUBLISHABLE_KEY" ]] || { echo "::error::Missing preview Supabase publishable key."; exit 1; }
+            if [[ "${PREVIEW_SUPABASE_URL%/}" != "https://ponctxvihhgtkxeyczcu.supabase.co" ]]; then
+              echo "::error::Preview Android builds must use the verified development Supabase project."
+              exit 1
+            fi
             echo "EXPO_PUBLIC_SUPABASE_URL=$PREVIEW_SUPABASE_URL" >> "$GITHUB_ENV"
             echo "EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY=$PREVIEW_SUPABASE_PUBLISHABLE_KEY" >> "$GITHUB_ENV"
           else
