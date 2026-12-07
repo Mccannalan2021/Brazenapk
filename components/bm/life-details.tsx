@@ -103,7 +103,9 @@ function LifeDetailsForRelationship({ mode, partnerOnly }: { mode: Mode; partner
         if (!existing || !sameLifeRow(existing, intended)) throw new Error("Entry changed or access was lost. Reload before syncing.");
         confirmed = existing;
       } else {
-        confirmed = assertResult(result);
+        const inserted = assertResult(result);
+        if (!inserted) throw new Error("The server did not confirm the new entry. Retry sync.");
+        confirmed = inserted;
       }
     }
     if (!alive.current) return;
