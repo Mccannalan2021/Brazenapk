@@ -76,7 +76,13 @@ assert.match(emergencyExit, /unlock_reason\s*=\s*'emergency'/i);
 assert.match(client, /manuallyLockPartnerApp/);
 assert.match(settings, /Manually lock partner app now/i);
 assert.match(guard, /SecureStore|secureStore|authStorage/i);
+assert.match(guard, /contextRef\.current\s*=\s*contextKey/);
+assert.match(guard, /setLock\(null\);\s*setCode\(""\)/);
+assert.match(guard, /isCurrentContext\(\)/);
 assert.match(alarms, /authStorage/i);
+assert.match(alarms, /data\?\.relationshipId\s*===\s*rid\s*&&\s*data\?\.userId\s*===\s*uid/);
+assert.match(alarms, /staleNotices/);
+assert.ok((alarms.match(/relationshipId:\s*rid,\s*userId:\s*uid/g) ?? []).length >= 4);
 assert.match(alarms, /scheduleNotification|scheduleLocalNotification|scheduleNotificationAsync/i);
 
 console.log("Deadline lockdown contract checks passed.");
