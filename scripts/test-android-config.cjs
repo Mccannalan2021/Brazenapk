@@ -27,6 +27,10 @@ try {
   const appConfigSource = fs.readFileSync(configPath, "utf8");
   assert.match(appConfigSource, /play-services-cast:22\.3\.1/);
   assert.match(appConfigSource, /play-services-cast-framework:22\.3\.1/);
+  assert.match(appConfigSource, /org\.gradle\.jvmargs/);
+  assert.match(appConfigSource, /-Xmx4g/);
+  assert.match(appConfigSource, /org\.gradle\.workers\.max/);
+  assert.match(appConfigSource, /kotlin\.compiler\.execution\.strategy/);
 
   const production = config();
   assert.equal(production.android.package, "brazen.scott");
