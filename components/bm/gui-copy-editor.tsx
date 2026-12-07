@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Modal, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { FlatList, Modal, Pressable, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useGuiCopy } from "~/lib/bm/gui-copy";
 import { GUI_COPY_CATALOG } from "~/lib/bm/gui-copy-catalog";
@@ -34,8 +34,8 @@ export function GuiCopyEditorBar() {
     catch (e) { setError(e instanceof Error ? e.message : "Could not save."); }
     finally { setBusy(false); }
   };
-  const labels = [...new Set(all ? [...GUI_COPY_CATALOG, ...TABS.map(t => t.title)] : [...ctx.visible(), ...TABS.filter(t => !t.hidden).map(t => t.title)])]
-    .filter(editableGuiCopy).filter(s => !search || (s + " " + ctx.resolve(s)).toLowerCase().includes(search.toLowerCase())).sort();
+  const labels = open && ctx.editing && selected === null ? [...new Set(all ? [...GUI_COPY_CATALOG, ...TABS.map(t => t.title)] : [...ctx.visible(), ...TABS.filter(t => !t.hidden).map(t => t.title)])]
+    .filter(editableGuiCopy).filter(s => !search || (s + " " + ctx.resolve(s)).toLowerCase().includes(search.toLowerCase())).sort() : [];
   return <>
     <SafeAreaView edges={["top"]} className="bg-card border-b border-border">
       <View className="flex-row items-center justify-end gap-2 px-3 py-1">
@@ -45,7 +45,7 @@ export function GuiCopyEditorBar() {
         }} />
       </View>
     </SafeAreaView>
-    <Modal visible={open && ctx.editing} animationType="slide" onRequestClose={close}>
+    {open && ctx.editing && <Modal visible animationType="slide" onRequestClose={close}>
       <SafeAreaView className="flex-1 bg-background">
         <View className="flex-1 gap-3 px-4 py-3">
           <View className="flex-row justify-between items-center">
@@ -76,19 +76,25 @@ export function GuiCopyEditorBar() {
             </View>
             <TextInput accessibilityLabel="Find interface text" placeholder="Find interface text" placeholderTextColor="#888"
               className="rounded-lg border border-border bg-card text-foreground p-3" value={search} onChangeText={setSearch} />
-            <ScrollView keyboardShouldPersistTaps="handled">
-              {labels.length === 0 && <Text className="text-muted-foreground">No editable labels found here. Try Show all text.</Text>}
-              {labels.slice(0, 150).map(original => <Pressable key={original} accessibilityRole="button"
+            <FlatList
+              data={labels.slice(0, 150)}
+              keyExtractor={original => original}
+              keyboardShouldPersistTaps="handled"
+              initialNumToRender={10}
+              maxToRenderPerBatch={10}
+              windowSize={5}
+              ListEmptyComponent={<Text className="text-muted-foreground">No editable labels found here. Try Show all text.</Text>}
+              ListFooterComponent={labels.length > 150 ? <Text className="text-muted-foreground py-2">Search to narrow the {labels.length} matching labels.</Text> : null}
+              renderItem={({ item: original }) => <Pressable accessibilityRole="button"
                 className="border-b border-border py-3" onPress={() => { setSelected(original); setDraft(ctx.resolve(original)); setError(""); }}>
                 <Text className="text-foreground">{ctx.resolve(original)}</Text>
                 {ctx.resolve(original) !== original && <Text className="text-muted-foreground text-xs">Original: {original}</Text>}
-              </Pressable>)}
-              {labels.length > 150 && <Text className="text-muted-foreground py-2">Search to narrow the {labels.length} matching labels.</Text>}
-            </ScrollView>
+              </Pressable>}
+            />
           </>}
         </View>
       </SafeAreaView>
-    </Modal>
+    </Modal>}
   </>;
 }
 
