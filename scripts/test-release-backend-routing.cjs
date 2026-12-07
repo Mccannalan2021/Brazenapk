@@ -87,3 +87,17 @@ const notice = read("components/bm/update-notice.tsx");
 assert.match(notice,/authStorage\.setItem\(key,release\)/);
 assert.match(notice,/router\.push\(R\.updates\)/);
 assert.match(read("components/bm/home.tsx"),/<UpdateNotice key=\{myId\} uid=\{myId\}/);
+
+// First Home open must contain the entire recent release-day recap (not a summary).
+assert.match(notice,/recentReleaseNotes\(\)/);
+assert.match(notice,/recap\.map\(/);
+assert.match(notice,/nestedScrollEnabled/);
+assert.match(notice,/label="Got it" onPress=\{dismiss\}/);
+assert.match(notice,/What's new in the last 24 hours/);
+const tsRecap=require("typescript");
+const vmRecap=require("node:vm");
+const recapExports={};
+vmRecap.runInNewContext(tsRecap.transpileModule(read("lib/bm/release-recap.ts"),{compilerOptions:{module:tsRecap.ModuleKind.CommonJS,target:tsRecap.ScriptTarget.ES2022}}).outputText,{exports:recapExports,require(name){if(name==="./updates")return {UPDATES:[]};throw Error(name);}});
+const example=[{date:"2026-12-07",items:["one","two"]},{date:"2026-12-06",items:["older"]},{date:"2026-12-11",items:["future"]},{date:"2026-12-07",items:["three"]}];
+assert.equal(recapExports.recentReleaseNotes(example).map(x=>x.text).join(","),"one,two,three");
+assert.equal(recapExports.recentReleaseNotes([]).length,0);

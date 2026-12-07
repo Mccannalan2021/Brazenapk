@@ -10,6 +10,7 @@ export const UPDATES: Update[] = [
   {
     date: "2026-12-07",
     items: [
+      "The first Home screen after an update now shows the complete recent release recap in a scrollable card, with a one-tap dismissal and full update history.",
       "Notification registration and sign-out cleanup now check the current account and cancel stale setup attempts. Firebase remote push still needs the new APK.",
       "After a confirmed network reconnect, the current account refreshes active screens immediately instead of waiting for the next poll. Sensitive writes are never automatically replayed.",
       "Journal history and feedback reuse a single parsed snapshot; late reads from previous relationship scopes are discarded, and conversation refreshes run together.",
