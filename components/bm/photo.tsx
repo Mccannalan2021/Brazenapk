@@ -6,6 +6,9 @@ import { Hint, SmallButton, Text } from "./ui";
 import LucideIcon from "~/lib/icons/LucideIcon";
 import { useTheme } from "~/theming/ThemeProvider";
 import { type Photo, photoUrl, pickPhoto } from "~/lib/bm/photos";
+import { useBM } from "~/lib/bm/provider";
+import { sharedPending } from "~/lib/bm/shared-pending";
+const pendingPhoto = sharedPending<string>();
 
 /**
  * Quiet, optional [Add photo] control. Nothing is asked of the camera or library until it is
@@ -43,6 +46,8 @@ export function AddPhoto({
           source={{ uri: value.uri }}
           style={styles.thumb}
           contentFit="cover"
+          cachePolicy="none"
+          allowDownscaling
           accessibilityLabel="Attached photo"
         />
         <Text className="flex-1 text-caption text-muted-foreground">Photo attached</Text>
@@ -95,6 +100,13 @@ export function AddPhoto({
  * short-lived signed URL while the screen is in view.
  */
 export function PhotoView({ path, height = 220 }: { path: string | null | undefined; height?: number }) {
+  const bm = useBM();
+  const uid = bm.session?.user.id;
+  const rid = bm.relationship?.relationship_id;
+  if (!uid || !rid || !path?.startsWith(rid + "/")) return null;
+  return <ScopedPhoto key={JSON.stringify([uid,rid,path])} scope={uid + ":" + rid} path={path} height={height} />;
+}
+function ScopedPhoto({ scope, path, height }: {scope:string; path:string; height:number}) {
   const { theme } = useTheme();
   const [loaded, setLoaded] = useState<{ path: string; url: string } | null>(null);
   const url = loaded?.path === path ? loaded?.url ?? "" : "";
@@ -105,14 +117,14 @@ export function PhotoView({ path, height = 220 }: { path: string | null | undefi
     if (!path || !focused.current) return;
     const ticket = ++request.current;
     setFailed(false);
-    photoUrl(path)
+    pendingPhoto(scope + ":" + path, () => photoUrl(path))
       .then((next) => {
         if (ticket === request.current && focused.current) setLoaded({ path, url: next });
       })
       .catch(() => {
         if (ticket === request.current && focused.current) setFailed(true);
       });
-  }, [path]);
+  }, [path, scope]);
   useFocusEffect(
     useCallback(() => {
       focused.current = true;
@@ -136,6 +148,7 @@ export function PhotoView({ path, height = 220 }: { path: string | null | undefi
           style={StyleSheet.absoluteFill}
           contentFit="cover"
           cachePolicy="none"
+          allowDownscaling
           accessibilityLabel="Attached photo"
           onError={() => {
             setLoaded(null);

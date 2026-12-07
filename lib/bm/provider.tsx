@@ -8,6 +8,7 @@ import { syncPushRegistration, unregisterThisDevice } from "./push";
 import { WATCHED_TABLES, markDirty } from "./records";
 import type { SetName } from "./data";
 import { appInFront, pollDelay } from "./poll";
+import { lifeDraftStore } from "./life-draft-store";
 import {
   accountKey,
   queryClient,
@@ -251,7 +252,9 @@ export function BMProvider({ children }: { children: React.ReactNode }) {
     let alive = true;
     const apply = (next: Session | null) => {
       if (!alive) return;
-      const changed = userRef.current !== next?.user.id;
+      const previousUser = userRef.current;
+      const changed = previousUser !== next?.user.id;
+      if (previousUser && changed) void lifeDraftStore.clear().catch(() => undefined);
       userRef.current = next?.user.id || null;
       setSession(next);
       if (changed) {

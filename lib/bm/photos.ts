@@ -39,7 +39,7 @@ export async function pickPhoto(source: "camera" | "library"): Promise<Photo | n
   }
   const options: ImagePicker.ImagePickerOptions = {
     mediaTypes: ["images"],
-    quality: 0.8,
+    quality: 0.72,
     allowsMultipleSelection: false,
   };
   let result: ImagePicker.ImagePickerResult;
