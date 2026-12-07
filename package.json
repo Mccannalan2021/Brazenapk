@@ -13,7 +13,7 @@
     "typecheck": "tsc --noEmit",
     "web": "expo start --web",
     "update-dependencies": "npx expo install --fix",
-    "test:regression": "node scripts/test-android-config.cjs && node scripts/test-gui-copy.cjs && node scripts/test-deadline-lock-contract.cjs"
+    "test:regression": "node scripts/test-android-config.cjs && node scripts/test-gui-copy.cjs && node scripts/test-deadline-lock-contract.cjs && node scripts/test-cast-contract.cjs"
   },
   "dependencies": {
     "@babel/core": "^7.29.0",
