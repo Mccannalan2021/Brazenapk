@@ -82,6 +82,7 @@ assert.match(guard, /isCurrentContext\(\)/);
 assert.match(alarms, /authStorage/i);
 assert.match(alarms, /data\?\.relationshipId\s*===\s*rid\s*&&\s*data\?\.userId\s*===\s*uid/);
 assert.match(alarms, /staleNotices/);
+assert.match(alarms, /!bm\.ready\s*\|\|\s*\(uid\s*&&\s*!bm\.loaded\)/);
 assert.ok((alarms.match(/relationshipId:\s*rid,\s*userId:\s*uid/g) ?? []).length >= 4);
 assert.match(alarms, /scheduleNotification|scheduleLocalNotification|scheduleNotificationAsync/i);
 
