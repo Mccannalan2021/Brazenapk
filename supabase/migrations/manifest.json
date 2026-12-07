@@ -499,6 +499,10 @@
     {
       "version": "20261207041955",
       "name": "fix_deadline_penance_review_table"
+    },
+    {
+      "version": "20261207051110",
+      "name": "harden_public_security_definer_search_paths"
     }
   ],
   "production_applied_versions": [
@@ -591,7 +595,8 @@
     "20261103060000",
     "20261207043446",
     "20261207043850",
-    "20261207043932"
+    "20261207043932",
+    "20261207045820"
   ],
   "production_missing_development_migrations": [
     {
@@ -741,6 +746,10 @@
     {
       "version": "20261207041955",
       "name": "fix_deadline_penance_review_table"
+    },
+    {
+      "version": "20261207051110",
+      "name": "harden_public_security_definer_search_paths"
     }
   ],
   "production_only_hotfixes": [
@@ -809,13 +818,32 @@
       "version": "20261206210231",
       "name": "bm_partner_attention_ring",
       "reason": "Requires compatible send-push Edge Function deployed first; production worker version 72 lacks attention_alert_id support."
+    },
+    {
+      "version": "20261207051110",
+      "name": "harden_public_security_definer_search_paths",
+      "reason": "Apply only after the preceding migrations create all nine target functions; this development hardening migration is not yet present in production."
     }
   ],
   "migration_counts": {
-    "development": 124,
+    "development": 125,
     "production": 91,
-    "development_missing_in_production": 37,
+    "development_missing_in_production": 38,
     "production_only_hotfixes": 4,
-    "active_files": 128
+    "active_files": 129
+  },
+  "security_definer_inventory": {
+    "development": {
+      "total": 187,
+      "anon_executable": 0,
+      "authenticated_executable": 171,
+      "empty_search_path": 187
+    },
+    "production": {
+      "total": 169,
+      "anon_executable": 0,
+      "authenticated_executable": 154,
+      "empty_search_path": 169
+    }
   }
 }
