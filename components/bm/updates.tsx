@@ -1,5 +1,6 @@
 import React from "react";
-import { ActivityIndicator, Alert, Pressable, View } from "react-native";
+import { ActivityIndicator, Alert, Platform, Pressable, View } from "react-native";
+import * as Application from "expo-application";
 import Constants from "expo-constants";
 import * as Updates from "expo-updates";
 import { Card, Eyebrow, Heading, Page, Text, formatDay } from "./ui";
@@ -9,16 +10,19 @@ import { UPDATES } from "~/lib/bm/updates";
 /** /updates (Preferences → What's new): release notes and private APK update controls. */
 export function UpdatesScreen() {
   const version = Constants.expoConfig?.version;
+  const canUpdate = Platform.OS !== "web" && !__DEV__ && Updates.isEnabled;
+  const busy = React.useRef(false);
   const [checking, setChecking] = React.useState(false);
   const [updateAvailable, setUpdateAvailable] = React.useState(false);
   const [status, setStatus] = React.useState("Brazen.Scott checks for compatible updates when it opens.");
 
   const checkForUpdate = React.useCallback(async (quiet = false) => {
-    if (__DEV__) {
-      setStatus("Update checks work in an installed release APK, not the development preview.");
+    if (!canUpdate) {
+      setStatus("Compatible updates are checked in an installed APK with updates enabled.");
       return;
     }
-    if (checking) return;
+    if (busy.current) return;
+    busy.current = true;
     setChecking(true);
     try {
       const result = await Updates.checkForUpdateAsync();
@@ -29,20 +33,24 @@ export function UpdatesScreen() {
       }
     } catch (error) {
       const message = error instanceof Error ? error.message : "Please try again when you're online.";
+      setUpdateAvailable(false);
       setStatus("Couldn't check right now. " + message);
       if (!quiet) Alert.alert("Update check failed", message);
     } finally {
+      busy.current = false;
       setChecking(false);
     }
-  }, [checking]);
+  }, [canUpdate]);
 
   React.useEffect(() => {
     void checkForUpdate(true);
     // Native Expo Updates also checks on launch; this adds a check when the page is opened.
-  }, []);
+  }, [checkForUpdate]);
 
   async function installUpdate() {
-    if (checking) return;
+    if (!canUpdate || !updateAvailable) return;
+    if (busy.current) return;
+    busy.current = true;
     setChecking(true);
     try {
       await Updates.fetchUpdateAsync();
@@ -52,6 +60,7 @@ export function UpdatesScreen() {
       setStatus("Couldn't install the update. " + message);
       Alert.alert("Update couldn't be installed", message);
     } finally {
+      busy.current = false;
       setChecking(false);
     }
   }
@@ -68,7 +77,7 @@ export function UpdatesScreen() {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={updateAvailable ? "Update now" : "Check for updates"}
-          disabled={checking}
+          disabled={checking || !canUpdate}
           onPress={() => void (updateAvailable ? installUpdate() : checkForUpdate())}
           className="min-h-12 flex-row items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3"
         >
@@ -84,6 +93,16 @@ export function UpdatesScreen() {
         <Text className="text-caption text-muted-foreground">
           Compatible screen and code changes install here. Bluetooth, permissions and other native changes need a new APK.
         </Text>
+      </Card>
+      <Card>
+        <Eyebrow>INSTALLED APP DETAILS</Eyebrow>
+        <Text className="text-body">Native version: {Application.nativeApplicationVersion ?? "Unavailable"}</Text>
+        <Text className="text-body">Native build: {Application.nativeBuildVersion ?? "Unavailable"}</Text>
+        <Text className="text-body">Update channel: {Updates.channel ?? "Unavailable"}</Text>
+        <Text className="text-body">Runtime: {Updates.runtimeVersion ?? "Unavailable"}</Text>
+        <Text className="text-body">Source: {Updates.isEmbeddedLaunch ? "Built into APK" : Updates.updateId ? "Downloaded update" : "Unavailable"}</Text>
+        <Text selectable className="text-caption text-muted-foreground">Update ID: {Updates.updateId ?? "Unavailable"}</Text>
+        <Text className="text-caption text-muted-foreground">Update published: {Updates.createdAt?.toISOString() ?? "Unavailable"}</Text>
       </Card>
       {UPDATES.map((u) => (
         <Card key={u.date}>
