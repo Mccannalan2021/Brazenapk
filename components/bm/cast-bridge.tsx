@@ -20,6 +20,10 @@ export function CastBridge() {
   useEffect(() => {
     const request = getPendingCastMedia();
     if (!request) return;
+    if (request.expiresAt <= Date.now()) {
+      clearPendingCastMedia(request.id);
+      return;
+    }
 
     if (!client) {
       const remaining = Math.max(0, request.expiresAt - Date.now());
