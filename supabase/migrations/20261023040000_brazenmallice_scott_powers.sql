@@ -1,0 +1,1 @@
+-- applied by the mobile thread via the Supabase MCP on 2026-10-23; body = supabase/migrations/20261023040000_brazenmallice_scott_powers.sql;
