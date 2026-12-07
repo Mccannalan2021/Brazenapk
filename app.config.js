@@ -1,4 +1,19 @@
-const { withProjectBuildGradle } = require("expo/config-plugins");
+const { withProjectBuildGradle, withGradleProperties } = require("expo/config-plugins");
+
+const withAndroidBuildMemory = config => withGradleProperties(config, config => {
+  const settings = {
+    "org.gradle.jvmargs": "-Xmx4g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8",
+    "org.gradle.workers.max": "2",
+    "org.gradle.parallel": "false",
+    "kotlin.compiler.execution.strategy": "in-process"
+  };
+  for (const [key, value] of Object.entries(settings)) {
+    const existing = config.modResults.find(item => item.type === "property" && item.key === key);
+    if (existing) existing.value = value;
+    else config.modResults.push({ type: "property", key, value });
+  }
+  return config;
+});
 const withMediaRouterCompatibility = config => withProjectBuildGradle(config, config => {
   const marker = "// Brazen MediaRouter SDK 36 compatibility";
   if (config.modResults.language !== "groovy") throw new Error("Expected Groovy project Gradle file");
@@ -112,6 +127,7 @@ module.exports = {
       }
     ],
     ["expo-build-properties", { android: { usesCleartextTraffic: false } }],
+    withAndroidBuildMemory,
     "./plugins/withIntifaceLoopback",
     withMediaRouterCompatibility,
     ["react-native-google-cast", { receiverAppId: "CC1AD845" }],
