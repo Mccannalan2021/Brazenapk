@@ -33,6 +33,7 @@ try {
   assert.match(appConfigSource, /kotlin\.compiler\.execution\.strategy/);
 
   const production = config();
+  assert(production.plugins.some(plugin => typeof plugin === "function" && plugin.name === "withAndroidBuildMemory"));
   assert.equal(production.android.package, "brazen.scott");
   assert.equal(production.android.googleServicesFile, "./google-services.json");
   assert.equal(production.extra.androidRemotePushEnabled, true);
