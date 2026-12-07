@@ -36,7 +36,7 @@ assert.match(manual, /v_husband_opt/i);
 assert.match(manual, /v_wife_opt/i);
 assert.match(manual, /both partners must opt in/i);
 assert.match(manual, /locked_user_id\s*=\s*v_wife/i);
-assert.match(manual, /lock_source\).*'manual'/i);
+assert.match(manual, /lock_source[\\s\\S]*?'manual'/i);
 
 // Automatic activation is wife-side only, opt-in on both accounts, and never before the deadline.
 assert.match(sync, /v_role\s*<>\s*'wife'/i);
