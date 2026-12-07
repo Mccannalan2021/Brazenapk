@@ -58,6 +58,14 @@ How each feature works today. CLAUDE.md/AGENTS.md hold the conventions; `docs/ba
 - Duplicates (same author, title key, clashing day-part) merge on load: the older one shows, a tick on either counts; the younger twin is archived only when its author saves. The server refuses new duplicates with a readable 22023 message — show it verbatim.
 - Lair "Today’s reminders" boxes use `TaskBox` (`bg-taskOpen`/`bg-taskDone` theme tokens with white text; don't use `destructive`). Native-only "Buzz me at reminder times" schedules local notifications (lib/bm/reminder-alarms.ts).
 
+## Deadline Lockdown and alarms
+- Both partners must opt in to Deadline Lockdown. The Husband can manually lock the Wife's BrazenAPK app, or the Wife's app can be locked after an assigned deadline has actually passed. A future deadline never activates a lock.
+- An overdue Good Girl/task occurrence can trigger a deadline lock. An overdue penance remains outstanding until it is paid and the Husband's latest verdict is accepted. Engine v2 reads verdicts from `bm_penance_reviews`; legacy engine v1 reads the versioned review note.
+- Deadline alarms schedule the chosen warning intervals and an immediate overdue alert for tasks and penances. Quiet hours suppress scheduled warnings; OS notification permission and Android channel settings still apply. Persistent per-account deduplication prevents the same overdue item from alarming on every refresh.
+- The Wife's foreground guard checks the server every five seconds, caches an active lock securely across temporary network outages, and restores it when the app is reopened. The six-digit unlock code is single-use, expires after five minutes and has a five-attempt limit.
+- The independent emergency safety exit remains available. This is an app-only screen: it cannot lock Android itself, stop other apps, force-launch BrazenAPK while it is closed, or guarantee background execution. Android controls notification delivery and app scheduling.
+- Current role scope is Husband-triggered / Wife-locked. It is not yet a reciprocal lock that can lock the Husband's app.
+
 ## His rewards (/favours)
 - The mirror of Good Girl + Rewards: She sets Him tasks worth points and offers rewards; He spends those points. (lib/bm/favours.ts `useFavours`).
 - His tasks (contract A5) are `bm_habits` assigned to him (her sheet inserts them; "Any time" = `deadline_enabled` false), her offers `bm_rewards` assigned to him. His tick sends the day for her verdict (`bm_task_submit`; "Sent to …"), she approves or sends it back inline (`ReviewPanel`), and his points are the ledger sum from `bm_balances`. He claims with `bm_reward_claim`, marks a claim done ("Done" on its red box) and she leaves her feedback ("Feedback") through `ClaimSheet`; the Completed archive shows her words (servers without the done step: her "Done" = `bm_reward_deliver`). The old favour tables are history and refuse new rows.
