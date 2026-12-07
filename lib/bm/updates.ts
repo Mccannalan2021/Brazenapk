@@ -10,6 +10,7 @@ export const UPDATES: Update[] = [
   {
     date: "2026-12-07",
     items: [
+      "Brazenverse is now in testing for linked development accounts: explore a shared galaxy, discover worlds and achievements, equip cosmetic companions, draw optional daily adventures, and submit feedback. Existing points and pet progress are untouched.",
       "The first Home screen after an update now shows the complete recent release recap in a scrollable card, with a one-tap dismissal and full update history.",
       "Notification registration and sign-out cleanup now check the current account and cancel stale setup attempts. Firebase remote push still needs the new APK.",
       "After a confirmed network reconnect, the current account refreshes active screens immediately instead of waiting for the next poll. Sensitive writes are never automatically replayed.",

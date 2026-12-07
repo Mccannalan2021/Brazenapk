@@ -25,6 +25,7 @@ import { useBM } from "~/lib/bm/provider";
 import { useData } from "~/lib/bm/data";
 import { markHomeDataReady } from "~/lib/bm/performance";
 import { UpdateNotice } from "./update-notice";
+import { VERSE_TESTING } from "~/lib/bm/brazenverse";
 import { husbandTitle, wifeTitle } from "~/lib/bm/titles";
 import { PartnerCode } from "./setup";
 import { FreeUseCard } from "./free-use";
@@ -603,6 +604,7 @@ export function HomeScreen() {
       />
       {joined && <PartnerLastActive />}
       {myId && <UpdateNotice key={myId} uid={myId} />}
+      {joined && VERSE_TESTING && <MenuGroup><NavigationRow icon="Sparkles" title="Brazenverse · In testing" subtitle="Explore your galaxy, collect companions and share beta feedback" onPress={()=>router.push(R.brazenverse)} /></MenuGroup>}
       {joined && <MenuGroup><NavigationRow icon="Search" title="App centre" subtitle="Search, pending actions and app health" onPress={() => router.push(R.appCentre)} /></MenuGroup>}
       <ErrorBox message={bm.error || (ready ? d.error : "")} />
       {/* Nothing below may show a zero or an empty list before the server has answered. */}

@@ -10,6 +10,7 @@ import { useNeedsYou } from "~/lib/bm/approvals";
 import { R, pathTo, isAppLink, type RoutePath } from "~/lib/bm/routes";
 import { journalData } from "~/lib/bm/journal";
 import { searchEntries, type SearchEntry } from "~/lib/bm/app-centre";
+import { VERSE_TESTING } from "~/lib/bm/brazenverse";
 import { snapshot } from "~/lib/bm/diagnostics";
 import { recentPerformance, type PerformanceSample } from "~/lib/bm/performance";
 import { Action, Card, Choice, ErrorBox, Field, Heading, Hint, Loading, MenuGroup, NavigationRow, Page, Section, Text, useAction } from "./ui";
@@ -55,6 +56,7 @@ function Search() {
   const husband=bm.relationship?.members.find(m=>m.role==="husband")?.user_id;
   const index=useMemo(()=>{
     const items: SearchEntry[]=shortcuts.map(([title,path])=>({key:path,title,category:"Screen",path}));
+    if(VERSE_TESTING)items.push({key:R.brazenverse,title:"Brazenverse · In testing",category:"Screen",path:R.brazenverse});
     if(!d.ready||d.error||!rid)return items;
     for(const row of d.habits)if(row.relationship_id===rid&&row.active)items.push({key:"task:"+row.id,title:row.title,category:row.assigned_to===husband?"Good Boy Duties":"Task",path:row.assigned_to===husband?R.favours:pathTo(row.penance_title?R.habits:R.tasks,{item:row.id})});
     for(const row of d.rewards)if(row.relationship_id===rid&&row.active)items.push({key:"reward:"+row.id,title:row.title,category:row.assigned_to===husband?"His reward":"Reward",path:row.assigned_to===husband?pathTo(R.favours,{tab:"favours"}):R.rewards});

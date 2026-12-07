@@ -74,3 +74,6 @@ These are engineering review documents, not a legal compliance certification. Co
 
 ### Stability & Performance 2.0
 App centre on Home includes pending approvals, local authorized title search and aggregate diagnostic measurements. Dashboard widgets can collapse; optional local text drafts and scoped editor refreshes reduce interrupted-work and loading friction. Native Firebase changes still require a separately approved APK.
+
+### Brazenverse (testing)
+Open Home → Brazenverse to explore six worlds, collect cosmetic companions, try optional daily adventures, and send beta feedback through the shared Bug log. Shared constellation progress is derived from existing authorized love notes. Cosmetics stay on the device; no real points or pet tokens are spent.
