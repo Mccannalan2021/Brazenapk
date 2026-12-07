@@ -76,3 +76,7 @@ The Supabase Backend repo's `docs/rebuild/` (README, REPORT, mobile-handoff, `co
 - Production web: https://brazenmalice.quest (and https://dbd48f6900.draftbit.dev); staging https://7e696bdd7e.draftbit.dev. Native builds/publishing come from Draftbit Publishing; iPhone push still needs a real bundle id, an APNs key and a new build.
 - The real couple's relationship is 1968c5cd… (engine 2 since 2026-10-23). Never leave it or delete its accounts.
 - Account deletion now works for every couple, favours included.
+
+## Application audit and QA handoff
+
+Read [`docs/full-app-audit-2026-12-06.md`](docs/full-app-audit-2026-12-06.md) for the pinned 61-route screen inventory, role-based walkthrough plan, evidence-linked source findings, runtime performance targets and test evidence requirements. It is a partial source audit, not a completed device test. Verify against the current branch before implementing changes; never mark an unexecuted test passed. Preserve independent consent withdrawal and emergency exit, account isolation and private media.
