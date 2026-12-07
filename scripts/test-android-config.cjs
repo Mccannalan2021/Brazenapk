@@ -24,6 +24,10 @@ function config(variant, googleFile, envName = "BRAZEN_DEV_GOOGLE_SERVICES_FILE"
 }
 
 try {
+  const appConfigSource = fs.readFileSync(configPath, "utf8");
+  assert.match(appConfigSource, /play-services-cast:22\.3\.1/);
+  assert.match(appConfigSource, /play-services-cast-framework:22\.3\.1/);
+
   const production = config();
   assert.equal(production.android.package, "brazen.scott");
   assert.equal(production.android.googleServicesFile, "./google-services.json");
