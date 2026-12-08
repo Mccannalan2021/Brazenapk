@@ -7,6 +7,7 @@ import {
   Eyebrow,
   Field,
   Figure,
+  Loading,
   SmallButton,
   Text,
   formatWhen,
@@ -150,13 +151,14 @@ export function ReviewPanel({
   compact?: boolean;
 }) {
   // A Not Completed report is judged as a demand: its penance follows.
-  const tasks = useData("tasks");
+  const tasks = useData("homeTasks");
   const habit = tasks.habits.find((h) => h.id === occurrence.habit_id);
   // Every report of her demand ("Done As I Was Told" or "Not Completed") gets
   // the same verdict as on Good Girl (bm_demand_review), wherever it's opened (contract B3).
   const bm = useBM();
   const wifeId = bm.relationship?.members.find((m) => m.role === "wife")?.user_id;
   const demand = occurrence.state === "submitted" && occurrence.assigned_to === wifeId;
+  if (!tasks.ready && (occurrence.outcome === "not_completed" || demand)) return <Loading error={tasks.error} onRetry={tasks.retry} rows={1}/>;
   if (habit && (occurrence.outcome === "not_completed" || demand))
     return <DemandVerdict occurrence={occurrence} habit={habit} />;
   return <GenericReview occurrence={occurrence} title={title} compact={compact} />;
