@@ -85,6 +85,7 @@ async function reminderDone(rid: string) {
       .eq("relationship_id", rid)
       .gte("day", dayKey(since))
       .order("day")
+      .order("reminder_id")
       .range(from, to),
   );
   for (const r of rows) {
@@ -275,8 +276,7 @@ export async function updateRecord(id: string, title: string, data: object) {
 
 /** After a write: its table and love notes. */
 function touched(type: unknown) {
-  markDirty("bm_notes");
-  if (!isRecordType(type)) return;
+  if (!isRecordType(type)) { markDirty("bm_notes"); return; }
   markDirty(RECORD_TABLES[type]);
   if (type === "daily-reminder") markDirty("bm_reminder_completions");
 }
