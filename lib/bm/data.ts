@@ -564,7 +564,7 @@ export function useData<K extends SetName>(...sets: K[]): Data<K> {
       // Realtime invalidation, explicit refresh and the foreground poll remain unchanged.
       staleTime: 45_000,
       // Only non-urgent historical/display datasets adapt; all other reads keep their existing cadence.
-      refetchInterval: poll === false ? false : () => {
+      refetchInterval: poll === false ? (false as const) : () => {
         const base = poll();
         const optional = set === "activity";
         const mode = getPerformanceMode();
