@@ -72,7 +72,7 @@ export function HomeScreen() {
   const ids = useCoupleIds();
   const balanceData=useData("balances");
   const inboxData=useData("unread");
-  const d = useData("tasks", "penance", "needs", "records");
+  const d = useData("homeTasks", "penance", "needs", "records");
   // Her balance: the ledger sum from the server (bm_balances).
   const points = balanceData.balances?.wife?.points ?? 0;
   // Good Girl is hers; the tasks she sets him (switched couples) are on His rewards.
@@ -165,11 +165,10 @@ export function HomeScreen() {
   // His Good Girl reviews render inline (a few at most); the rest are one tap away.
   const INLINE_REVIEWS = 3;
   const inlineReviews = husband ? pendingReviews.slice(0, INLINE_REVIEWS) : [];
-  const ready = d.ready && reminders.loaded && balanceData.ready && inboxData.ready;
+  const summaryReady = d.ready && inboxData.ready;
+  const ready = summaryReady && reminders.loaded && balanceData.ready;
+  const summaryLoading = <Loading error={d.error || inboxData.error} onRetry={async()=>{await Promise.all([d.retry(),inboxData.retry()]);}} rows={1} />;
   useEffect(() => { if (ready) markHomeDataReady(); }, [ready]);
-  const retry = async () => {
-    await Promise.all([d.retry(), reminders.retry(),balanceData.retry(),inboxData.retry()]);
-  };
   const todos: React.ComponentProps<typeof TodoRow>[] = [];
   if (liveInvite)
     todos.push({
@@ -488,7 +487,7 @@ export function HomeScreen() {
     <NavigationRow title="Accountability" subtitle="Progress, tasks, skips, penance, rewards and points for both of you" icon="ClipboardCheck" onPress={() => router.push(R.accountability)} />
     <NavigationRow title="Good Boy Duties" subtitle="His duties, rewards and points" icon="Gift" onPress={() => router.push(R.favours)} />
   </MenuGroup> : null;
-  const asksWidget = joined ? <Section title="Your asks & to-dos" action={{ label: "See all", onPress: () => router.push(R.approvals) }}>
+  const asksWidget = joined ? !summaryReady || !petitions.ready || (!husband && asks.data === undefined) ? summaryLoading : <Section title="Your asks & to-dos" action={{ label: "See all", onPress: () => router.push(R.approvals) }}>
     {herAsks.length || herRest.length ? <MenuGroup>{[...herAsks, ...herRest].map(t => <TodoRow key={t.label} {...t} />)}</MenuGroup> : <Hint>{"Nothing waiting on " + his + ", and nothing waiting on you."}</Hint>}
   </Section> : null;
   const arcadeBoard = <><Section title="Arcade board">
@@ -532,20 +531,20 @@ export function HomeScreen() {
     { id: "demands", title: "Today's demands", content: joined ? <TodayDemands /> : null },
     { id: "moment", title: "In the moment", content: momentBlock },
     { id: "together", title: "Start something together", content: joined ? workflowBlock : null },
-    { id: "reminders", title: "Reminders", content: remindersBlock },
+    { id: "reminders", title: "Reminders", content: reminders.loaded ? remindersBlock : <Loading error={reminders.error} onRetry={reminders.retry} rows={1}/> },
   ];
   const husbandWidgets = [
-    { id: "needs", title: "Needs you", fixed:true, content: joined ? needsBlock : null },
+    { id: "needs", title: "Needs you", fixed:true, content: joined ? summaryReady ? needsBlock : summaryLoading : null },
     { id: "latest", title: "Latest updates", content: joined ? <HerLatest /> : null },
     { id: "ai", title: "AI companion", content: <View className="flex-row"><LinkTile icon={bot.icon} title={"Talk to " + bot.name} caption="Open the chat" onPress={() => router.push(R.host)} /></View> },
     { id: "mood", title: "Set the mood", content: setMoodBlock },
   ];
   const wifeWidgets = [
-    { id: "urgent", title: "Urgent items", fixed:true, content: joined && herUrgent.length ? <MenuGroup>{herUrgent.map(t => <TodoRow key={t.label} {...t} />)}</MenuGroup> : null },
+    { id: "urgent", title: "Urgent items", fixed:true, content: joined ? !summaryReady ? summaryLoading : herUrgent.length ? <MenuGroup>{herUrgent.map(t => <TodoRow key={t.label} {...t} />)}</MenuGroup> : null : null },
     { id: "asks", title: "Your asks & to-dos", content: asksWidget },
   ];
   const widgets = [
-    ...(arcade ? [{ id: "arcade", title: "Arcade board", content: arcadeBoard }] : []),
+    ...(arcade ? [{ id: "arcade", title: "Arcade board", content: summaryReady ? arcadeBoard : summaryLoading }] : []),
     ...common.slice(0,1),
     ...(husband || arcade ? husbandWidgets : wifeWidgets),
     ...common.slice(1),
@@ -610,7 +609,6 @@ export function HomeScreen() {
       />
       {joined && <PartnerLastActive />}
       {myId && <UpdateNotice key={myId} uid={myId} />}
-      {joined && VERSE_TESTING && !ready && <MenuGroup><NavigationRow icon="Sparkles" title="Brazenverse · In testing" onPress={()=>router.push(R.brazenverse)}/></MenuGroup>}
 
       <ErrorBox message={bm.error || (ready ? d.error || balanceData.error || inboxData.error : "")} />
       {/* Nothing below may show a zero or an empty list before the server has answered. */}
