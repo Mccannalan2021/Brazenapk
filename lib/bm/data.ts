@@ -5,7 +5,8 @@ import type { Database, Tables } from "../bm-database";
 import { useBM } from "./provider";
 import type { Note } from "./records";
 import { dataKey, queryClient, readRecordsFor } from "./query";
-import { usePoll } from "./poll";
+import { usePoll, serverStruggling } from "./poll";
+import { getPerformanceMode } from "./adaptive-performance";
 import { recordPerformance } from "./performance";
 
 /**
@@ -536,7 +537,13 @@ export function useData<K extends SetName>(...sets: K[]): Data<K> {
       // Match the focus catch-up window; quickly revisiting a screen should use its warm cache.
       // Realtime invalidation, explicit refresh and the foreground poll remain unchanged.
       staleTime: 45_000,
-      refetchInterval: poll,
+      // Only non-urgent historical/display datasets adapt; all other reads keep their existing cadence.
+      refetchInterval: poll === false ? false : () => {
+        const base = poll();
+        const optional = set === "activity" || set === "ledger" || set === "tokens";
+        const mode = getPerformanceMode();
+        return optional && (mode === "Lightweight" || (mode === "Adaptive" && serverStruggling())) ? Math.max(60_000, base) : base;
+      },
     })),
     combine,
   });
