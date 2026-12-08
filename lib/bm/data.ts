@@ -341,7 +341,8 @@ const FETCH: { [K in SetName]: (w: Who) => Promise<Pick<Snapshot, FieldOf<K>>> }
   homeTasks: async ({uid,rid}) => {
     // The home counts and inline reviews need open occurrences and pending verdicts,
     // not the entire completed history. Keep every qualifying row, with no silent cap.
-    await refreshHabitSchedule(uid,rid);
+    const schedule=refreshHabitSchedule(uid,rid);
+    const habitsPromise=allRows("bm_habits",rid);
     const readOpen = async () => {
       const rows: Tables<"bm_habit_occurrences">[]=[];
       let cursor: string | undefined;
@@ -358,15 +359,14 @@ const FETCH: { [K in SetName]: (w: Who) => Promise<Pick<Snapshot, FieldOf<K>>> }
         cursor=next;
       }
     };
-    const [habits,occurrences]=await Promise.all([allRows("bm_habits",rid),readOpen()]);
+    const [habits,occurrences]=await Promise.all([habitsPromise,schedule.then(readOpen)]);
     return {habits,occurrences};
   },
   tasks: async ({ uid, rid }) => {
     // Schedule refresh is rate-limited; task rows themselves are still polled normally.
-    await refreshHabitSchedule(uid, rid);
     const [habits, occurrences] = await Promise.all([
       allRows("bm_habits", rid),
-      allRows("bm_habit_occurrences", rid),
+      refreshHabitSchedule(uid,rid).then(()=>allRows("bm_habit_occurrences",rid)),
     ]);
     return { habits, occurrences };
   },
