@@ -6,6 +6,7 @@ import LucideIcon from "~/lib/icons/LucideIcon";
 import { useBM } from "~/lib/bm/provider";
 import { useData, useInvalidate } from "~/lib/bm/data";
 import { assertResult, supabase } from "~/lib/bm/client";
+import { markNotificationsRead } from "~/lib/bm/notification-read";
 import { useReadQueue, queueRead, flushReadQueue, discardReadQueue } from "~/lib/bm/read-queue";
 import type { Tables } from "~/lib/bm-database";
 import { isThreadNotice } from "~/lib/bm/threads";
@@ -20,15 +21,7 @@ type Notice = Tables<"bm_notifications">;
 type FeedItem = { kind: "notice"; key: string; at: string; unread: boolean; notice: Notice };
 
 async function markSeen(list: Notice[]) {
-  // Bound concurrency so large unread collections do not block on a serial network waterfall.
-  let failed = false;
-  for (let i = 0; i < list.length; i += 8) {
-    const results = await Promise.allSettled(list.slice(i, i + 8).map(async (n) =>
-      assertResult(await supabase.rpc("bm_mark_notification_read", { notification_id: n.id })),
-    ));
-    if (results.some((result) => result.status === "rejected")) failed = true;
-  }
-  if (failed) throw new Error("Some notifications could not be marked as seen. Try again.");
+  await markNotificationsRead(list.map(n=>n.id));
 }
 
 /** The inbox: conversations, then one feed of notifications, unread first, with Send on top. */
@@ -168,7 +161,7 @@ export function InboxScreen() {
               accessibilityLabel={(item.read_at ? "" : "Unread: ") + item.title + ". Show me"}
               onPress={() => {
                 // Opening an item counts as seeing it.
-                if (!item.read_at)
+                if (!item.read_at && !pendingReads.has(item.id))
                   void acknowledge(item).catch(()=>undefined);
                 router.push(routeFor(item, verdict === "pending"));
               }}
