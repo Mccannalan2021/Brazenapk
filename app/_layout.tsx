@@ -36,6 +36,7 @@ import { BMProvider, useBM } from "@/lib/bm/provider";
 import { GuiCopyProvider } from "@/lib/bm/gui-copy";
 import { GuiCopyEditorBar } from "@/components/bm/gui-copy-editor";
 import { queryClient } from "@/lib/bm/query";
+import { useLogRocketTest } from "@/lib/bm/logrocket";
 import { usePushTaps } from "@/lib/bm/push";
 import { changeReadQueueScope, flushReadQueue } from "@/lib/bm/read-queue";
 import { watchReconnect } from "@/lib/bm/reconnect";
@@ -82,6 +83,7 @@ function OfflineReadHost() {
 }
 function PushHost() {
   const bm = useBM();
+  useLogRocketTest(bm.ready && bm.loaded ? bm.session?.user.id : undefined);
   usePushTaps({
     ready: bm.ready && (!bm.session || bm.loaded),
     uid: bm.session?.user.id,
