@@ -336,6 +336,23 @@ function parseNeeds(v: unknown): NeedsRow[] {
   });
 }
 
+/** Primary-key seek pagination avoids increasingly expensive offsets on large histories. */
+async function readTaskOccurrences(rid:string,openOnly:boolean){
+  const rows: Tables<"bm_habit_occurrences">[]=[];
+  let cursor:string|undefined;
+  for(;;){
+    let q=supabase.from("bm_habit_occurrences").select("*").eq("relationship_id",rid).order("id").limit(1000);
+    if(openOnly)q=q.or("completed_at.is.null,review_status.eq.pending,and(review_status.eq.returned,completed_at.not.is.null)");
+    if(cursor)q=q.gt("id",cursor);
+    const page=assertResult(await q)??[];
+    rows.push(...page);
+    if(page.length<1000)return rows;
+    const next=page[page.length-1].id;
+    if(!next||next===cursor)throw new Error("Task pagination did not advance.");
+    cursor=next;
+  }
+}
+
 type Who = { uid: string; rid: string };
 const FETCH: { [K in SetName]: (w: Who) => Promise<Pick<Snapshot, FieldOf<K>>> } = {
   homeTasks: async ({uid,rid}) => {
@@ -343,30 +360,14 @@ const FETCH: { [K in SetName]: (w: Who) => Promise<Pick<Snapshot, FieldOf<K>>> }
     // not the entire completed history. Keep every qualifying row, with no silent cap.
     const schedule=refreshHabitSchedule(uid,rid);
     const habitsPromise=allRows("bm_habits",rid);
-    const readOpen = async () => {
-      const rows: Tables<"bm_habit_occurrences">[]=[];
-      let cursor: string | undefined;
-      for (;;) {
-        let q=supabase.from("bm_habit_occurrences").select("*").eq("relationship_id",rid)
-          .or("completed_at.is.null,review_status.eq.pending,and(review_status.eq.returned,completed_at.not.is.null)")
-          .order("id").limit(1000);
-        if(cursor)q=q.gt("id",cursor);
-        const page=assertResult(await q)??[];
-        rows.push(...page);
-        if(page.length<1000)return rows;
-        const next=page[page.length-1].id;
-        if(next===cursor)throw new Error("Task pagination did not advance.");
-        cursor=next;
-      }
-    };
-    const [habits,occurrences]=await Promise.all([habitsPromise,schedule.then(readOpen)]);
+    const [habits,occurrences]=await Promise.all([habitsPromise,schedule.then(()=>readTaskOccurrences(rid,true))]);
     return {habits,occurrences};
   },
   tasks: async ({ uid, rid }) => {
     // Schedule refresh is rate-limited; task rows themselves are still polled normally.
     const [habits, occurrences] = await Promise.all([
       allRows("bm_habits", rid),
-      refreshHabitSchedule(uid,rid).then(()=>allRows("bm_habit_occurrences",rid)),
+      refreshHabitSchedule(uid,rid).then(()=>readTaskOccurrences(rid,false)),
     ]);
     return { habits, occurrences };
   },
