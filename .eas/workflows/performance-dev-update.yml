@@ -1,0 +1,34 @@
+name: Publish Brazen Performance Android dev update
+on:
+  workflow_dispatch: {}
+defaults:
+  tools:
+    node: "22"
+    corepack: true
+jobs:
+  update:
+    name: Validate and publish compatible development update
+    environment: preview
+    steps:
+      - uses: eas/checkout
+      - name: Prepare dependencies
+        run: |
+          mkdir -p "$HOME/.yarn"
+          if [ ! -e "$HOME/.yarn/patches" ]; then ln -s "$PWD/.yarn/patches" "$HOME/.yarn/patches"; fi
+          node .github/scripts/prepare-apk-build.mjs
+          corepack yarn install --no-immutable
+      - name: Verify development runtime and backend
+        run: |
+          export APP_VARIANT=devapk
+          unset BRAZEN_LEGACY_DEV_OTA
+          node -e 'const c=require("./app.config"); if(c.version!=="6.0.56" || c.android.package!=="brazen.scott.dev" || c.runtimeVersion.policy!=="appVersion" || c.extra.eas.projectId!=="5f85ad4f-0842-4cb5-8f81-248a4c0fcab6") process.exit(1)'
+          test "${EXPO_PUBLIC_SUPABASE_URL%/}" = "https://ponctxvihhgtkxeyczcu.supabase.co"
+          test -n "$EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY"
+          curl --fail --silent --show-error -H "apikey: $EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY" "$EXPO_PUBLIC_SUPABASE_URL/auth/v1/settings" -o /dev/null
+      - name: Check TypeScript
+        run: corepack yarn typecheck
+      - name: Publish Android devapk runtime 6.0.56
+        run: |
+          export APP_VARIANT=devapk
+          unset BRAZEN_LEGACY_DEV_OTA
+          npm exec --yes --package=eas-cli@28.2.0 -- eas update --platform android --channel devapk --environment preview --message "Brazen Performance Edition: progressive loading, adaptive caching, offline recovery and Performance Lab" --non-interactive
