@@ -1,5 +1,6 @@
 import { AppState, Platform } from "react-native";
-import { QueryClient, focusManager } from "@tanstack/react-query";
+import { QueryClient, focusManager, type Query } from "@tanstack/react-query";
+import { createRefreshQueue } from "./refresh-queue";
 import { type RecordCache, loadRecords, recordNotes } from "./records";
 import { pollDelay, serverStruggling } from "./poll";
 
@@ -12,6 +13,9 @@ export const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       staleTime: 10_000,
+      // Retain inactive datasets in memory across short navigation loops, but
+      // never persist private records to unencrypted browser/device storage.
+      gcTime: 10 * 60_000,
       refetchInterval: () => pollDelay(30_000),
       refetchIntervalInBackground: false,
       // App activation re-reads everything through the provider (records in full), so focus doesn't.
@@ -22,6 +26,21 @@ export const queryClient = new QueryClient({
     },
   },
 });
+
+const currentQuery = (q: Query) => q.isActive() && queryClient.getQueryCache().find({queryKey:q.queryKey,exact:true}) === q;
+const queuedRefresh = createRefreshQueue<Query>({
+  current: currentQuery,
+  fetching: q => q.state.fetchStatus === "fetching",
+  refresh: q => queryClient.refetchQueries({queryKey:q.queryKey,exact:true,type:"active"},{cancelRefetch:false}),
+});
+/** Mark all matching queries stale; only active queries are fetched, with trailing reconciliation. */
+export async function invalidateCoalesced(predicate: (q: Query) => boolean) {
+  const queries = queryClient.getQueryCache().findAll({predicate});
+  // Invalidation is synchronous internally before its resolved promise. Avoid yielding
+  // before taking the active-query snapshot and scheduling the shared refreshes.
+  void queryClient.invalidateQueries({predicate,refetchType:"none"});
+  await Promise.all(queries.filter(currentQuery).map(queuedRefresh));
+}
 
 // Native: polling pauses while the app is in the background.
 if (Platform.OS !== "web")

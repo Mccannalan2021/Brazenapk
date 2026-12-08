@@ -4,7 +4,7 @@ import Constants from "expo-constants";
 import * as Device from "expo-device";
 import * as Network from "expo-network";
 import { routeInfo } from "./routes";
-import { recordPerformance, recentPerformance, type PerformanceSample } from "./performance";
+import { networkDetail, recordPerformance, recentPerformance, type PerformanceSample } from "./performance";
 
 /**
  * Lightweight, privacy-safe diagnostics for Log a Bug.
@@ -173,7 +173,10 @@ export const recordingFetch: typeof fetch = async (input, init) => {
       : url.includes("/auth/v1/") ? "auth"
       : url.includes("/storage/v1/") ? "storage"
       : "other";
-    recordPerformance("network:" + group, Date.now() - started);
+    const elapsed = Date.now() - started;
+    recordPerformance("network:" + group, elapsed);
+    const detail = networkDetail(url);
+    if (detail) recordPerformance(detail, elapsed);
   }
 };
 

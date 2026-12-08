@@ -14,10 +14,29 @@ const start = Date.now();
 const samples = new Map<string, { count: number; total: number; max: number; window: number[]; cursor: number }>();
 let homeReady = false;
 let homeMounted = false;
-const MAX_METRICS = 40;
+const MAX_METRICS = 60;
+const DETAIL_ROUTES = {
+  "/rest/v1/rpc/bm_records_snapshot_v1":"records-batch",
+  "/rest/v1/rpc/bm_tasks_snapshot_v1":"tasks-batch",
+  "/rest/v1/rpc/bm_refresh_habits":"habit-refresh",
+  "/rest/v1/bm_habit_occurrences":"task-occurrences",
+  "/rest/v1/bm_habits":"habit-definitions",
+  "/rest/v1/bm_notifications":"notifications",
+  "/rest/v1/rpc/bm_needs_approval":"approvals",
+  "/rest/v1/rpc/bm_relationship_context":"membership",
+  "/rest/v1/rpc/bm_balances":"balances",
+  "/rest/v1/bm_points_ledger":"points-ledger",
+} as const;
+export function networkDetail(url: string): string | null {
+  // Exact, compile-time route allowlist. Never export the URL or its query parameters.
+  const path = url.replace(/^https?:\/\/[^/]+/i, "").split(/[?#]/,1)[0];
+  if (!Object.prototype.hasOwnProperty.call(DETAIL_ROUTES,path)) return null;
+  return "network-detail:" + DETAIL_ROUTES[path as keyof typeof DETAIL_ROUTES];
+}
+const detailMetrics = new Set<string>(Object.values(DETAIL_ROUTES).map(x => "network-detail:"+x));
 export function recordPerformance(metric: string, elapsedMs: number) {
   // Accept only internal, fixed metric labels, never arbitrary URLs or user text.
-  if (!/^(data:[a-zA-Z]+|network:(rpc|database|edge-function|auth|storage|other)|startup:js-to-home-(data|mount)|interaction:(action|next-js-frame))$/.test(metric)) return;
+  if (!/^(data:[a-zA-Z]+|network:(rpc|database|edge-function|auth|storage|other)|startup:js-to-home-(data|mount)|interaction:(action|next-js-frame))$/.test(metric) && !detailMetrics.has(metric)) return;
   if (!Number.isFinite(elapsedMs) || elapsedMs < 0) return;
   let entry = samples.get(metric);
   if (!entry) {

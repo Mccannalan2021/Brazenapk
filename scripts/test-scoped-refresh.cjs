@@ -19,7 +19,8 @@ vm.runInNewContext(ts.transpileModule(source.slice(start,end), {
   compilerOptions: {module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022},
 }).outputText, {
   exports: exportsObject,
-  queryClient: { async invalidateQueries({predicate}) { calls++; matched = keys.filter(queryKey => predicate({queryKey})); } },
+  // Stub the new coalescing boundary, preserving the exact production predicate.
+  async invalidateCoalesced(predicate) { calls++; matched = keys.filter(queryKey => predicate({queryKey})); },
 });
 (async () => {
   await exportsObject.invalidate("a","r1",["records","balances","records"]);

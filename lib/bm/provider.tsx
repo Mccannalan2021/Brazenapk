@@ -13,6 +13,7 @@ import { clearTextDrafts } from "./text-draft";
 import { watchReconnect } from "./reconnect";
 import {
   accountKey,
+  invalidateCoalesced,
   queryClient,
   resetRecords,
   setRecordsLive,
@@ -398,11 +399,10 @@ export function BMProvider({ children }: { children: React.ReactNode }) {
       pending.clear();
       // One cache scan and notification batch per Realtime burst, rather than one
       // for every affected dataset. Preserve account and relationship boundaries.
-      void queryClient.invalidateQueries({
-        predicate: (q) =>
-          q.queryKey[0] === "bm" && q.queryKey[1] === uid && q.queryKey[2] === rid &&
-          typeof q.queryKey[3] === "string" && sets.has(q.queryKey[3]),
-      });
+      void invalidateCoalesced(q =>
+        q.queryKey[0] === "bm" && q.queryKey[1] === uid && q.queryKey[2] === rid &&
+        typeof q.queryKey[3] === "string" && sets.has(q.queryKey[3]),
+      );
     };
     const mark = (sets: SetName[]) => {
       sets.forEach((s) => pending.add(s));
@@ -433,14 +433,13 @@ export function BMProvider({ children }: { children: React.ReactNode }) {
       // A single write can touch several watched tables. Refresh the thread only once per burst.
       threadTimer = setTimeout(() => {
         threadTimer = null;
-        void queryClient.invalidateQueries({
-        predicate: (q) =>
+        void invalidateCoalesced(q =>
           q.queryKey[0] === "bm" &&
           q.queryKey[1] === uid &&
           q.queryKey[2] === rid &&
           typeof q.queryKey[3] === "string" &&
           q.queryKey[3].startsWith("thread"),
-        });
+        );
       }, 400);
     };
     for (const table of ["bm_thread_replies", "bm_alerts", "bm_permission_requests"])

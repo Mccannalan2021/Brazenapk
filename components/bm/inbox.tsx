@@ -1,4 +1,4 @@
-import React, { useEffect } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { ErrorBox, Heading, Hint, Text, formatWhen, useAction, plural } from "./ui";
@@ -36,6 +36,27 @@ export function InboxScreen() {
   const d = useData("notifications", "tasks", "penance", "rewards", "initiations");
   const invalidate = useInvalidate();
   const seen = () => invalidate("notifications", "unread");
+  const scope = JSON.stringify([bm.session?.user.id,bm.relationship?.relationship_id]);
+  const [optimistic,setOptimistic] = useState<{scope:string; ids:ReadonlySet<string>}>({scope,ids:new Set()});
+  const inFlight = useRef(new Set<string>());
+  const pending = useMemo(()=>optimistic.scope===scope ? optimistic.ids : new Set<string>(),[optimistic,scope]);
+  async function markOne(n:Notice) {
+    const key=JSON.stringify([scope,n.id]);
+    if(inFlight.current.has(key))return;
+    inFlight.current.add(key);
+    setOptimistic(prev=>({scope,ids:new Set([...(prev.scope===scope?prev.ids:[]),n.id])}));
+    try {
+      assertResult(await supabase.rpc("bm_mark_notification_read",{notification_id:n.id}));
+      await seen();
+    } finally {
+      inFlight.current.delete(key);
+      setOptimistic(prev=>{
+        if(prev.scope!==scope)return prev;
+        const ids=new Set(prev.ids); ids.delete(n.id);
+        return {scope,ids};
+      });
+    }
+  }
   const a = useAction();
   const pull = useAction();
   const params = useLocalSearchParams<{ compose?: string; thread?: string; kind?: string }>();
@@ -51,13 +72,12 @@ export function InboxScreen() {
       );
   }, [params.compose, params.thread, params.kind]);
   const showNotices = bm.profile?.in_app_notifications !== false;
-  const notices = showNotices ? d.notifications : [];
-  // Updates and permission asks live in Notify partner's threads, not here.
-  const feed = notices.filter((n) => !isThreadNotice(n));
-  const unread = feed.filter((n) => !n.read_at);
+  // Keep optimistic UI local to the current scope; failure removes the overlay.
+  const feed = useMemo(()=>showNotices ? d.notifications.filter(n=>!isThreadNotice(n)).map(n=>pending.has(n.id)&&!n.read_at?{...n,read_at:n.created_at}:n) : [],[showNotices,d.notifications,pending]);
+  const unread = useMemo(()=>feed.filter(n=>!n.read_at),[feed]);
   const husband = bm.relationship?.role === "husband";
   const title = "Your inbox";
-  const data: FeedItem[] = feed
+  const data: FeedItem[] = useMemo(()=>feed
     .map((n) => ({
       kind: "notice" as const,
       key: "notice:" + n.id,
@@ -66,7 +86,7 @@ export function InboxScreen() {
       notice: n,
     }))
     // What still needs you comes first: unread items, then the newest.
-    .sort((x, y) => Number(y.unread) - Number(x.unread) || y.at.localeCompare(x.at));
+    .sort((x, y) => Number(y.unread) - Number(x.unread) || y.at.localeCompare(x.at)),[feed]);
   const subtitle = husband
     ? "What she’s done and what’s waiting on your verdict. Tap one to deal with it."
     : "New orders and reminders. Read them, then obey them.";
@@ -153,13 +173,7 @@ export function InboxScreen() {
               onPress={() => {
                 // Opening an item counts as seeing it.
                 if (!item.read_at)
-                  void Promise.resolve(supabase
-                    .rpc("bm_mark_notification_read", { notification_id: item.id }))
-                    .then((result) => {
-                      assertResult(result);
-                      return seen();
-                    })
-                    .catch(() => undefined);
+                  void markOne(item).catch(() => undefined);
                 router.push(routeFor(item, verdict === "pending"));
               }}
               className="flex-row items-start gap-3 rounded-xl active:opacity-80 web:focus-visible:outline-none web:focus-visible:ring-2 web:focus-visible:ring-ring"
@@ -217,14 +231,7 @@ export function InboxScreen() {
                   accessibilityLabel={"Mark " + item.title + " as seen"}
                   disabled={a.busy}
                   onPress={() =>
-                    void a.run(async () => {
-                      assertResult(
-                        await supabase.rpc("bm_mark_notification_read", {
-                          notification_id: item.id,
-                        }),
-                      );
-                      await seen();
-                    })
+                    void a.run(()=>markOne(item))
                   }
                 />
               )}
