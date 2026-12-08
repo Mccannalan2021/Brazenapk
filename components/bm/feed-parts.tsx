@@ -3,6 +3,7 @@ import { FlatList, Pressable, View, type ListRenderItem } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { BackBar, Card, Glow, Hint, Loading, Text } from "./ui";
 import LucideIcon, { type IconName } from "~/lib/icons/LucideIcon";
+import { usePerformanceMode } from "~/lib/bm/adaptive-performance";
 
 /**
  * The shared list shell for the Diary, Inbox, Love notes and Points history: glow, back arrow,
@@ -37,6 +38,7 @@ export function FeedList<T>({
   renderItem: ListRenderItem<T>;
   children?: React.ReactNode;
 }) {
+  const mode = usePerformanceMode();
   const ready = status?.ready ?? true;
   return (
     <SafeAreaView edges={["top", "left", "right"]} className="flex-1 bg-background">
@@ -44,6 +46,9 @@ export function FeedList<T>({
       <BackBar />
       <FlatList<T>
         data={ready ? data : []}
+        initialNumToRender={mode === "Lightweight" ? 5 : 8}
+        maxToRenderPerBatch={mode === "Lightweight" ? 4 : 8}
+        windowSize={mode === "Lightweight" ? 7 : 15}
         keyExtractor={keyExtractor}
         onRefresh={onRefresh}
         refreshing={refreshing}
