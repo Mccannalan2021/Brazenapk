@@ -53,6 +53,20 @@ export function HomeScreen() {
   const scroll = useRef<ScrollView>(null);
   const [momentY, setMomentY] = useState<number | null>(null);
   const [afterDarkOpen, setAfterDarkOpen] = useState(false);
+  const [extrasReady, setExtrasReady] = useState(false);
+  // Let the first Home paint and its navigation win over non-urgent widget reads.
+  // Cancel if the user leaves before the widgets start; once mounted, keep their state.
+  useFocusEffect(useCallback(() => {
+    if (extrasReady) return;
+    let timeout: ReturnType<typeof setTimeout> | undefined;
+    const frame = requestAnimationFrame(() => {
+      timeout = setTimeout(() => setExtrasReady(true), 400);
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+      clearTimeout(timeout);
+    };
+  }, [extrasReady]));
   useEffect(() => {
     if (section !== "moment" || momentY === null) return;
     scroll.current?.scrollTo({ y: Math.max(0, momentY - 16), animated: true });
@@ -152,8 +166,9 @@ export function HomeScreen() {
   const todayKey = dayKey(new Date());
   const reminderAct = useAction();
   // Her own asks still waiting on him: open threads plus pending petitions.
-  const asks = useThreads("waiting_on_partner", !husband);
-  const petitions = useData(...((!husband ? ["petitions"] : []) as "petitions"[]));
+  const loadAsks = !husband && joined && extrasReady;
+  const asks = useThreads("waiting_on_partner", loadAsks);
+  const petitions = useData(...((loadAsks ? ["petitions"] : []) as "petitions"[]));
   const myAsks =
     (asks.data?.length ?? 0) + (petitions.petitions ?? []).filter((p) => p.status === "pending").length;
   // Rewards she owes him: the engine's claims (once marked done, for her feedback).
@@ -166,9 +181,9 @@ export function HomeScreen() {
   const INLINE_REVIEWS = 3;
   const inlineReviews = husband ? pendingReviews.slice(0, INLINE_REVIEWS) : [];
   const summaryReady = d.ready && inboxData.ready;
-  const ready = summaryReady && reminders.loaded && balanceData.ready;
+  const allHomeDataReady = summaryReady && reminders.loaded && balanceData.ready;
   const summaryLoading = <Loading error={d.error || inboxData.error} onRetry={async()=>{await Promise.all([d.retry(),inboxData.retry()]);}} rows={1} />;
-  useEffect(() => { if (ready) markHomeDataReady(); }, [ready]);
+  useEffect(() => { if (allHomeDataReady) markHomeDataReady(); }, [allHomeDataReady]);
   const todos: React.ComponentProps<typeof TodoRow>[] = [];
   if (liveInvite)
     todos.push({
@@ -487,7 +502,7 @@ export function HomeScreen() {
     <NavigationRow title="Accountability" subtitle="Progress, tasks, skips, penance, rewards and points for both of you" icon="ClipboardCheck" onPress={() => router.push(R.accountability)} />
     <NavigationRow title="Good Boy Duties" subtitle="His duties, rewards and points" icon="Gift" onPress={() => router.push(R.favours)} />
   </MenuGroup> : null;
-  const asksWidget = joined ? !summaryReady ? summaryLoading : !petitions.ready || (!husband && asks.data === undefined) ? <Loading error={petitions.error || (asks.error instanceof Error ? asks.error.message : "")} onRetry={async()=>{await Promise.all([petitions.retry(),!husband?asks.refetch():Promise.resolve()]);}} rows={1}/> : <Section title="Your asks & to-dos" action={{ label: "See all", onPress: () => router.push(R.approvals) }}>
+  const asksWidget = joined ? !summaryReady ? summaryLoading : !extrasReady ? <Hint>Loading your asks…</Hint> : !petitions.ready || (!husband && asks.data === undefined) ? <Loading error={petitions.error || (asks.error instanceof Error ? asks.error.message : "")} onRetry={async()=>{await Promise.all([petitions.retry(),!husband?asks.refetch():Promise.resolve()]);}} rows={1}/> : <Section title="Your asks & to-dos" action={{ label: "See all", onPress: () => router.push(R.approvals) }}>
     {herAsks.length || herRest.length ? <MenuGroup>{[...herAsks, ...herRest].map(t => <TodoRow key={t.label} {...t} />)}</MenuGroup> : <Hint>{"Nothing waiting on " + his + ", and nothing waiting on you."}</Hint>}
   </Section> : null;
   const arcadeBoard = <><Section title="Arcade board">
@@ -528,14 +543,14 @@ export function HomeScreen() {
     { id: "focus", title: "Focus", fixed:true, content: joined ? <><FocusPin /><HerFocusPin compact={husband || arcade} /></> : null },
     { id:"brazenverse",title:"Brazenverse",halfSafe:true,content:joined&&VERSE_TESTING?<MenuGroup><NavigationRow icon="Sparkles" title="Brazenverse · In testing" onPress={()=>router.push(R.brazenverse)}/></MenuGroup>:null },
     { id:"app-centre",title:"App centre",halfSafe:true,content:joined?<MenuGroup><NavigationRow icon="Search" title="App centre" onPress={()=>router.push(R.appCentre)}/></MenuGroup>:null },
-    { id: "demands", title: "Today's demands", content: joined ? <TodayDemands /> : null },
+    { id: "demands", title: "Today's demands", content: joined ? extrasReady ? <TodayDemands /> : <Hint>Loading today’s demands…</Hint> : null },
     { id: "moment", title: "In the moment", content: momentBlock },
     { id: "together", title: "Start something together", content: joined ? workflowBlock : null },
     { id: "reminders", title: "Reminders", content: reminders.loaded ? remindersBlock : <Loading error={reminders.error} onRetry={reminders.retry} rows={1}/> },
   ];
   const husbandWidgets = [
     { id: "needs", title: "Needs you", fixed:true, content: joined ? summaryReady ? needsBlock : summaryLoading : null },
-    { id: "latest", title: "Latest updates", content: joined ? <HerLatest /> : null },
+    { id: "latest", title: "Latest updates", content: joined ? extrasReady ? <HerLatest /> : <Hint>Loading latest updates…</Hint> : null },
     { id: "ai", title: "AI companion", content: <View className="flex-row"><LinkTile icon={bot.icon} title={"Talk to " + bot.name} caption="Open the chat" onPress={() => router.push(R.host)} /></View> },
     { id: "mood", title: "Set the mood", content: setMoodBlock },
   ];
@@ -610,23 +625,17 @@ export function HomeScreen() {
       {joined && <PartnerLastActive />}
       {myId && <UpdateNotice key={myId} uid={myId} />}
 
-      <ErrorBox message={bm.error || (ready ? d.error || balanceData.error || inboxData.error : "")} />
-      {/* Nothing below may show a zero or an empty list before the server has answered. */}
-      {!ready ? (
-        <>
-          <Section title="Quick access">
-            <TileGrid tiles={[
-              {icon:"ClipboardCheck",label:"Tasks",href:R.habits},
-              {icon:"ListChecks",label:"Reminders",href:R.reminders},
-              {icon:"Bell",label:"Inbox",href:R.notifications},
-              {icon:"Search",label:"App centre",href:R.appCentre},
-            ]}/>
-          </Section>
-          <Loading error={d.error || reminders.error || balanceData.error || inboxData.error} onRetry={async () => { await Promise.all([d.retry(), reminders.retry(), balanceData.retry(), inboxData.retry()]); }} />
-        </>
-      ) : (
-        body
-      )}
+      <ErrorBox message={bm.error || balanceData.error} />
+      <Section title="Quick access">
+        <TileGrid tiles={[
+          {icon:"ClipboardCheck",label:"Tasks",href:R.habits},
+          {icon:"ListChecks",label:"Reminders",href:R.reminders},
+          {icon:"Bell",label:"Inbox",href:R.notifications},
+          {icon:"Search",label:"App centre",href:R.appCentre},
+        ]}/>
+      </Section>
+      {/* Each data-backed widget waits for its own confirmed data, not the whole dashboard. */}
+      {body}
       {afterDarkOpen&&<Sheet
         open={afterDarkOpen}
         onClose={() => setAfterDarkOpen(false)}
