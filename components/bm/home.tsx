@@ -622,7 +622,7 @@ export function HomeScreen() {
               {icon:"Search",label:"App centre",href:R.appCentre},
             ]}/>
           </Section>
-          <Loading error={d.error || reminders.error || balanceData.error || inboxData.error} onRetry={retry} />
+          <Loading error={d.error || reminders.error || balanceData.error || inboxData.error} onRetry={async () => { await Promise.all([d.retry(), reminders.retry(), balanceData.retry(), inboxData.retry()]); }} />
         </>
       ) : (
         body
