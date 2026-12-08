@@ -128,6 +128,7 @@ export type Snapshot = {
 /** Data sets and the snapshot fields each one fills. */
 export const SETS = {
   tasks: ["habits", "occurrences"],
+  homeTasks: ["habits", "occurrences"],
   rewards: ["rewards", "claims"],
   penance: ["punishments", "completions"],
   records: ["notes", "loveNotes"],
@@ -337,6 +338,29 @@ function parseNeeds(v: unknown): NeedsRow[] {
 
 type Who = { uid: string; rid: string };
 const FETCH: { [K in SetName]: (w: Who) => Promise<Pick<Snapshot, FieldOf<K>>> } = {
+  homeTasks: async ({uid,rid}) => {
+    // The home counts and inline reviews need open occurrences and pending verdicts,
+    // not the entire completed history. Keep every qualifying row, with no silent cap.
+    await refreshHabitSchedule(uid,rid);
+    const readOpen = async () => {
+      const rows: Tables<"bm_habit_occurrences">[]=[];
+      let cursor: string | undefined;
+      for (;;) {
+        let q=supabase.from("bm_habit_occurrences").select("*").eq("relationship_id",rid)
+          .or("completed_at.is.null,review_status.eq.pending,and(review_status.eq.returned,completed_at.not.is.null)")
+          .order("id").limit(1000);
+        if(cursor)q=q.gt("id",cursor);
+        const page=assertResult(await q)??[];
+        rows.push(...page);
+        if(page.length<1000)return rows;
+        const next=page[page.length-1].id;
+        if(next===cursor)throw new Error("Task pagination did not advance.");
+        cursor=next;
+      }
+    };
+    const [habits,occurrences]=await Promise.all([allRows("bm_habits",rid),readOpen()]);
+    return {habits,occurrences};
+  },
   tasks: async ({ uid, rid }) => {
     // Schedule refresh is rate-limited; task rows themselves are still polled normally.
     await refreshHabitSchedule(uid, rid);
@@ -565,6 +589,7 @@ export async function invalidate(uid: string | undefined, rid: string | undefine
   if (!uid || !rid) return;
   if (!sets.length) return;
   const wanted = new Set<string>(sets);
+  if (wanted.has("tasks")) wanted.add("homeTasks");
   // One cache traversal and notification batch, preserving the same scoped prefix matching.
   await queryClient.invalidateQueries({
     predicate: (q) =>
