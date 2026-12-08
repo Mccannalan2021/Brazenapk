@@ -22,6 +22,7 @@ import LucideIcon, { IconName } from "~/lib/icons/LucideIcon";
 import { useTheme } from "~/theming/ThemeProvider";
 import { errorMessage } from "~/lib/bm/client";
 import { recordPerformance } from "~/lib/bm/performance";
+import { getPerformanceMode, usePerformanceMode } from "~/lib/bm/adaptive-performance";
 import { flattenText, requestQuote } from "~/lib/bm/quote-store";
 import { R, ROOT_PATHS } from "~/lib/bm/routes";
 import { useBM } from "~/lib/bm/provider";
@@ -259,17 +260,20 @@ export function QuickTile({
   label,
   onPress,
   badge,
+  onPressIn,
 }: {
   icon: IconName;
   label: string;
   onPress: () => void;
   badge?: string;
+  onPressIn?: () => void;
 }) {
   return (
     <Pressable android_ripple={nativeRipple}
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={onPress}
+      onPressIn={onPressIn}
       className="w-[23%] grow items-center gap-2 rounded-2xl py-3 active:bg-muted web:hover:bg-muted web:focus-visible:outline-none web:focus-visible:ring-2 web:focus-visible:ring-ring"
     >
       <View className="h-14 w-14 items-center justify-center rounded-full border border-primary/30 bg-secondary">
@@ -301,6 +305,7 @@ export function TileGrid({ tiles }: { tiles: Tile[] }) {
           icon={t.icon}
           label={t.label}
           badge={t.badge}
+          onPressIn={()=>{ if(getPerformanceMode()==="Full" && typeof t.href === "string" && [R.appCentre,R.preferences,R.updates].some(path=>path===t.href)) { try { router.prefetch(t.href); } catch { /* navigation works without prefetch */ } } }}
           onPress={() => router.push(t.href)}
         />
       ))}
@@ -858,7 +863,9 @@ export function Busy() {
 /** Loading placeholder shaped like the content (never an empty state while data is pending). */
 export function Skeleton({ rows = 3, lines = 2 }: { rows?: number; lines?: number }) {
   const pulse = useRef(new Animated.Value(0.45)).current;
+  const performanceMode = usePerformanceMode();
   React.useEffect(() => {
+    if (performanceMode === "Lightweight") { pulse.setValue(0.75); return; }
     const loop = Animated.loop(
       Animated.sequence([
         Animated.timing(pulse, {
@@ -875,7 +882,7 @@ export function Skeleton({ rows = 3, lines = 2 }: { rows?: number; lines?: numbe
     );
     loop.start();
     return () => loop.stop();
-  }, [pulse]);
+  }, [pulse, performanceMode]);
   return (
     <Animated.View
       accessibilityRole="progressbar"
