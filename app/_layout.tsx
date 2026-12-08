@@ -37,6 +37,9 @@ import { GuiCopyProvider } from "@/lib/bm/gui-copy";
 import { GuiCopyEditorBar } from "@/components/bm/gui-copy-editor";
 import { queryClient } from "@/lib/bm/query";
 import { usePushTaps } from "@/lib/bm/push";
+import { changeReadQueueScope, flushReadQueue } from "@/lib/bm/read-queue";
+import { watchReconnect } from "@/lib/bm/reconnect";
+import { AppState } from "react-native";
 import { installDiagnostics } from "@/lib/bm/diagnostics";
 import { initializePerformanceMode, usePerformanceMode } from "@/lib/bm/adaptive-performance";
 import { QuoteHost } from "@/components/bm/quote";
@@ -59,6 +62,24 @@ export {
   ErrorBoundary,
 } from "expo-router";
 
+function OfflineReadHost() {
+  const bm=useBM();
+  const uid=bm.session?.user.id,rid=bm.relationship?.relationship_id;
+  const ready=bm.ready&&bm.loaded;
+  React.useEffect(()=>{
+    if(!bm.ready)return;
+    if(ready&&uid&&rid)changeReadQueueScope({uid,rid});
+    else if(!uid||ready)changeReadQueueScope(null);
+  },[uid,rid,ready,bm.ready]);
+  React.useEffect(()=>{
+    if(!ready||!uid||!rid)return;
+    const stop=watchReconnect(()=>void flushReadQueue());
+    const sub=AppState.addEventListener("change",s=>{if(s==="active")void flushReadQueue();});
+    const timer=setTimeout(()=>void flushReadQueue(),1500);
+    return()=>{stop();sub.remove();clearTimeout(timer);};
+  },[ready,uid,rid]);
+  return null;
+}
 function PushHost() {
   const bm = useBM();
   usePushTaps({
@@ -159,6 +180,7 @@ function RootContent() {
         <QueryClientProvider client={queryClient}>
           <BMProvider>
           <PushHost />
+          <OfflineReadHost />
           <GuiCopyProvider>
           <View className="flex-1">
             <GuiCopyEditorBar />
