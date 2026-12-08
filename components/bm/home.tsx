@@ -99,8 +99,8 @@ export function HomeScreen() {
       return { p, done, state: status(p.id,done) };
     });
   }, [d.punishments, d.completions, d.notes, ids.wifeId, ids.husbandId]);
-  const toServe = penance.filter((x) => x.p.active && x.p.assigned_to && !x.done);
-  const penanceSentBack = penance.filter((x) => x.state === "revise").length;
+  const toServe = useMemo(()=>penance.filter((x) => x.p.active && x.p.assigned_to && !x.done),[penance]);
+  const penanceSentBack = useMemo(()=>penance.filter((x) => x.state === "revise").length,[penance]);
   // What's waiting on me, as the server counts it (the same list as Needs you).
   const needsCounts = useMemo(() => {
     const counts = new Map<string, number>();
