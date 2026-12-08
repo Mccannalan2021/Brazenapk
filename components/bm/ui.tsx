@@ -930,7 +930,7 @@ export function useAction() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
-  async function run(task: () => Promise<void>) {
+  const run = React.useCallback(async (task: () => Promise<void>) => {
     if (lock.current) return;
     lock.current = true;
     const started = Date.now();
@@ -938,7 +938,11 @@ export function useAction() {
     setError("");
     setMessage("");
     try {
-      await task();
+      const syncStarted = Date.now();
+      let pending: Promise<void>;
+      try { pending = task(); }
+      finally { recordPerformance("interaction:action-sync", Date.now() - syncStarted); }
+      await pending;
     } catch (e) {
       setError(errorMessage(e));
     } finally {
@@ -946,12 +950,12 @@ export function useAction() {
       lock.current = false;
       setBusy(false);
     }
-  }
-  function clear() {
+  }, []);
+  const clear = React.useCallback(() => {
     setError("");
     setMessage("");
-  }
-  return { busy, error, message, setMessage, run, clear };
+  }, []);
+  return React.useMemo(() => ({ busy, error, message, setMessage, run, clear }), [busy, error, message, run, clear]);
 }
 export function Choice({
   label,
