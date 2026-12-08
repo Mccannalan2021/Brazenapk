@@ -487,7 +487,7 @@ export function HomeScreen() {
     <NavigationRow title="Accountability" subtitle="Progress, tasks, skips, penance, rewards and points for both of you" icon="ClipboardCheck" onPress={() => router.push(R.accountability)} />
     <NavigationRow title="Good Boy Duties" subtitle="His duties, rewards and points" icon="Gift" onPress={() => router.push(R.favours)} />
   </MenuGroup> : null;
-  const asksWidget = joined ? !summaryReady || !petitions.ready || (!husband && asks.data === undefined) ? summaryLoading : <Section title="Your asks & to-dos" action={{ label: "See all", onPress: () => router.push(R.approvals) }}>
+  const asksWidget = joined ? !summaryReady ? summaryLoading : !petitions.ready || (!husband && asks.data === undefined) ? <Loading error={petitions.error || (asks.error instanceof Error ? asks.error.message : "")} onRetry={async()=>{await Promise.all([petitions.retry(),!husband?asks.refetch():Promise.resolve()]);}} rows={1}/> : <Section title="Your asks & to-dos" action={{ label: "See all", onPress: () => router.push(R.approvals) }}>
     {herAsks.length || herRest.length ? <MenuGroup>{[...herAsks, ...herRest].map(t => <TodoRow key={t.label} {...t} />)}</MenuGroup> : <Hint>{"Nothing waiting on " + his + ", and nothing waiting on you."}</Hint>}
   </Section> : null;
   const arcadeBoard = <><Section title="Arcade board">
