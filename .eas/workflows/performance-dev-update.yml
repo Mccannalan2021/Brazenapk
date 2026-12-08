@@ -27,8 +27,10 @@ jobs:
           curl --fail --silent --show-error -H "apikey: $EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY" "$EXPO_PUBLIC_SUPABASE_URL/auth/v1/settings" -o /dev/null
       - name: Check TypeScript
         run: corepack yarn typecheck
+      - name: Check regression contracts
+        run: corepack yarn test:regression
       - name: Publish Android devapk runtime 6.0.56
         run: |
           export APP_VARIANT=devapk
           unset BRAZEN_LEGACY_DEV_OTA
-          npm exec --yes --package=eas-cli@28.2.0 -- eas update --platform android --channel devapk --environment preview --message "Brazen Performance Edition: progressive loading, adaptive caching, offline recovery and Performance Lab" --non-interactive
+          npm exec --yes --package=eas-cli@28.2.0 -- eas update --platform android --channel devapk --environment preview --message "Brazen 6.0.56: responsive Home shortcuts and independent widgets" --non-interactive
