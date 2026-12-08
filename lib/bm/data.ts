@@ -540,7 +540,7 @@ export function useData<K extends SetName>(...sets: K[]): Data<K> {
       // Only non-urgent historical/display datasets adapt; all other reads keep their existing cadence.
       refetchInterval: poll === false ? false : () => {
         const base = poll();
-        const optional = set === "activity" || set === "ledger" || set === "tokens";
+        const optional = set === "activity";
         const mode = getPerformanceMode();
         return optional && (mode === "Lightweight" || (mode === "Adaptive" && serverStruggling())) ? Math.max(60_000, base) : base;
       },
