@@ -357,14 +357,18 @@ export function BMProvider({ children }: { children: React.ReactNode }) {
   const rid = relationship?.relationship_id;
   useEffect(() => {
     if (!session?.user.id || !rid) return;
+    const scopedUid = session.user.id;
+    let alive = true;
     let busy = false;
     const check = async () => {
-      if (busy) return;
+      if (!alive || userRef.current !== scopedUid || busy) return;
       busy = true;
       contextAt.current = Date.now();
       try {
         const r = await supabase.rpc("bm_relationship_context");
-        if (!r.error && !r.data && hadRelationship.current) void dissolve();
+        if (alive && userRef.current === scopedUid && !r.error && !r.data && hadRelationship.current) void dissolve();
+      } catch {
+        // Transient network failures must not produce an unhandled rejection or dissolve a space.
       } finally {
         busy = false;
       }
@@ -381,6 +385,7 @@ export function BMProvider({ children }: { children: React.ReactNode }) {
           void supabase.removeChannel(channel);
       });
     return () => {
+      alive = false;
       clearInterval(timer);
       void supabase.removeChannel(channel);
     };
@@ -390,10 +395,12 @@ export function BMProvider({ children }: { children: React.ReactNode }) {
   const uid = session?.user.id;
   useEffect(() => {
     if (!uid || !rid) return;
+    let alive = true;
     let timer: ReturnType<typeof setTimeout> | null = null;
     const pending = new Set<SetName>();
     const flush = () => {
       timer = null;
+      if (!alive || userRef.current !== uid) return;
       const sets = new Set<string>(pending);
       pending.clear();
       // One cache scan and notification batch per Realtime burst, rather than one
@@ -405,6 +412,7 @@ export function BMProvider({ children }: { children: React.ReactNode }) {
       });
     };
     const mark = (sets: SetName[]) => {
+      if (!alive || userRef.current !== uid) return;
       sets.forEach((s) => pending.add(s));
       if (!timer) timer = setTimeout(flush, 400);
     };
@@ -414,6 +422,7 @@ export function BMProvider({ children }: { children: React.ReactNode }) {
         "postgres_changes",
         { event: "*", schema: "public", table, filter: "relationship_id=eq." + rid },
         () => {
+          if (!alive || userRef.current !== uid) return;
           markDirty(table);
           // Penance verdicts, reminder decisions and asks also change what's waiting on whom.
           mark(["records", "needs"]);
@@ -429,10 +438,11 @@ export function BMProvider({ children }: { children: React.ReactNode }) {
     // open thread at once (their keys are "threads:<filter>" / "thread:<kind>:<id>").
     let threadTimer: ReturnType<typeof setTimeout> | null = null;
     const threads = () => {
-      if (threadTimer) return;
+      if (!alive || userRef.current !== uid || threadTimer) return;
       // A single write can touch several watched tables. Refresh the thread only once per burst.
       threadTimer = setTimeout(() => {
         threadTimer = null;
+        if (!alive || userRef.current !== uid) return;
         void queryClient.invalidateQueries({
         predicate: (q) =>
           q.queryKey[0] === "bm" &&
@@ -451,9 +461,10 @@ export function BMProvider({ children }: { children: React.ReactNode }) {
       );
     channel.subscribe((status) => {
       // A read made before the channel was up is redone in full once it connects (lib/bm/query.ts).
-      setRecordsLive(status === "SUBSCRIBED");
+      if (alive && userRef.current === uid) setRecordsLive(status === "SUBSCRIBED");
     });
     return () => {
+      alive = false;
       setRecordsLive(false);
       if (timer) clearTimeout(timer);
       if (threadTimer) clearTimeout(threadTimer);
