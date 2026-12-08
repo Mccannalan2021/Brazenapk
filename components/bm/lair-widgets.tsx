@@ -5,6 +5,11 @@ import {useBM} from "~/lib/bm/provider";
 import {normalizeLayout,moveWidget,widgetWidth,type WidgetLayout} from "~/lib/bm/widget-layout";
 import {Action,Choice,ErrorBox,Hint,Sheet,SmallButton,Text,Toggle} from "./ui";
 export type Widget={id:string;title:string;content:React.ReactNode;fixed?:boolean;halfSafe?:boolean};
+class WidgetRecovery extends React.Component<{children:React.ReactNode},{failed:boolean}>{
+  state={failed:false};
+  static getDerivedStateFromError(){return {failed:true};}
+  render(){return this.state.failed?<View className="gap-2 rounded-2xl border border-border bg-card p-3"><Hint>This widget could not render. Other widgets are still available.</Hint><Action secondary label="Reload widget" onPress={()=>this.setState({failed:false})}/></View>:this.props.children;}
+}
 type Props={scope:string;widgets:Widget[];forceVisible?:string;page?:string};
 /** Generic, explicitly opted-in widget layout. Existing Lair keys remain compatible. */
 export function LairWidgets({scope,widgets,forceVisible,page}:Props){
@@ -63,14 +68,16 @@ function LayoutEditor({storageKey:key,widgets,sig,forceVisible,page}:{storageKey
         if(!widget)return null;
         const compact=compactIds.has(id)&&id!==forceVisible;
         const half=halfIds.has(id)&&id!==forceVisible;
+        // Only optional widgets are isolated; fixed or force-visible controls retain their existing error path.
+        const content=widget.fixed||id===forceVisible?widget.content:<WidgetRecovery>{widget.content}</WidgetRecovery>;
         return <View key={id} style={{width:widgetWidth(width,half,!!widget.halfSafe)}} className="min-w-0">
           {compact?<View className="gap-2 rounded-2xl border border-border bg-card p-3">
             <View className="flex-row flex-wrap items-center justify-between gap-2">
               <Text className="flex-1 text-h6">{widget.title}</Text>
               <SmallButton icon={expanded.includes(id)?"ChevronUp":"ChevronDown"} label={expanded.includes(id)?"Collapse":"Expand"} onPress={()=>setExpanded(prev=>prev.includes(id)?prev.filter(x=>x!==id):[...prev,id])}/>
             </View>
-            {expanded.includes(id)&&widget.content}
-          </View>:widget.content}
+            {expanded.includes(id)&&content}
+          </View>:content}
         </View>;
       })}
     </View>
