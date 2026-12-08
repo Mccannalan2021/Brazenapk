@@ -526,7 +526,13 @@ export function useData<K extends SetName>(...sets: K[]): Data<K> {
       // Match the focus catch-up window; quickly revisiting a screen should use its warm cache.
       // Realtime invalidation, explicit refresh and the foreground poll remain unchanged.
       staleTime: 45_000,
-      refetchInterval: poll,
+      // These sets have Realtime invalidation and manual refresh. Avoid a redundant
+      // 30-second polling burst while keeping time-sensitive flows and tasks unchanged.
+      refetchInterval: poll === false ? false : () => {
+        const interval = poll();
+        return set === "activity" || set === "rewards" || set === "proposals" || set === "petitions"
+          ? Math.max(60_000, interval) : interval;
+      },
     })),
     combine,
   });
