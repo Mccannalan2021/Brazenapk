@@ -318,7 +318,7 @@ export function BMProvider({ children }: { children: React.ReactNode }) {
     const tick = () => {
       if (!alive) return;
       timer = setTimeout(() => {
-        if (appInFront()) void reload().finally(tick);
+        if (appInFront()) void (inflight.current ?? reload()).finally(tick);
         else tick();
       }, pollDelay(30_000));
     };
