@@ -135,7 +135,7 @@ assert.match(guiCopySource, /useGuiCopyLabel<T>\(value: T\): T \{\s*const ctx = 
 assert.match(guiCopySource, /\[active, ready, copy, register\]/);
 assert.match(guiCopySource, /<LabelContext.Provider value=\{labelContext\}>/);
 assert.match(fs.readFileSync("components/ui/button.tsx", "utf8"), /android_ripple=\{/);
-assert.match(fs.readFileSync("app/_layout.tsx", "utf8"), /animation: Platform.OS === "android" \? "none" : "default"/);
+assert.match(fs.readFileSync("app/_layout.tsx", "utf8"), /animation: Platform.OS === "android" \|\| performanceMode === "Lightweight" \? "none" : "default"/);
 
 // Repeated type scans must skip unrelated JSON without sharing mutable parsed payloads.
 const noteExports = {};
