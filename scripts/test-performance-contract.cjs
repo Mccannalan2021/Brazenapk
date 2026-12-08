@@ -76,6 +76,7 @@ const { loadRecords, recordNotes, markDirty } = exportsObject;
   const queryExports = {};
   const fullReads = [];
   let finishFirst;
+  let failNext = false;
   vm.runInNewContext(ts.transpileModule(fs.readFileSync("lib/bm/query.ts", "utf8"), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   }).outputText, {
@@ -88,6 +89,7 @@ const { loadRecords, recordNotes, markDirty } = exportsObject;
         recordNotes: () => [],
         loadRecords: async (rid, prev, full) => {
           fullReads.push(full);
+          if (failNext) { failNext = false; throw new Error("Synthetic refresh failure"); }
           if (fullReads.length === 1) await new Promise((resolve) => { finishFirst = resolve; });
           return { rid, loveNotes: [] };
         },
@@ -105,6 +107,14 @@ const { loadRecords, recordNotes, markDirty } = exportsObject;
   await first;
   await queryExports.readRecordsFor("u", "r");
   assert.deepEqual(fullReads, [true, true]);
+  queryExports.wantFullRecords();
+  failNext = true;
+  await assert.rejects(queryExports.readRecordsFor("u", "r"), /Synthetic refresh failure/);
+  await queryExports.readRecordsFor("u", "r");
+  await queryExports.readRecordsFor("u", "r");
+  assert.deepEqual(fullReads, [true, true, true, true, false]);
+  perf.recordPerformance("interaction:action-sync", 12);
+  assert.equal(perf.recentPerformance().find(x => x.metric === "interaction:action-sync").averageMs, 12);
   console.log("Performance contracts passed: clean polls, dirty refresh, account isolation, timing privacy, late Realtime reconciliation.");
 })().catch((e) => { console.error(e); process.exitCode = 1; });
 
@@ -171,7 +181,7 @@ assert.match(drafts,/Platform\.OS==="web"/);
 assert.match(providerSource,/clearTextDrafts\(\)/);
 assert.match(fs.readFileSync("components/bm/editor-parts.tsx","utf8"),/void invalidate\(\.\.\.affected\[kind\]\)/);
 assert.match(fs.readFileSync("components/bm/journal.tsx","utf8"),/void invalidate\("records","activity","notifications","unread"\)/);
-assert.match(fs.readFileSync("components/bm/lair-widgets.tsx","utf8"),/current\.compact\.includes\(id\)/);
+assert.match(fs.readFileSync("components/bm/lair-widgets.tsx","utf8"),/compactIds\.has\(id\)/);
 const upload=fs.readFileSync("components/bm/alert-photo.tsx","utf8");
 assert.match(upload,/uploadPhoto\(rid,uid,photo,entry\.id,/);
 assert.match(upload,/entry\.pending/);
@@ -222,3 +232,11 @@ assert.match(providerSource,/userRef\.current!==scopedUid/);
 assert.match(fs.readFileSync("components/bm/journal.tsx","utf8"),/index\.reviews\.get\(item\.id\)/);
 assert.doesNotMatch(fs.readFileSync("components/bm/journal.tsx","utf8"),/const reviews = rec\.notes\.filter/);
 assert.match(fs.readFileSync("lib/bm/query.ts","utf8"),/store\.generation\+\+;\s*store\.key = key/);
+
+const dataSource = fs.readFileSync("lib/bm/data.ts","utf8");
+assert.match(dataSource,/JSON\.stringify\(\[uid, rid\]\)/);
+assert.match(dataSource,/state\.attemptedAt < 30_000/);
+assert.match(dataSource,/assertResult\(checkIns\)/);
+assert.match(dataSource,/assertResult\(live\)/);
+assert.match(fs.readFileSync("lib/bm/records.ts","utf8"),/\.order\("day"\)\s*\.order\("reminder_id"\)/);
+assert.match(providerSource,/alive && userRef\.current === scopedUid && !r\.error/);
