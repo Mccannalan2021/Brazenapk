@@ -105,6 +105,10 @@ const { loadRecords, recordNotes, markDirty } = exportsObject;
   perf.recordPerformance("interaction:next-js-frame", 12);
   assert.equal(perf.recentPerformance().find(x => x.metric === "startup:js-to-home-mount").count, 1);
   assert.equal(perf.recentPerformance().find(x => x.metric === "interaction:next-js-frame").averageMs, 12);
+  assert.equal(perf.networkDetail("https://example.test/rest/v1/rpc/bm_tasks_snapshot_v1?private=secret"),"network-detail:tasks-batch");
+  assert.equal(perf.networkDetail("https://example.test/rest/v1/private-user-path"),null);
+  perf.recordPerformance("network-detail:private",100);
+  assert.ok(!perf.recentPerformance().some(x=>x.metric.includes("private")));
 
   for(let i=0;i<150;i++) perf.recordPerformance("network:rpc",i);
   const bounded=perf.recentPerformance().find(x=>x.metric==="network:rpc");
@@ -131,6 +135,7 @@ const { loadRecords, recordNotes, markDirty } = exportsObject;
       if (name === "react-native") return { Platform: { OS: "web" }, AppState: {} };
       if (name === "@tanstack/react-query") return { QueryClient: class {}, focusManager: {} };
       if (name === "./poll") return { pollDelay: (x) => x, serverStruggling: () => false };
+      if (name === "./refresh-queue") return {createRefreshQueue: () => async () => {}};
       if (name === "./records") return {
         recordNotes: () => [],
         loadRecords: async (rid, prev, full) => {
@@ -277,3 +282,21 @@ assert.match(centre,/await testFrames\(\)/);
 assert.match(dataSource,/await refreshHabitSchedule\(rid\);\s*const batched = await readTaskSnapshot\(rid\)/);
 assert.ok(dataSource.includes('supabase.rpc("bm_tasks_snapshot_v1", { scope_id: rid })'));
 assert.ok(dataSource.includes("rows.length <= 2000"));
+
+// Overlapping mutations/realtime events share one refresh and reconcile writes mid-read.
+const queueExports={};
+vm.runInNewContext(ts.transpileModule(fs.readFileSync("lib/bm/refresh-queue.ts","utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{exports:queueExports});
+(async()=>{
+  let calls=0, release, active=true, fetching=true;
+  const target={};
+  const enqueue=queueExports.createRefreshQueue({current:()=>active,fetching:()=>fetching,refresh:()=>{calls++;return new Promise(r=>{release=()=>{fetching=false;r();};});}});
+  const p=enqueue(target); const q=enqueue(target); assert.strictEqual(p,q);
+  await Promise.resolve(); assert.equal(calls,1); release();
+  await Promise.resolve(); await Promise.resolve(); assert.equal(calls,2);
+  const r=enqueue(target); assert.strictEqual(p,r); release();
+  await Promise.resolve(); await Promise.resolve(); assert.equal(calls,3);
+  active=false; release(); await p; assert.equal(calls,3);
+  await enqueue(target); assert.equal(calls,3);
+  console.log("Refresh coalescing and removed-query safety passed.");
+})().catch(e=>{console.error(e);process.exitCode=1;});
+assert.match(fs.readFileSync("components/bm/home.tsx","utf8"),/title="Quick access"/);

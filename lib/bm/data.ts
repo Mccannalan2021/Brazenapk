@@ -4,7 +4,7 @@ import { assertResult, errorMessage, supabase } from "./client";
 import type { Database, Tables } from "../bm-database";
 import { useBM } from "./provider";
 import type { Note } from "./records";
-import { dataKey, queryClient, readRecordsFor } from "./query";
+import { dataKey, invalidateCoalesced, readRecordsFor } from "./query";
 import { usePoll } from "./poll";
 import { recordPerformance } from "./performance";
 
@@ -581,11 +581,10 @@ export async function invalidate(uid: string | undefined, rid: string | undefine
   if (!sets.length) return;
   const wanted = new Set<string>(sets);
   // One cache traversal and notification batch, preserving the same scoped prefix matching.
-  await queryClient.invalidateQueries({
-    predicate: (q) =>
-      q.queryKey[0] === "bm" && q.queryKey[1] === uid && q.queryKey[2] === rid &&
-      typeof q.queryKey[3] === "string" && wanted.has(q.queryKey[3]),
-  });
+  await invalidateCoalesced(q =>
+    q.queryKey[0] === "bm" && q.queryKey[1] === uid && q.queryKey[2] === rid &&
+    typeof q.queryKey[3] === "string" && wanted.has(q.queryKey[3]),
+  );
 }
 
 /** The same, bound to the signed-in couple. */

@@ -323,7 +323,7 @@ export function HomeScreen() {
           {title}
         </Text>
       )}
-      <Figure value={ready ? points : "…"} size={15} className="text-secondary-foreground" />
+      <Figure value={d.balances ? points : "…"} size={15} className="text-secondary-foreground" />
       <Text className="text-caption text-secondary-foreground">pts</Text>
     </Pressable>
   );
@@ -607,12 +607,23 @@ export function HomeScreen() {
       />
       {joined && <PartnerLastActive />}
       {myId && <UpdateNotice key={myId} uid={myId} />}
-      {joined && VERSE_TESTING && !ready && <MenuGroup><NavigationRow icon="Sparkles" title="Brazenverse · In testing" onPress={()=>router.push(R.brazenverse)}/></MenuGroup>}
-
       <ErrorBox message={bm.error || (ready ? d.error : "")} />
-      {/* Nothing below may show a zero or an empty list before the server has answered. */}
+      {/* Navigation does not depend on the full dashboard snapshot. Never present
+          missing task, reminder or approval data as an empty completed list. */}
       {!ready ? (
-        <Loading error={d.error || reminders.error} onRetry={retry} />
+        <>
+          {joined && <Section title="Quick access">
+            <TileGrid tiles={[
+              {icon:"ListChecks",label:"Tasks",href:husband ? R.favours : R.habits},
+              {icon:"Calendar",label:"Calendar",href:R.calendar},
+              {icon:"Bell",label:"Inbox",href:R.notifications},
+              {icon:"ClipboardCheck",label:"Accountability",href:R.accountability},
+              {icon:"ListTodo",label:"Reminders",href:R.reminders},
+              {icon:"Search",label:"App centre",href:R.appCentre},
+            ]}/></Section>}
+          {joined && VERSE_TESTING && <MenuGroup><NavigationRow icon="Sparkles" title="Brazenverse · In testing" onPress={()=>router.push(R.brazenverse)}/></MenuGroup>}
+          <Loading error={d.error || reminders.error} onRetry={retry} />
+        </>
       ) : (
         body
       )}
