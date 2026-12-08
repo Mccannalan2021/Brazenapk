@@ -40,7 +40,9 @@
       "channel": "devapk",
       "environment": "preview",
       "env": {
-        "APP_VARIANT": "devapk"
+        "APP_VARIANT": "devapk",
+        "BRAZEN_LOGROCKET_TEST": "0",
+        "EAS_NO_FROZEN_LOCKFILE": "1"
       }
     }
   },
