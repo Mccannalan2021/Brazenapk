@@ -1,9 +1,10 @@
 import { useSyncExternalStore } from "react";
-import { AppState, Platform } from "react-native";
+import { Platform } from "react-native";
 import { authStorage } from "./storage";
 import { supabase } from "./client";
 import { queryClient, dataKey } from "./query";
 import { appInFront } from "./poll";
+import { markNotificationsRead } from "./notification-read";
 
 type Scope={uid:string;rid:string};
 type Entry={id:string;at:number};
@@ -79,17 +80,17 @@ export async function flushReadQueue(){
   if(!scope||!state.ready||state.working||!state.entries.length||!appInFront())return;
   set({working:true,error:""});
   try{
-    for(const entry of [...state.entries]){
-      if(ticket!==generation||!appInFront())break;
-      if(Date.now()-entry.at>TTL)continue;
+    const batch=clean(state.entries);
+    if(batch.length){
+      if(ticket!==generation||!appInFront())return;
       const session=await supabase.auth.getSession();
-      if(ticket!==generation||session.error||session.data.session?.user.id!==scope.uid)break;
-      const r=await supabase.rpc("bm_mark_notification_read",{notification_id:entry.id});
-      if(ticket!==generation)break;
-      if(r.error)throw new Error("Read acknowledgements are waiting for a connection or permission check.");
+      if(ticket!==generation||session.error||session.data.session?.user.id!==scope.uid)return;
+      await markNotificationsRead(batch.map(e=>e.id));
+      if(ticket!==generation)return;
+      const completed=new Set(batch.map(e=>e.id));
       await job(async()=>{
         if(ticket!==generation)return;
-        const entries=state.entries.filter(e=>e.id!==entry.id);
+        const entries=state.entries.filter(e=>!completed.has(e.id));
         await persist(scope,entries);
         if(ticket===generation)set({entries});
       });
