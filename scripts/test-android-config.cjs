@@ -46,7 +46,10 @@ try {
   assert.equal(dev.extra.androidRemotePushDisabled, undefined);
   assert.notEqual(dev.version, production.version, "Native Firebase changes require a separate dev runtime");
   assert.equal(production.version, "6.0.55");
-  assert.equal(dev.version, "6.0.56");
+  assert.equal(dev.version, "6.0.59");
+  assert.equal(dev.extra.logRocketTestEnabled, false);
+  assert(dev.plugins.includes("@logrocket/react-native"));
+  assert(!production.plugins.includes("@logrocket/react-native"));
   const firebase = JSON.parse(fs.readFileSync(path.join(path.dirname(configPath), dev.android.googleServicesFile), "utf8"));
   assert.equal(firebase.project_info.project_id, "brazen-c1bbb");
   assert.equal(firebase.client.length, 1);
