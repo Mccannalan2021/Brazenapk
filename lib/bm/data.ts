@@ -207,15 +207,24 @@ async function allRows<N extends TableName>(table: N, rid: string, order = "id")
 // Occurrence materialisation only needs occasional nudges; running it on every 30-second
 // tasks poll added avoidable database work. Share one in-flight refresh per relationship.
 const HABIT_REFRESH_COOLDOWN = 5 * 60_000;
-const habitRefreshes = new Map<string, { refreshedAt: number; pending?: Promise<void> }>();
-async function refreshHabitSchedule(rid: string) {
-  let state = habitRefreshes.get(rid);
+const habitRefreshes = new Map<string, { refreshedAt: number; attemptedAt: number; pending?: Promise<void> }>();
+async function refreshHabitSchedule(uid: string, rid: string) {
+  const key = JSON.stringify([uid, rid]);
+  let state = habitRefreshes.get(key);
   if (!state) {
-    state = { refreshedAt: 0 };
-    habitRefreshes.set(rid, state);
+    state = { refreshedAt: 0, attemptedAt: 0 };
+    // Bound the process-local bookkeeping, even on a shared QA device.
+    if (habitRefreshes.size >= 32) {
+      for (const [oldKey, old] of habitRefreshes) {
+        if (!old.pending) { habitRefreshes.delete(oldKey); break; }
+      }
+    }
+    if (habitRefreshes.size < 32) habitRefreshes.set(key, state);
   }
   if (state.pending) return state.pending;
   if (Date.now() - state.refreshedAt < HABIT_REFRESH_COOLDOWN) return;
+  if (Date.now() - state.attemptedAt < 30_000) return;
+  state.attemptedAt = Date.now();
   const current = state;
   const pending = (async () => {
     try {
@@ -322,9 +331,9 @@ function parseNeeds(v: unknown): NeedsRow[] {
 
 type Who = { uid: string; rid: string };
 const FETCH: { [K in SetName]: (w: Who) => Promise<Pick<Snapshot, FieldOf<K>>> } = {
-  tasks: async ({ rid }) => {
+  tasks: async ({ uid, rid }) => {
     // Schedule refresh is rate-limited; task rows themselves are still polled normally.
-    await refreshHabitSchedule(rid);
+    await refreshHabitSchedule(uid, rid);
     const [habits, occurrences] = await Promise.all([
       allRows("bm_habits", rid),
       allRows("bm_habit_occurrences", rid),
@@ -448,8 +457,8 @@ const FETCH: { [K in SetName]: (w: Who) => Promise<Pick<Snapshot, FieldOf<K>>> }
         .order("started_at", { ascending: false })
         .limit(1),
     ]);
-    const checkIn = (checkIns.data as { shared_at?: string | null }[] | null)?.[0]?.shared_at;
-    const liveRow = (live.data as { started_at?: string }[] | null)?.[0];
+    const checkIn = (assertResult(checkIns) as { shared_at?: string | null }[] | null)?.[0]?.shared_at;
+    const liveRow = (assertResult(live) as { started_at?: string }[] | null)?.[0];
     return {
       signals: {
         checkIn: typeof checkIn === "string" ? checkIn : "",
@@ -484,6 +493,7 @@ export function useData<K extends SetName>(...sets: K[]): Data<K> {
   const enabled = !!uid && !!rid;
   const sig = sets.join(",");
   const poll = usePoll(30_000, () => {
+    if (!enabled) return;
     // Realtime keeps sets fresh between polls, so only re-read what's 45 s old (or marked dirty).
     const old = Date.now() - 45_000;
     for (const set of sets)
@@ -532,8 +542,9 @@ export function useData<K extends SetName>(...sets: K[]): Data<K> {
   });
   const retry = useCallback(
     async () => {
+      if (!uid || !rid) return;
       await Promise.all(
-        sets.map((set) => qc.refetchQueries({ queryKey: dataKey(uid, rid, set), exact: true })),
+        sets.map((set) => qc.refetchQueries({ queryKey: dataKey(uid, rid, set), exact: true }, { cancelRefetch: false })),
       );
     },
     [qc, uid, rid, sig],
