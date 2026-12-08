@@ -190,7 +190,7 @@ export function Avatar({
       style={dims}
     >
       {shown ? (
-        <Image source={{ uri: shown }} style={styles.fill} contentFit="cover" />
+        <Image source={{ uri: shown }} style={styles.fill} contentFit="cover" cachePolicy="none" />
       ) : (
         <Text className="text-h2 text-secondary-foreground">
           {(name.trim()[0] || "?").toUpperCase()}

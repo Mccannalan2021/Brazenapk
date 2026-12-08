@@ -1,10 +1,15 @@
-import React,{useEffect,useRef,useState} from "react";
+import React,{useEffect,useMemo,useRef,useState} from "react";
 import {View} from "react-native";
 import {authStorage} from "~/lib/bm/storage";
 import {useBM} from "~/lib/bm/provider";
 import {normalizeLayout,moveWidget,widgetWidth,type WidgetLayout} from "~/lib/bm/widget-layout";
 import {Action,Choice,ErrorBox,Hint,Sheet,SmallButton,Text,Toggle} from "./ui";
 export type Widget={id:string;title:string;content:React.ReactNode;fixed?:boolean;halfSafe?:boolean};
+class WidgetRecovery extends React.Component<{children:React.ReactNode},{failed:boolean}>{
+  state={failed:false};
+  static getDerivedStateFromError(){return {failed:true};}
+  render(){return this.state.failed?<View className="gap-2 rounded-2xl border border-border bg-card p-3"><Hint>This widget could not render. Other widgets are still available.</Hint><Action secondary label="Reload widget" onPress={()=>this.setState({failed:false})}/></View>:this.props.children;}
+}
 type Props={scope:string;widgets:Widget[];forceVisible?:string;page?:string};
 /** Generic, explicitly opted-in widget layout. Existing Lair keys remain compatible. */
 export function LairWidgets({scope,widgets,forceVisible,page}:Props){
@@ -29,7 +34,12 @@ function LayoutEditor({storageKey:key,widgets,sig,forceVisible,page}:{storageKey
   const [busy,setBusy]=useState(false);
   const saving=useRef(false);
   const [error,setError]=useState("");
-  const current=normalizeLayout(saved,widgets);
+  const specs=useMemo(()=>JSON.parse(sig) as {id:string;fixed:boolean;halfSafe:boolean}[],[sig]);
+  const current=useMemo(()=>normalizeLayout(saved,specs),[saved,specs]);
+  const byId=new Map(widgets.map(w=>[w.id,w]));
+  const hidden=new Set(current.hidden);
+  const compactIds=new Set(current.compact);
+  const halfIds=new Set(current.half);
   useEffect(()=>{
     let live=true;
     void authStorage.getItem(key).then(raw=>{
@@ -46,7 +56,8 @@ function LayoutEditor({storageKey:key,widgets,sig,forceVisible,page}:{storageKey
     catch{setError("Could not save your layout. Try again.");}
     finally{saving.current=false;setBusy(false);}
   };
-  const shown=current.order.filter(id=>(!current.hidden.includes(id)||id===forceVisible)&&widgets.some(w=>w.id===id&&w.content!=null));
+  // Avoid mounting every optional widget before persisted hidden/compact settings arrive.
+  const shown=current.order.filter(id=>(saved!==null||byId.get(id)?.fixed||id===forceVisible)&&(!hidden.has(id)||id===forceVisible)&&byId.get(id)?.content!=null);
   return <View className="gap-3">
     <View className="flex-row items-center justify-between gap-2">
       <Text className="flex-1 text-caption uppercase tracking-widest text-tertiary">{page?page+" · your way":"YOUR LAIR · YOUR WAY"}</Text>
@@ -54,27 +65,29 @@ function LayoutEditor({storageKey:key,widgets,sig,forceVisible,page}:{storageKey
     </View>
     <View onLayout={e=>{const next=Math.floor(e.nativeEvent.layout.width);setWidth(old=>old===next?old:next);}} className="flex-row flex-wrap items-start gap-3">
       {shown.map(id=>{
-        const widget=widgets.find(w=>w.id===id);
+        const widget=byId.get(id);
         if(!widget)return null;
-        const compact=current.compact.includes(id)&&id!==forceVisible;
-        const half=current.half.includes(id)&&id!==forceVisible;
+        const compact=compactIds.has(id)&&id!==forceVisible;
+        const half=halfIds.has(id)&&id!==forceVisible;
+        // Only optional widgets are isolated; fixed or force-visible controls retain their existing error path.
+        const content=widget.fixed||id===forceVisible?widget.content:<WidgetRecovery>{widget.content}</WidgetRecovery>;
         return <View key={id} style={{width:widgetWidth(width,half,!!widget.halfSafe)}} className="min-w-0">
           {compact?<View className="gap-2 rounded-2xl border border-border bg-card p-3">
             <View className="flex-row flex-wrap items-center justify-between gap-2">
               <Text className="flex-1 text-h6">{widget.title}</Text>
               <SmallButton icon={expanded.includes(id)?"ChevronUp":"ChevronDown"} label={expanded.includes(id)?"Collapse":"Expand"} onPress={()=>setExpanded(prev=>prev.includes(id)?prev.filter(x=>x!==id):[...prev,id])}/>
             </View>
-            {expanded.includes(id)&&widget.content}
-          </View>:widget.content}
+            {expanded.includes(id)&&content}
+          </View>:content}
         </View>;
       })}
     </View>
-    {!shown.length&&<Hint>Your widgets are tucked away. Arrange widgets to bring them back.</Hint>}
+    {saved===null?<Hint>Loading your layout…</Hint>:!shown.length&&<Hint>Your widgets are tucked away. Arrange widgets to bring them back.</Hint>}
     {!!error&&!editing&&<ErrorBox message={error}/>}
     {editing&&<Sheet open={editing} onClose={()=>{if(!busy)setEditing(false);}} title={page?"Arrange "+page:"Arrange your Lair"} eyebrow="Make it yours" maxHeight={0.9}>
       <Hint>Show or hide optional widgets, move them with the arrows, and select their size. Half width fits on wider screens and supported short cards; narrow screens fall back to full width. Essential controls stay visible. Changes are cosmetic and saved on this device.</Hint>
       {normalizeLayout(draft,widgets).order.map((id,i)=>{
-        const w=widgets.find(x=>x.id===id);
+        const w=byId.get(id);
         if(!w)return null;
         const size=draft.compact.includes(id)?"Compact":draft.half.includes(id)?"Half width":"Full width";
         return <View key={id} className="gap-2 rounded-2xl border border-border bg-card p-3">

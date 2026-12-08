@@ -11,6 +11,7 @@ import { appInFront, pollDelay } from "./poll";
 import { lifeDraftStore } from "./life-draft-store";
 import { clearTextDrafts } from "./text-draft";
 import { watchReconnect } from "./reconnect";
+import { changeReadQueueScope } from "./read-queue";
 import {
   accountKey,
   queryClient,
@@ -50,6 +51,13 @@ type Value = {
   refresh: (opts?: { full?: boolean }) => Promise<void>;
 };
 const Context = createContext<Value | null>(null);
+const DataScopeContext = createContext<{uid:string;rid:string}|null>(null);
+/** Data hooks need only the account and relationship, not the session token, invitation or profile. */
+export function useBMDataScope(){
+  const scope=useContext(DataScopeContext);
+  if(!scope)throw new Error("Private space provider is missing");
+  return scope;
+}
 // Periodic reads return new JSON objects even when the profile and relationship are unchanged.
 // Keep their identity stable so every subscribed screen is not forced to render again.
 function retainUnchanged<T>(previous: T, next: T): T {
@@ -230,8 +238,10 @@ export function BMProvider({ children }: { children: React.ReactNode }) {
       return p;
     }
     if (!queued.current) {
+      const ticket=generation.current;
       const q: Promise<void> = inflight.current.then(() => {
-        queued.current = null;
+        if(ticket!==generation.current)return;
+        if(queued.current===q)queued.current = null;
         return reload();
       });
       queued.current = q;
@@ -257,6 +267,7 @@ export function BMProvider({ children }: { children: React.ReactNode }) {
       const previousUser = userRef.current;
       const changed = previousUser !== next?.user.id;
       if (previousUser && changed) {
+        changeReadQueueScope(null);
         void lifeDraftStore.clear().catch(() => undefined);
         void clearTextDrafts().catch(() => undefined);
       }
@@ -307,7 +318,7 @@ export function BMProvider({ children }: { children: React.ReactNode }) {
     const tick = () => {
       if (!alive) return;
       timer = setTimeout(() => {
-        if (appInFront()) void reload().finally(tick);
+        if (appInFront()) void (inflight.current ?? reload()).finally(tick);
         else tick();
       }, pollDelay(30_000));
     };
@@ -357,14 +368,18 @@ export function BMProvider({ children }: { children: React.ReactNode }) {
   const rid = relationship?.relationship_id;
   useEffect(() => {
     if (!session?.user.id || !rid) return;
+    const scopedUid = session.user.id;
+    let alive = true;
     let busy = false;
     const check = async () => {
-      if (busy) return;
+      if (!alive || userRef.current !== scopedUid || busy) return;
       busy = true;
       contextAt.current = Date.now();
       try {
         const r = await supabase.rpc("bm_relationship_context");
-        if (!r.error && !r.data && hadRelationship.current) void dissolve();
+        if (alive && userRef.current === scopedUid && !r.error && !r.data && hadRelationship.current) void dissolve();
+      } catch {
+        // Transient network failures must not produce an unhandled rejection or dissolve a space.
       } finally {
         busy = false;
       }
@@ -381,6 +396,7 @@ export function BMProvider({ children }: { children: React.ReactNode }) {
           void supabase.removeChannel(channel);
       });
     return () => {
+      alive = false;
       clearInterval(timer);
       void supabase.removeChannel(channel);
     };
@@ -390,11 +406,14 @@ export function BMProvider({ children }: { children: React.ReactNode }) {
   const uid = session?.user.id;
   useEffect(() => {
     if (!uid || !rid) return;
+    let alive = true;
     let timer: ReturnType<typeof setTimeout> | null = null;
     const pending = new Set<SetName>();
     const flush = () => {
       timer = null;
+      if (!alive || userRef.current !== uid) return;
       const sets = new Set<string>(pending);
+      if (sets.has("tasks")) sets.add("homeTasks");
       pending.clear();
       // One cache scan and notification batch per Realtime burst, rather than one
       // for every affected dataset. Preserve account and relationship boundaries.
@@ -405,6 +424,7 @@ export function BMProvider({ children }: { children: React.ReactNode }) {
       });
     };
     const mark = (sets: SetName[]) => {
+      if (!alive || userRef.current !== uid) return;
       sets.forEach((s) => pending.add(s));
       if (!timer) timer = setTimeout(flush, 400);
     };
@@ -414,6 +434,7 @@ export function BMProvider({ children }: { children: React.ReactNode }) {
         "postgres_changes",
         { event: "*", schema: "public", table, filter: "relationship_id=eq." + rid },
         () => {
+          if (!alive || userRef.current !== uid) return;
           markDirty(table);
           // Penance verdicts, reminder decisions and asks also change what's waiting on whom.
           mark(["records", "needs"]);
@@ -429,10 +450,11 @@ export function BMProvider({ children }: { children: React.ReactNode }) {
     // open thread at once (their keys are "threads:<filter>" / "thread:<kind>:<id>").
     let threadTimer: ReturnType<typeof setTimeout> | null = null;
     const threads = () => {
-      if (threadTimer) return;
+      if (!alive || userRef.current !== uid || threadTimer) return;
       // A single write can touch several watched tables. Refresh the thread only once per burst.
       threadTimer = setTimeout(() => {
         threadTimer = null;
+        if (!alive || userRef.current !== uid) return;
         void queryClient.invalidateQueries({
         predicate: (q) =>
           q.queryKey[0] === "bm" &&
@@ -451,9 +473,10 @@ export function BMProvider({ children }: { children: React.ReactNode }) {
       );
     channel.subscribe((status) => {
       // A read made before the channel was up is redone in full once it connects (lib/bm/query.ts).
-      setRecordsLive(status === "SUBSCRIBED");
+      if (alive && userRef.current === uid) setRecordsLive(status === "SUBSCRIBED");
     });
     return () => {
+      alive = false;
       setRecordsLive(false);
       if (timer) clearTimeout(timer);
       if (threadTimer) clearTimeout(threadTimer);
@@ -485,7 +508,8 @@ export function BMProvider({ children }: { children: React.ReactNode }) {
     }),
     [inviteCode, inviteExpiresAt, session, ready, loaded, error, relationship, profile, refresh],
   );
-  return <Context.Provider value={value}>{children}</Context.Provider>;
+  const dataScope=useMemo(()=>({uid:session?.user.id??"",rid:relationship?.relationship_id??""}),[session?.user.id,relationship?.relationship_id]);
+  return <Context.Provider value={value}><DataScopeContext.Provider value={dataScope}>{children}</DataScopeContext.Provider></Context.Provider>;
 }
 export function useBM() {
   const value = useContext(Context);

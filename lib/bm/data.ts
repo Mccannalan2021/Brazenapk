@@ -1,11 +1,12 @@
-import { useCallback } from "react";
+import { useCallback, useMemo } from "react";
 import { type UseQueryResult, useQueries, useQueryClient } from "@tanstack/react-query";
 import { assertResult, errorMessage, supabase } from "./client";
 import type { Database, Tables } from "../bm-database";
-import { useBM } from "./provider";
+import { useBMDataScope } from "./provider";
 import type { Note } from "./records";
 import { dataKey, queryClient, readRecordsFor } from "./query";
-import { usePoll } from "./poll";
+import { usePoll, serverStruggling } from "./poll";
+import { getPerformanceMode } from "./adaptive-performance";
 import { recordPerformance } from "./performance";
 
 /**
@@ -127,6 +128,7 @@ export type Snapshot = {
 /** Data sets and the snapshot fields each one fills. */
 export const SETS = {
   tasks: ["habits", "occurrences"],
+  homeTasks: ["habits", "occurrences"],
   rewards: ["rewards", "claims"],
   penance: ["punishments", "completions"],
   records: ["notes", "loveNotes"],
@@ -190,32 +192,46 @@ async function allRows<N extends TableName>(table: N, rid: string, order = "id")
   // PostgREST's default maximum is 1,000 rows. Fetching the largest safe page halves
   // round trips for larger collections such as habit occurrences and inbox notifications.
   const pageSize = 1000;
+  let cursor: string | number | null = null;
   for (let offset = 0; ; offset += pageSize) {
-    const page = assertResult(
-      await supabase
-        .from(table)
-        .select("*")
-        .filter("relationship_id", "eq", rid)
-        .order(order)
-        .range(offset, offset + pageSize - 1),
-    ) as unknown as Tables<N>[];
+    let request=supabase.from(table).select("*").filter("relationship_id","eq",rid).order(order);
+    // ID-ordered tables have a unique primary key; keyset paging avoids scanning earlier
+    // pages and prevents duplicates if rows disappear during a long collection read.
+    if(order==="id"&&cursor!==null)request=request.filter("id","gt",cursor);
+    const start=order==="id"&&cursor!==null?0:offset;
+    const page=assertResult(await request.range(start,start+pageSize-1)) as unknown as Tables<N>[];
     all.push(...page);
-    if (page.length < pageSize) return all;
+    if(page.length<pageSize)return all;
+    if(order==="id"){
+      const last=(page[page.length-1] as {id?:unknown}).id;
+      if(typeof last!=="string"&&typeof last!=="number")throw new Error("Collection cursor is missing.");
+      if(last===cursor)throw new Error("Collection pagination did not advance.");
+      cursor=last;
+    }
   }
 }
 
 // Occurrence materialisation only needs occasional nudges; running it on every 30-second
 // tasks poll added avoidable database work. Share one in-flight refresh per relationship.
 const HABIT_REFRESH_COOLDOWN = 5 * 60_000;
-const habitRefreshes = new Map<string, { refreshedAt: number; pending?: Promise<void> }>();
-async function refreshHabitSchedule(rid: string) {
-  let state = habitRefreshes.get(rid);
+const habitRefreshes = new Map<string, { refreshedAt: number; attemptedAt: number; pending?: Promise<void> }>();
+async function refreshHabitSchedule(uid: string, rid: string) {
+  const key = JSON.stringify([uid, rid]);
+  let state = habitRefreshes.get(key);
   if (!state) {
-    state = { refreshedAt: 0 };
-    habitRefreshes.set(rid, state);
+    state = { refreshedAt: 0, attemptedAt: 0 };
+    // Bound the process-local bookkeeping, even on a shared QA device.
+    if (habitRefreshes.size >= 32) {
+      for (const [oldKey, old] of habitRefreshes) {
+        if (!old.pending) { habitRefreshes.delete(oldKey); break; }
+      }
+    }
+    if (habitRefreshes.size < 32) habitRefreshes.set(key, state);
   }
   if (state.pending) return state.pending;
   if (Date.now() - state.refreshedAt < HABIT_REFRESH_COOLDOWN) return;
+  if (Date.now() - state.attemptedAt < 30_000) return;
+  state.attemptedAt = Date.now();
   const current = state;
   const pending = (async () => {
     try {
@@ -320,14 +336,38 @@ function parseNeeds(v: unknown): NeedsRow[] {
   });
 }
 
+/** Primary-key seek pagination avoids increasingly expensive offsets on large histories. */
+async function readTaskOccurrences(rid:string,openOnly:boolean){
+  const rows: Tables<"bm_habit_occurrences">[]=[];
+  let cursor:string|undefined;
+  for(;;){
+    let q=supabase.from("bm_habit_occurrences").select("*").eq("relationship_id",rid).order("id").limit(1000);
+    if(openOnly)q=q.or("completed_at.is.null,review_status.eq.pending,and(review_status.eq.returned,completed_at.not.is.null)");
+    if(cursor)q=q.gt("id",cursor);
+    const page=assertResult(await q)??[];
+    rows.push(...page);
+    if(page.length<1000)return rows;
+    const next=page[page.length-1].id;
+    if(!next||next===cursor)throw new Error("Task pagination did not advance.");
+    cursor=next;
+  }
+}
+
 type Who = { uid: string; rid: string };
 const FETCH: { [K in SetName]: (w: Who) => Promise<Pick<Snapshot, FieldOf<K>>> } = {
-  tasks: async ({ rid }) => {
+  homeTasks: async ({uid,rid}) => {
+    // The home counts and inline reviews need open occurrences and pending verdicts,
+    // not the entire completed history. Keep every qualifying row, with no silent cap.
+    const schedule=refreshHabitSchedule(uid,rid);
+    const habitsPromise=allRows("bm_habits",rid);
+    const [habits,occurrences]=await Promise.all([habitsPromise,schedule.then(()=>readTaskOccurrences(rid,true))]);
+    return {habits,occurrences};
+  },
+  tasks: async ({ uid, rid }) => {
     // Schedule refresh is rate-limited; task rows themselves are still polled normally.
-    await refreshHabitSchedule(rid);
     const [habits, occurrences] = await Promise.all([
       allRows("bm_habits", rid),
-      allRows("bm_habit_occurrences", rid),
+      refreshHabitSchedule(uid,rid).then(()=>readTaskOccurrences(rid,false)),
     ]);
     return { habits, occurrences };
   },
@@ -448,8 +488,8 @@ const FETCH: { [K in SetName]: (w: Who) => Promise<Pick<Snapshot, FieldOf<K>>> }
         .order("started_at", { ascending: false })
         .limit(1),
     ]);
-    const checkIn = (checkIns.data as { shared_at?: string | null }[] | null)?.[0]?.shared_at;
-    const liveRow = (live.data as { started_at?: string }[] | null)?.[0];
+    const checkIn = (assertResult(checkIns) as { shared_at?: string | null }[] | null)?.[0]?.shared_at;
+    const liveRow = (assertResult(live) as { started_at?: string }[] | null)?.[0];
     return {
       signals: {
         checkIn: typeof checkIn === "string" ? checkIn : "",
@@ -477,13 +517,12 @@ export type Data<K extends SetName> = Pick<Snapshot, FieldOf<K>> & DataStatus;
  * poll while the screen is in front; coming back to it re-reads whatever is older than 45 s.
  */
 export function useData<K extends SetName>(...sets: K[]): Data<K> {
-  const bm = useBM();
+  const {uid,rid}=useBMDataScope();
   const qc = useQueryClient();
-  const uid = bm.session?.user.id ?? "";
-  const rid = bm.relationship?.relationship_id ?? "";
   const enabled = !!uid && !!rid;
   const sig = sets.join(",");
   const poll = usePoll(30_000, () => {
+    if (!enabled) return;
     // Realtime keeps sets fresh between polls, so only re-read what's 45 s old (or marked dirty).
     const old = Date.now() - 45_000;
     for (const set of sets)
@@ -514,8 +553,7 @@ export function useData<K extends SetName>(...sets: K[]): Data<K> {
     },
     [sig, enabled],
   );
-  const result = useQueries({
-    queries: sets.map((set) => ({
+  const queries = useMemo(()=>sets.map((set) => ({
       queryKey: dataKey(uid, rid, set),
       queryFn: async () => {
         const started = Date.now();
@@ -526,14 +564,20 @@ export function useData<K extends SetName>(...sets: K[]): Data<K> {
       // Match the focus catch-up window; quickly revisiting a screen should use its warm cache.
       // Realtime invalidation, explicit refresh and the foreground poll remain unchanged.
       staleTime: 45_000,
-      refetchInterval: poll,
-    })),
-    combine,
-  });
+      // Only non-urgent historical/display datasets adapt; all other reads keep their existing cadence.
+      refetchInterval: poll === false ? (false as const) : () => {
+        const base = poll();
+        const optional = set === "activity";
+        const mode = getPerformanceMode();
+        return optional && (mode === "Lightweight" || (mode === "Adaptive" && serverStruggling())) ? Math.max(60_000, base) : base;
+      },
+    })),[sig,uid,rid,enabled,poll]);
+  const result = useQueries({queries,combine});
   const retry = useCallback(
     async () => {
+      if (!uid || !rid) return;
       await Promise.all(
-        sets.map((set) => qc.refetchQueries({ queryKey: dataKey(uid, rid, set), exact: true })),
+        sets.map((set) => qc.refetchQueries({ queryKey: dataKey(uid, rid, set), exact: true }, { cancelRefetch: false })),
       );
     },
     [qc, uid, rid, sig],
@@ -546,6 +590,7 @@ export async function invalidate(uid: string | undefined, rid: string | undefine
   if (!uid || !rid) return;
   if (!sets.length) return;
   const wanted = new Set<string>(sets);
+  if (wanted.has("tasks")) wanted.add("homeTasks");
   // One cache traversal and notification batch, preserving the same scoped prefix matching.
   await queryClient.invalidateQueries({
     predicate: (q) =>
@@ -556,8 +601,6 @@ export async function invalidate(uid: string | undefined, rid: string | undefine
 
 /** The same, bound to the signed-in couple. */
 export function useInvalidate() {
-  const bm = useBM();
-  const uid = bm.session?.user.id;
-  const rid = bm.relationship?.relationship_id;
+  const {uid,rid}=useBMDataScope();
   return useCallback((...sets: SetName[]) => invalidate(uid, rid, sets), [uid, rid]);
 }

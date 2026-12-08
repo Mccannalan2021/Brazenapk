@@ -133,6 +133,29 @@ export function penanceReviews(notes: Note[], punishmentId: string, husbandId?: 
  * Paid penance without an accepted latest verdict is awaiting review.
  */
 export type PenanceState = "open" | "awaiting" | "revise" | "accepted";
+
+/** Home only needs a status per assignment. Parse each relevant record once, rather than
+ * scanning and sorting the entire note history twice for each assignment. */
+export function indexPenanceStates(notes:Note[],ids:{wifeId?:string|null;husbandId?:string|null}){
+  const latestReview=new Map<string,ReturnType<typeof penanceReviews>[number]>();
+  const latestSubmission=new Map<string,string>();
+  for(const r of notesOfType(notes,"penance-review",parsePenanceReview)){
+    if(ids.husbandId&&r.note.author_id!==ids.husbandId)continue;
+    if(!latestReview.has(r.data.punishment_id))latestReview.set(r.data.punishment_id,r);
+  }
+  for(const r of notesOfType(notes,"penance-submission",parsePenanceSubmission)){
+    if(ids.wifeId&&r.note.author_id!==ids.wifeId)continue;
+    const old=latestSubmission.get(r.data.punishment_id);
+    if(!old||r.note.created_at>old)latestSubmission.set(r.data.punishment_id,r.note.created_at);
+  }
+  return (id:string,completed:boolean):PenanceState=>{
+    if(!completed)return "open";
+    const review=latestReview.get(id);
+    if(!review)return "awaiting";
+    if(review.data.verdict==="accepted")return "accepted";
+    return (latestSubmission.get(id)??"")>review.note.created_at?"awaiting":"revise";
+  };
+}
 export function penanceState(
   notes: Note[],
   punishmentId: string,

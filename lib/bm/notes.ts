@@ -35,6 +35,19 @@ export function isStructuredNote(body: string | null | undefined) {
 // classification of each row, not the parsed payload. Weak keys cannot retain an old
 // account's rows; checking body also handles edits to a reused row object.
 const classifications = new WeakMap<Note, { body: Note["body"]; type: string | null }>();
+// Query snapshots are immutable. Index the classification once per snapshot, with weak
+// ownership so old account data can be collected. Do not retain parsed private payloads.
+const bySnapshot = new WeakMap<Note[], Map<string,Note[]>>();
+function indexTypes(notes:Note[]){
+  const found=bySnapshot.get(notes);if(found)return found;
+  const groups=new Map<string,Note[]>();
+  for(const note of notes){
+    let c=classifications.get(note);
+    if(!c||c.body!==note.body){c={body:note.body,type:noteType(note.body)};classifications.set(note,c);}
+    if(c.type){const list=groups.get(c.type);if(list)list.push(note);else groups.set(c.type,[note]);}
+  }
+  bySnapshot.set(notes,groups);return groups;
+}
 
 /** Notes of one structured type, parsed, newest first. */
 export function notesOfType<T>(
@@ -43,13 +56,8 @@ export function notesOfType<T>(
   parse: (x: Record<string, unknown>) => T | null,
 ) {
   const out: { note: Note; data: T }[] = [];
-  for (const note of notes) {
-    const cached = classifications.get(note);
-    if (cached && cached.body === note.body && cached.type !== type) continue;
+  for (const note of indexTypes(notes).get(type)??[]) {
     const x = noteJson(note.body);
-    if (!cached || cached.body !== note.body) {
-      classifications.set(note, { body: note.body, type: typeof x?.type === "string" ? x.type : null });
-    }
     if (x?.type !== type) continue;
     // Give callers fresh JSON, as before: a parser cannot mutate another caller's data.
     const data = parse(x);

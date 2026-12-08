@@ -85,6 +85,7 @@ async function reminderDone(rid: string) {
       .eq("relationship_id", rid)
       .gte("day", dayKey(since))
       .order("day")
+      .order("reminder_id")
       .range(from, to),
   );
   for (const r of rows) {
@@ -155,6 +156,9 @@ export async function loadRecords(
 
 // Weak keys keep derived notes tied to their own account/relationship snapshot.
 const noteSnapshots = new WeakMap<RecordCache, Note[]>();
+// Unchanged table arrays survive incremental refreshes. Reuse their note objects instead of
+// reserializing every unrelated private record whenever one table changes.
+const tableNotes=new WeakMap<RecordRow[],{type:RecordType;done:RecordCache["done"]|null;notes:Note[]}>();
 
 /** Love notes plus every structured record, as notes, in id order (as bm_notes was read). */
 export function recordNotes(cache: RecordCache | null): Note[] {
@@ -164,10 +168,14 @@ export function recordNotes(cache: RecordCache | null): Note[] {
   const out: Note[] = [...cache.loveNotes];
   for (const [table, rows] of cache.tables) {
     const type = TABLE_TYPES[table];
-    for (const row of rows)
-      out.push(
-        toNote(type, row, type === "daily-reminder" ? (cache.done.get(row.id) ?? []) : undefined),
-      );
+    const done=type==="daily-reminder"?cache.done:null;
+    let entry=tableNotes.get(rows);
+    if(!entry||entry.type!==type||entry.done!==done){
+      entry={type,done,notes:rows.map(row=>toNote(type,row,done?.get(row.id)))};
+      tableNotes.set(rows,entry);
+    }
+    // Avoid a spread-argument limit on large histories.
+    for(const note of entry.notes)out.push(note);
   }
   out.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   noteSnapshots.set(cache, out);
