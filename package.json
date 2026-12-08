@@ -25,6 +25,7 @@
     "@expo-google-fonts/playfair-display": "^0.4.2",
     "@expo/metro-runtime": "~57.0.19",
     "@expo/vector-icons": "^15.0.3",
+    "@logrocket/react-native": "3.19.2",
     "@rn-primitives/portal": "^1.2.0",
     "@rn-primitives/slot": "^1.2.0",
     "@supabase/supabase-js": "^2.117.2",
