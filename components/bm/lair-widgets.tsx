@@ -1,4 +1,4 @@
-import React,{useEffect,useRef,useState} from "react";
+import React,{useEffect,useMemo,useRef,useState} from "react";
 import {View} from "react-native";
 import {authStorage} from "~/lib/bm/storage";
 import {useBM} from "~/lib/bm/provider";
@@ -29,7 +29,12 @@ function LayoutEditor({storageKey:key,widgets,sig,forceVisible,page}:{storageKey
   const [busy,setBusy]=useState(false);
   const saving=useRef(false);
   const [error,setError]=useState("");
-  const current=normalizeLayout(saved,widgets);
+  const specs=useMemo(()=>JSON.parse(sig) as {id:string;fixed:boolean;halfSafe:boolean}[],[sig]);
+  const current=useMemo(()=>normalizeLayout(saved,specs),[saved,specs]);
+  const byId=new Map(widgets.map(w=>[w.id,w]));
+  const hidden=new Set(current.hidden);
+  const compactIds=new Set(current.compact);
+  const halfIds=new Set(current.half);
   useEffect(()=>{
     let live=true;
     void authStorage.getItem(key).then(raw=>{
@@ -46,7 +51,7 @@ function LayoutEditor({storageKey:key,widgets,sig,forceVisible,page}:{storageKey
     catch{setError("Could not save your layout. Try again.");}
     finally{saving.current=false;setBusy(false);}
   };
-  const shown=current.order.filter(id=>(!current.hidden.includes(id)||id===forceVisible)&&widgets.some(w=>w.id===id&&w.content!=null));
+  const shown=current.order.filter(id=>(!hidden.has(id)||id===forceVisible)&&byId.get(id)?.content!=null);
   return <View className="gap-3">
     <View className="flex-row items-center justify-between gap-2">
       <Text className="flex-1 text-caption uppercase tracking-widest text-tertiary">{page?page+" · your way":"YOUR LAIR · YOUR WAY"}</Text>
@@ -54,10 +59,10 @@ function LayoutEditor({storageKey:key,widgets,sig,forceVisible,page}:{storageKey
     </View>
     <View onLayout={e=>{const next=Math.floor(e.nativeEvent.layout.width);setWidth(old=>old===next?old:next);}} className="flex-row flex-wrap items-start gap-3">
       {shown.map(id=>{
-        const widget=widgets.find(w=>w.id===id);
+        const widget=byId.get(id);
         if(!widget)return null;
-        const compact=current.compact.includes(id)&&id!==forceVisible;
-        const half=current.half.includes(id)&&id!==forceVisible;
+        const compact=compactIds.has(id)&&id!==forceVisible;
+        const half=halfIds.has(id)&&id!==forceVisible;
         return <View key={id} style={{width:widgetWidth(width,half,!!widget.halfSafe)}} className="min-w-0">
           {compact?<View className="gap-2 rounded-2xl border border-border bg-card p-3">
             <View className="flex-row flex-wrap items-center justify-between gap-2">
@@ -74,7 +79,7 @@ function LayoutEditor({storageKey:key,widgets,sig,forceVisible,page}:{storageKey
     {editing&&<Sheet open={editing} onClose={()=>{if(!busy)setEditing(false);}} title={page?"Arrange "+page:"Arrange your Lair"} eyebrow="Make it yours" maxHeight={0.9}>
       <Hint>Show or hide optional widgets, move them with the arrows, and select their size. Half width fits on wider screens and supported short cards; narrow screens fall back to full width. Essential controls stay visible. Changes are cosmetic and saved on this device.</Hint>
       {normalizeLayout(draft,widgets).order.map((id,i)=>{
-        const w=widgets.find(x=>x.id===id);
+        const w=byId.get(id);
         if(!w)return null;
         const size=draft.compact.includes(id)?"Compact":draft.half.includes(id)?"Half width":"Full width";
         return <View key={id} className="gap-2 rounded-2xl border border-border bg-card p-3">
