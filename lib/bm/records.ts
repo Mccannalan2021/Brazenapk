@@ -70,6 +70,23 @@ const readTable = (table: RecordTable, rid: string) =>
       }>,
   );
 
+/** Older backends or oversized snapshots retain the exact original paginated path. */
+async function readRecordBatch(rid: string): Promise<Record<string, unknown> | null> {
+  try {
+    const result = await supabase.rpc("bm_records_snapshot_v1", { scope_id: rid });
+    const data = result.data;
+    if (result.error || !data || typeof data !== "object" || Array.isArray(data)) return null;
+    return data as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+}
+function batchRows(batch: Record<string, unknown> | null, table: RecordTable, rid: string): RecordRow[] | null {
+  const rows = batch?.[table];
+  if (!Array.isArray(rows) || rows.length > 1000) return null;
+  if (!rows.every(row => row && typeof row === "object" && row.relationship_id === rid)) return null;
+  return rows as RecordRow[];
+}
 const dayKey = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
@@ -121,11 +138,14 @@ export async function loadRecords(
     const tables = new Map(fresh ? [] : prev!.tables);
     const readNotes = want.has("bm_notes");
     const [rows, done, loveNotes] = await Promise.all([
-      Promise.all(
-        RECORD_TABLE_NAMES.filter((t) => want.has(t)).map(
-          async (t) => [t, await readTable(t, rid)] as const,
-        ),
-      ),
+      (async () => {
+        const batch = fresh ? await readRecordBatch(rid) : null;
+        return Promise.all(
+          RECORD_TABLE_NAMES.filter((t) => want.has(t)).map(
+            async (t) => [t, batchRows(batch, t, rid) ?? await readTable(t, rid)] as const,
+          ),
+        );
+      })(),
       want.has("bm_reminders") || want.has("bm_reminder_completions")
         ? reminderDone(rid)
         : Promise.resolve(prev!.done),

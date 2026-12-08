@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-07",
+  "generated_at": "2026-12-08",
   "source": "Development Supabase migration ledger; SQL recovered from schema_migrations.statements",
   "development_project_name": "BrazenMalice BE",
   "production_project_name": "Brazen malice",
@@ -511,6 +511,10 @@
     {
       "version": "20261207224343",
       "name": "husband_penance_requests"
+    },
+    {
+      "version": "20261208230511",
+      "name": "batch_record_snapshot"
     }
   ],
   "production_applied_versions": [
@@ -766,6 +770,10 @@
     {
       "version": "20261207224343",
       "name": "husband_penance_requests"
+    },
+    {
+      "version": "20261208230511",
+      "name": "batch_record_snapshot"
     }
   ],
   "production_only_hotfixes": [
@@ -849,14 +857,19 @@
       "version": "20261207224343",
       "name": "husband_penance_requests",
       "reason": "Verify paired-account RLS, consent transitions, cancellation and device acceptance before production rollout."
+    },
+    {
+      "version": "20261208230511",
+      "name": "batch_record_snapshot",
+      "reason": "Verify authenticated snapshot parity, account isolation, oversized-response fallback and device performance before production."
     }
   ],
   "migration_counts": {
-    "development": 127,
+    "development": 128,
     "production": 91,
-    "development_missing_in_production": 40,
+    "development_missing_in_production": 41,
     "production_only_hotfixes": 4,
-    "active_files": 131
+    "active_files": 132
   },
   "security_definer_inventory": {
     "development": {

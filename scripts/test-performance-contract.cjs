@@ -9,13 +9,22 @@ const compiled = ts.transpileModule(source, {
 }).outputText;
 const exportsObject = {};
 let reads = 0;
+let batchResult = null;
+let batchCalls = 0;
 const mockClient = {
+  async rpc(name, args) {
+    assert.equal(name, "bm_records_snapshot_v1");
+    assert.equal(args.scope_id, "r1");
+    batchCalls++;
+    return {data: batchResult, error: null};
+  },
   from() {
     reads++;
     return {
       select() { return this; },
       eq() { return this; },
       order() { return this; },
+      gte() { return this; },
       range() { return Promise.resolve({ data: [{ id: "new" }], error: null }); },
     };
   },
@@ -55,6 +64,22 @@ const { loadRecords, recordNotes, markDirty } = exportsObject;
   assert.notStrictEqual(recordNotes(other), notes);
   const unchangedTable = {...clean, loveNotes: [{id:"replacement"}]};
   assert.strictEqual(recordNotes(unchangedTable).find(n=>n.id==="b"),notes.find(n=>n.id==="b"));
+  batchResult = {bm_example:[{id:"batched",relationship_id:"r1"}]};
+  let before = reads;
+  const batched = await loadRecords("r1", previous, true);
+  assert.equal(batchCalls,1);
+  assert.equal(batched.tables.get("bm_example")[0].id,"batched");
+  assert.equal(reads-before,2, "only notes and completion reads remain");
+  batchResult = {bm_example:[{id:"foreign",relationship_id:"other"}]};
+  before=reads;
+  const fallback=await loadRecords("r1",previous,true);
+  assert.equal(fallback.tables.get("bm_example")[0].id,"new");
+  assert.equal(reads-before,3);
+  batchResult = {bm_example:Array.from({length:1001},()=>({id:"overflow",relationship_id:"r1"}))};
+  before=reads;
+  const overflow=await loadRecords("r1",previous,true);
+  assert.equal(overflow.tables.get("bm_example")[0].id,"new");
+  assert.equal(reads-before,3);
   // Metrics must remain bounded, aggregate timings and reject private labels.
   const perf = {};
   vm.runInNewContext(ts.transpileModule(fs.readFileSync("lib/bm/performance.ts", "utf8"), {
