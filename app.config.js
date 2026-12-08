@@ -35,6 +35,7 @@ const isDevApk = process.env.APP_VARIANT === "devapk";
 // Only the OTA publication job sets this flag. Legacy native binaries lack Firebase.
 const legacyDevOta = isDevApk && process.env.BRAZEN_LEGACY_DEV_OTA === "1";
 if (legacyDevOta && process.env.EAS_BUILD === "true") throw new Error("Legacy dev OTA flag is not a native build profile.");
+const logRocketTestEnabled = isDevApk && !legacyDevOta && process.env.BRAZEN_LOGROCKET_TEST === "1";
 const devAndroidPackage = "brazen.scott.dev";
 // The dev package has its own registered Firebase Android client.
 // Keep the production configuration unchanged. Optional EAS file variables override
@@ -129,7 +130,8 @@ module.exports = {
         microphonePermission: "Allow $(PRODUCT_NAME) to record sound with the videos you share."
       }
     ],
-    ["expo-build-properties", { android: { usesCleartextTraffic: false } }],
+    ["expo-build-properties", { android: { usesCleartextTraffic: false, minSdkVersion: 25 } }],
+    "@logrocket/react-native",
     withAndroidBuildMemory,
     "./plugins/withIntifaceLoopback",
     withMediaRouterCompatibility,
@@ -141,9 +143,8 @@ module.exports = {
   slug: "alan-man",
   splash: { image: "./assets/images/splash.png", resizeMode: "cover", backgroundColor: "#0D0507" },
   userInterfaceStyle: "automatic",
-  // A new native Firebase capability requires a new runtime. Do not deliver this
-  // dev bundle to an older dev APK which was compiled without Firebase.
-  version: isDevApk && !legacyDevOta ? "6.0.56" : "6.0.55",
+  // New native SDKs require separate runtimes. Keep the legacy OTA runtime intact.
+  version: legacyDevOta ? "6.0.55" : logRocketTestEnabled ? "6.0.59" : isDevApk ? "6.0.58" : "6.0.57",
   updates: {
     url: "https://u.expo.dev/5f85ad4f-0842-4cb5-8f81-248a4c0fcab6",
     checkAutomatically: "ON_LOAD",
@@ -167,6 +168,7 @@ module.exports = {
   description: undefined,
   locales: undefined,
   extra: {
+    logRocketTestEnabled,
     androidRemotePushEnabled: !!googleServicesFile,
     ...(isDevApk && !devGoogleServicesFile ? { androidRemotePushDisabled: true } : {}),
     eas: {
