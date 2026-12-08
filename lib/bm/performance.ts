@@ -14,7 +14,7 @@ let homeReady = false;
 const MAX_METRICS = 40;
 export function recordPerformance(metric: string, elapsedMs: number) {
   // Accept only internal, fixed metric labels, never arbitrary URLs or user text.
-  if (!/^(data:[a-zA-Z]+|network:(rpc|database|edge-function|auth|storage|other)|startup:js-to-home-data|interaction:action)$/.test(metric)) return;
+  if (!/^(data:[a-zA-Z]+|network:(rpc|database|edge-function|auth|storage|other)|startup:js-to-home-data|interaction:(action|action-sync))$/.test(metric)) return;
   if (!Number.isFinite(elapsedMs) || elapsedMs < 0) return;
   let entry = samples.get(metric);
   if (!entry) {
