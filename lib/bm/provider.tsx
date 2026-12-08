@@ -51,6 +51,13 @@ type Value = {
   refresh: (opts?: { full?: boolean }) => Promise<void>;
 };
 const Context = createContext<Value | null>(null);
+const DataScopeContext = createContext<{uid:string;rid:string}|null>(null);
+/** Data hooks need only the account and relationship, not the session token, invitation or profile. */
+export function useBMDataScope(){
+  const scope=useContext(DataScopeContext);
+  if(!scope)throw new Error("Private space provider is missing");
+  return scope;
+}
 // Periodic reads return new JSON objects even when the profile and relationship are unchanged.
 // Keep their identity stable so every subscribed screen is not forced to render again.
 function retainUnchanged<T>(previous: T, next: T): T {
@@ -231,8 +238,10 @@ export function BMProvider({ children }: { children: React.ReactNode }) {
       return p;
     }
     if (!queued.current) {
+      const ticket=generation.current;
       const q: Promise<void> = inflight.current.then(() => {
-        queued.current = null;
+        if(ticket!==generation.current)return;
+        if(queued.current===q)queued.current = null;
         return reload();
       });
       queued.current = q;
@@ -498,7 +507,8 @@ export function BMProvider({ children }: { children: React.ReactNode }) {
     }),
     [inviteCode, inviteExpiresAt, session, ready, loaded, error, relationship, profile, refresh],
   );
-  return <Context.Provider value={value}>{children}</Context.Provider>;
+  const dataScope=useMemo(()=>({uid:session?.user.id??"",rid:relationship?.relationship_id??""}),[session?.user.id,relationship?.relationship_id]);
+  return <Context.Provider value={value}><DataScopeContext.Provider value={dataScope}>{children}</DataScopeContext.Provider></Context.Provider>;
 }
 export function useBM() {
   const value = useContext(Context);
