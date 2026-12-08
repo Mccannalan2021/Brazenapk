@@ -6,6 +6,7 @@ import LucideIcon from "~/lib/icons/LucideIcon";
 import { useBM } from "~/lib/bm/provider";
 import { useData, useInvalidate } from "~/lib/bm/data";
 import { assertResult, supabase } from "~/lib/bm/client";
+import { useReadQueue, queueRead, flushReadQueue, discardReadQueue } from "~/lib/bm/read-queue";
 import type { Tables } from "~/lib/bm-database";
 import { isThreadNotice } from "~/lib/bm/threads";
 import { ReviewPanel, reviewOf } from "./review";
@@ -37,6 +38,16 @@ export function InboxScreen() {
   const invalidate = useInvalidate();
   const seen = () => invalidate("notifications", "unread");
   const a = useAction();
+  const readQueue=useReadQueue();
+  const uid=bm.session?.user.id,rid=bm.relationship?.relationship_id;
+  const queueScope=uid&&rid?{uid,rid}:null;
+  const ownQueue=!!queueScope&&readQueue.scope?.uid===uid&&readQueue.scope?.rid===rid;
+  const pendingReads=useMemo(()=>new Set(ownQueue?readQueue.entries.map(e=>e.id):[]),[ownQueue,readQueue.entries]);
+  const queueEligible=(n:Notice)=>n.user_id===uid&&n.relationship_id===rid&&["activity","note","journal","bug","quote"].includes(n.item_type??"");
+  async function acknowledge(n:Notice){
+    if(queueScope&&ownQueue&&readQueue.ready&&queueEligible(n))await queueRead(queueScope,[n.id]);
+    else {assertResult(await supabase.rpc("bm_mark_notification_read",{notification_id:n.id}));await seen();}
+  }
   const pull = useAction();
   const params = useLocalSearchParams<{ compose?: string; thread?: string; kind?: string }>();
   // Send and conversations moved to Notify partner: old Inbox links forward there.
@@ -109,6 +120,8 @@ export function InboxScreen() {
         <>
           <Heading title={title} subtitle={subtitle} />
           {!!a.message && <Hint>{a.message}</Hint>}
+          {ownQueue&&readQueue.entries.length>0&&<View className="gap-2"><Hint>{readQueue.entries.length} read acknowledgements pending sync. Server unread counts remain authoritative.</Hint><RowButton icon="RefreshCw" label="Sync pending reads" disabled={readQueue.working} onPress={()=>void flushReadQueue()}/><RowButton icon="X" label="Discard pending reads" disabled={readQueue.working} onPress={()=>{if(queueScope)void a.run(()=>discardReadQueue(queueScope));}}/></View>}
+          {ownQueue&&!!readQueue.error&&<ErrorBox message={readQueue.error}/>}
           {unread.length > 1 && (
             <View className="flex-row justify-end">
               <RowButton
@@ -156,13 +169,7 @@ export function InboxScreen() {
               onPress={() => {
                 // Opening an item counts as seeing it.
                 if (!item.read_at)
-                  void Promise.resolve(supabase
-                    .rpc("bm_mark_notification_read", { notification_id: item.id }))
-                    .then((result) => {
-                      assertResult(result);
-                      return seen();
-                    })
-                    .catch(() => undefined);
+                  void acknowledge(item).catch(()=>undefined);
                 router.push(routeFor(item, verdict === "pending"));
               }}
               className="flex-row items-start gap-3 rounded-xl active:opacity-80 web:focus-visible:outline-none web:focus-visible:ring-2 web:focus-visible:ring-ring"
@@ -213,7 +220,8 @@ export function InboxScreen() {
               <Text className="text-caption text-muted-foreground">
                 {formatWhen(item.created_at)}
               </Text>
-              {!item.read_at && (
+              {pendingReads.has(item.id)&&<Hint>Seen locally · pending sync</Hint>}
+              {!item.read_at && !pendingReads.has(item.id) && (
                 <RowButton
                   icon="Check"
                   label="Seen it"
@@ -221,12 +229,7 @@ export function InboxScreen() {
                   disabled={a.busy}
                   onPress={() =>
                     void a.run(async () => {
-                      assertResult(
-                        await supabase.rpc("bm_mark_notification_read", {
-                          notification_id: item.id,
-                        }),
-                      );
-                      await seen();
+                      await acknowledge(item);
                     })
                   }
                 />
