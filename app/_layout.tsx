@@ -38,6 +38,7 @@ import { GuiCopyEditorBar } from "@/components/bm/gui-copy-editor";
 import { queryClient } from "@/lib/bm/query";
 import { usePushTaps } from "@/lib/bm/push";
 import { installDiagnostics } from "@/lib/bm/diagnostics";
+import { initializePerformanceMode, usePerformanceMode } from "@/lib/bm/adaptive-performance";
 import { QuoteHost } from "@/components/bm/quote";
 import { PresenceBeacon } from "@/components/bm/presence";
 import { ReminderKeeper } from "@/components/bm/reminders";
@@ -69,6 +70,8 @@ function PushHost() {
 }
 
 function RootContent() {
+  const performanceMode = usePerformanceMode();
+  React.useEffect(() => initializePerformanceMode(), []);
   const hasMounted = React.useRef(false);
   const [portalContainer, setPortalContainer] = React.useState<View | null>(null);
   const { isDarkColorScheme, setColorScheme } = useColorScheme();
@@ -163,7 +166,7 @@ function RootContent() {
               screenOptions={{
                 headerShown: false,
                 // Prefer immediate navigation on Android instead of waiting for a stack animation.
-                animation: Platform.OS === "android" ? "none" : "default",
+                animation: Platform.OS === "android" || performanceMode === "Lightweight" ? "none" : "default",
                 contentStyle: { backgroundColor: theme.colors.background },
               }}
             >
