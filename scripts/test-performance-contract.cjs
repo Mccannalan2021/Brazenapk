@@ -291,12 +291,21 @@ vm.runInNewContext(ts.transpileModule(fs.readFileSync("lib/bm/refresh-queue.ts",
   const target={};
   const enqueue=queueExports.createRefreshQueue({current:()=>active,fetching:()=>fetching,refresh:()=>{calls++;return new Promise(r=>{release=()=>{fetching=false;r();};});}});
   const p=enqueue(target); const q=enqueue(target); assert.strictEqual(p,q);
-  await Promise.resolve(); assert.equal(calls,1); release();
-  await Promise.resolve(); await Promise.resolve(); assert.equal(calls,2);
+  // Promise callbacks cross VM realms; wait one event-loop turn, not a guessed number of microtasks.
+  const turn=()=>new Promise(resolve=>setImmediate(resolve));
+  await turn(); assert.equal(calls,1); release();
+  await turn(); assert.equal(calls,2);
   const r=enqueue(target); assert.strictEqual(p,r); release();
-  await Promise.resolve(); await Promise.resolve(); assert.equal(calls,3);
+  await turn(); assert.equal(calls,3);
   active=false; release(); await p; assert.equal(calls,3);
   await enqueue(target); assert.equal(calls,3);
   console.log("Refresh coalescing and removed-query safety passed.");
 })().catch(e=>{console.error(e);process.exitCode=1;});
 assert.match(fs.readFileSync("components/bm/home.tsx","utf8"),/title="Quick access"/);
+
+const taskMenu=fs.readFileSync("components/bm/task-list.tsx","utf8");
+assert.ok(taskMenu.includes("rows.slice(0, visible).map"));
+assert.ok(!taskMenu.includes("all ? rows"));
+const inboxSource=fs.readFileSync("components/bm/inbox.tsx","utf8");
+assert.ok(inboxSource.includes("if(prev.scope!==scope)return prev"));
+assert.ok(inboxSource.includes("inFlight.current.delete(key)"));

@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import { Pressable, View } from "react-native";
 import { router } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
@@ -43,6 +43,7 @@ type TaskRow = {
   paused: boolean;
 };
 const FIRST = 6;
+const PAGE = 24;
 
 /**
  * His administration of her demands on Good Girl: the six filters,
@@ -55,7 +56,7 @@ export function HerTaskMenu() {
   const rid = bm.relationship?.relationship_id ?? "";
   const her = wifeTitle(bm.relationship);
   const [filter, setFilter] = useState("today");
-  const [all, setAll] = useState(false);
+  const [visible, setVisible] = useState(FIRST);
   const poll = usePoll(30000);
   const q = useQuery({
     queryKey: dataKey(uid, rid, "taskList:hers:" + filter),
@@ -66,7 +67,7 @@ export function HerTaskMenu() {
         []) as unknown as TaskRow[],
   });
   // Demands only (penance attached); her little tasks have their own tab.
-  const rows = (q.data ?? []).filter((t) => !!t.penance);
+  const rows = useMemo(() => (q.data ?? []).filter((t) => !!t.penance), [q.data]);
   return (
     <View className="gap-3 rounded-3xl border border-border bg-card p-4">
       <View className="flex-row items-center gap-2">
@@ -87,7 +88,7 @@ export function HerTaskMenu() {
         value={filter}
         onChange={(v) => {
           setFilter(v);
-          setAll(false);
+          setVisible(FIRST);
         }}
         display={(v) => FILTERS.find((f) => f.key === v)?.label ?? v}
       />
@@ -101,7 +102,7 @@ export function HerTaskMenu() {
         />
       ) : rows.length ? (
         <View className="overflow-hidden rounded-2xl border border-border">
-          {(all ? rows : rows.slice(0, FIRST)).map((t, i) => {
+          {rows.slice(0, visible).map((t, i) => {
             const bucket = liveBucket(t);
             const b = BUCKET[bucket] ?? { label: bucket };
             return (
@@ -142,11 +143,12 @@ export function HerTaskMenu() {
       ) : (
         <Hint>Nothing in this list.</Hint>
       )}
-      {rows.length > FIRST && !all && (
+      {rows.length > visible && (
         <View className="flex-row">
-          <SmallButton icon="ChevronDown" label={"Show all " + rows.length} onPress={() => setAll(true)} />
+          <SmallButton icon="ChevronDown" label={"Show " + Math.min(PAGE,rows.length-visible) + " more (" + visible + "/" + rows.length + ")"} onPress={() => setVisible(n=>n+PAGE)} />
         </View>
       )}
+      {visible > FIRST && <SmallButton icon="ChevronUp" label="Show fewer" onPress={()=>setVisible(FIRST)} />}
     </View>
   );
 }

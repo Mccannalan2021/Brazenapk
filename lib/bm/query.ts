@@ -13,6 +13,9 @@ export const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       staleTime: 10_000,
+      // Retain inactive datasets in memory across short navigation loops, but
+      // never persist private records to unencrypted browser/device storage.
+      gcTime: 10 * 60_000,
       refetchInterval: () => pollDelay(30_000),
       refetchIntervalInBackground: false,
       // App activation re-reads everything through the provider (records in full), so focus doesn't.
