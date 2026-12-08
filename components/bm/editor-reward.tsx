@@ -1,4 +1,5 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
+import { randomUUID } from "expo-crypto";
 import { useData } from "~/lib/bm/data";
 import { Choice, Field, Hint } from "./ui";
 import type { Idea } from "./ideas";
@@ -22,6 +23,8 @@ export function RewardEditor() {
   // Already read by the /editor dispatcher before this form mounts.
   const d = useData("rewards");
   const item = d.rewards.find((x) => x.id === id);
+  const baseline=useRef(item?.updated_at ?? null);
+  const newId=useRef(randomUUID());
   const [title, setTitle] = useState(item?.title || String(prefill.title ?? ""));
   const [description, setDescription] = useState(
     item?.description || String(prefill.description ?? ""),
@@ -59,16 +62,23 @@ export function RewardEditor() {
       throw new Error(tokens ? "Set a cost of at least 1 Pet Token." : "Set a point cost of at least 1.");
     if (value.availability_limit === 0)
       throw new Error("Set an availability limit of at least 1, or leave it blank.");
-    const row = assertResult(
-      editId
-        ? await supabase.from("bm_rewards").update(value).eq("id", editId).select().single()
-        : await supabase
-            .from("bm_rewards")
-            .insert({ relationship_id: relationship.relationship_id, created_by: uid, ...value })
-            .select()
-            .single(),
-    );
-    const savedId = row?.id ?? "";
+    if(editId&&!baseline.current)throw new Error("Reopen this item before saving.");
+    const result=editId
+      ? await supabase.from("bm_rewards").update(value).eq("id",editId).eq("relationship_id",relationship.relationship_id).eq("updated_at",baseline.current!).select().maybeSingle()
+      : await supabase.from("bm_rewards").insert({id:newId.current,relationship_id:relationship.relationship_id,created_by:uid,...value}).select().single();
+    let row;
+    if(!editId&&result.error?.code==="23505"){
+      const existing=assertResult(await supabase.from("bm_rewards").select("*").eq("id",newId.current).eq("relationship_id",relationship.relationship_id).eq("created_by",uid).maybeSingle());
+      if(!existing||Object.entries(value).some(([key,expected])=>{
+        const actual=(existing as Record<string,unknown>)[key];
+        return key==="due_at"?Date.parse(String(actual))!==Date.parse(String(expected)):actual!==expected;
+      }))throw new Error("This item may already have saved with different details. Reopen it before retrying.");
+      row=existing;
+    }else row=assertResult(result);
+    if(!row)throw new Error("This item changed elsewhere. Your draft is still here; reopen the latest version before saving.");
+    baseline.current=row.updated_at;
+    const savedId = row.id;
+
     await finish(savedId);
   }
   return (
