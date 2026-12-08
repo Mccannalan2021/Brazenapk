@@ -321,9 +321,36 @@ function parseNeeds(v: unknown): NeedsRow[] {
 }
 
 type Who = { uid: string; rid: string };
+let taskBatchAvailable = true;
+async function readTaskSnapshot(rid: string): Promise<Pick<Snapshot, "habits" | "occurrences"> | null> {
+  try {
+    const result = await supabase.rpc("bm_tasks_snapshot_v1", { scope_id: rid });
+    if (result.error) {
+      if (result.error.code === "PGRST202" || result.error.code === "42883") taskBatchAvailable = false;
+      return null;
+    }
+    const raw = result.data;
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+    const { habits, occurrences } = raw as Record<string, unknown>;
+    const valid = (rows: unknown): rows is Array<Record<string, unknown>> =>
+      Array.isArray(rows) && rows.length <= 2000 &&
+      rows.every(row => row && typeof row === "object" && row.relationship_id === rid);
+    if (!valid(habits) || !valid(occurrences)) return null;
+    return { habits, occurrences } as unknown as Pick<Snapshot, "habits" | "occurrences">;
+  } catch {
+    return null;
+  }
+}
 const FETCH: { [K in SetName]: (w: Who) => Promise<Pick<Snapshot, FieldOf<K>>> } = {
   tasks: async ({ rid }) => {
-    // Schedule refresh is rate-limited; task rows themselves are still polled normally.
+    // Materialize newly due occurrences before taking a complete batched snapshot.
+    // A warm schedule refresh is a no-op, so both tables then cost one round trip.
+    if (taskBatchAvailable) {
+      await refreshHabitSchedule(rid);
+      const batched = await readTaskSnapshot(rid);
+      if (batched) return batched;
+    }
+    // Fallback for older servers, oversized snapshots and transient failures.
     // Read habit definitions while the server materializes their occurrences.
     // Occurrences must still be read AFTER the refresh, so new due tasks are not missed.
     const [habits, occurrences] = await Promise.all([

@@ -273,3 +273,7 @@ assert.match(fs.readFileSync("lib/bm/query.ts","utf8"),/store\.generation\+\+;\s
 const dataSource=fs.readFileSync("lib/bm/data.ts","utf8");
 assert.ok(dataSource.includes('refreshHabitSchedule(rid).then(() => allRows("bm_habit_occurrences", rid))'));
 assert.match(centre,/await testFrames\(\)/);
+
+assert.match(dataSource,/await refreshHabitSchedule\(rid\);\s*const batched = await readTaskSnapshot\(rid\)/);
+assert.ok(dataSource.includes('supabase.rpc("bm_tasks_snapshot_v1", { scope_id: rid })'));
+assert.ok(dataSource.includes("rows.length <= 2000"));
