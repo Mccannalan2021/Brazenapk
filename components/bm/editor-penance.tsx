@@ -1,4 +1,5 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
+import { randomUUID } from "expo-crypto";
 import { useData } from "~/lib/bm/data";
 import { Choice, Field, Hint } from "./ui";
 import type { Idea } from "./ideas";
@@ -27,6 +28,8 @@ export function PenanceEditor() {
   // Already read by the /editor dispatcher before this form mounts.
   const d = useData("penance");
   const item = d.punishments.find((x) => x.id === id);
+  const baseline=useRef(item?.updated_at ?? null);
+  const newId=useRef(randomUUID());
   const schedule = useSchedule(item?.due_at, item?.reminder_minutes);
   const [title, setTitle] = useState(item?.title || String(prefill.title ?? ""));
   const [description, setDescription] = useState(
@@ -65,16 +68,23 @@ export function PenanceEditor() {
       reminder_minutes: remind,
     };
     const dock = deduction === "" ? undefined : wholeNumber(deduction, "Points to dock", 100000);
-    const row = assertResult(
-      editId
-        ? await supabase.from("bm_punishments").update(value).eq("id", editId).select().single()
-        : await supabase
-            .from("bm_punishments")
-            .insert({ relationship_id: relationship.relationship_id, created_by: uid, ...value })
-            .select()
-            .single(),
-    );
-    const savedId = row?.id ?? "";
+    if(editId&&!baseline.current)throw new Error("Reopen this item before saving.");
+    const result=editId
+      ? await supabase.from("bm_punishments").update(value).eq("id",editId).eq("relationship_id",relationship.relationship_id).eq("updated_at",baseline.current!).select().maybeSingle()
+      : await supabase.from("bm_punishments").insert({id:newId.current,relationship_id:relationship.relationship_id,created_by:uid,...value}).select().single();
+    let row;
+    if(!editId&&result.error?.code==="23505"){
+      const existing=assertResult(await supabase.from("bm_punishments").select("*").eq("id",newId.current).eq("relationship_id",relationship.relationship_id).eq("created_by",uid).maybeSingle());
+      if(!existing||Object.entries(value).some(([key,expected])=>{
+        const actual=(existing as Record<string,unknown>)[key];
+        return key==="due_at"?Date.parse(String(actual))!==Date.parse(String(expected)):actual!==expected;
+      }))throw new Error("This item may already have saved with different details. Reopen it before retrying.");
+      row=existing;
+    }else row=assertResult(result);
+    if(!row)throw new Error("This item changed elsewhere. Your draft is still here; reopen the latest version before saving.");
+    baseline.current=row.updated_at;
+    const savedId = row.id;
+
     const penance: HouseSettings["penances"][string] = {
       ...(category ? { category } : {}),
       ...(tier ? { tier } : {}),
