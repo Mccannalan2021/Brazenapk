@@ -1,5 +1,6 @@
 import React, { useRef, useState } from "react";
 import { randomUUID } from "expo-crypto";
+import { mergeConfirmedRow } from "~/lib/bm/confirmed-cache";
 import { useData } from "~/lib/bm/data";
 import { Choice, Field, Hint } from "./ui";
 import type { Idea } from "./ideas";
@@ -78,6 +79,7 @@ export function RewardEditor() {
     if(!row)throw new Error("This item changed elsewhere. Your draft is still here; reopen the latest version before saving.");
     baseline.current=row.updated_at;
     const savedId = row.id;
+    mergeConfirmedRow(uid,relationship.relationship_id,"rewards","rewards",row);
 
     await finish(savedId);
   }
