@@ -240,3 +240,14 @@ assert.match(dataSource,/assertResult\(checkIns\)/);
 assert.match(dataSource,/assertResult\(live\)/);
 assert.match(fs.readFileSync("lib/bm/records.ts","utf8"),/\.order\("day"\)\s*\.order\("reminder_id"\)/);
 assert.match(providerSource,/alive && userRef\.current === scopedUid && !r\.error/);
+
+
+// Navigation and the per-widget loading states must not sit behind the all-data metric.
+const home = fs.readFileSync("components/bm/home.tsx","utf8");
+assert.match(home, /<Section title="Quick access">/);
+assert.match(home, /<\/Section>\s*\{\/\* Each data-backed widget[^\n]+\*\/\}\s*\{body\}/);
+assert.doesNotMatch(home, /!allHomeDataReady\s*\?/);
+assert.match(home, /if \(allHomeDataReady\) markHomeDataReady\(\)/);
+assert.match(home, /const loadAsks = !husband && joined && extrasReady/);
+assert.match(home, /reminders\.loaded \? remindersBlock : <Loading/);
+assert.match(home, /cancelAnimationFrame\(frame\);\s*clearTimeout\(timeout\);/);
