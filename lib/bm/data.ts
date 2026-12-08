@@ -1,4 +1,4 @@
-import { useCallback } from "react";
+import { useCallback, useMemo } from "react";
 import { type UseQueryResult, useQueries, useQueryClient } from "@tanstack/react-query";
 import { assertResult, errorMessage, supabase } from "./client";
 import type { Database, Tables } from "../bm-database";
@@ -191,17 +191,22 @@ async function allRows<N extends TableName>(table: N, rid: string, order = "id")
   // PostgREST's default maximum is 1,000 rows. Fetching the largest safe page halves
   // round trips for larger collections such as habit occurrences and inbox notifications.
   const pageSize = 1000;
+  let cursor: string | number | null = null;
   for (let offset = 0; ; offset += pageSize) {
-    const page = assertResult(
-      await supabase
-        .from(table)
-        .select("*")
-        .filter("relationship_id", "eq", rid)
-        .order(order)
-        .range(offset, offset + pageSize - 1),
-    ) as unknown as Tables<N>[];
+    let request=supabase.from(table).select("*").filter("relationship_id","eq",rid).order(order);
+    // ID-ordered tables have a unique primary key; keyset paging avoids scanning earlier
+    // pages and prevents duplicates if rows disappear during a long collection read.
+    if(order==="id"&&cursor!==null)request=request.filter("id","gt",cursor);
+    const start=order==="id"&&cursor!==null?0:offset;
+    const page=assertResult(await request.range(start,start+pageSize-1)) as unknown as Tables<N>[];
     all.push(...page);
-    if (page.length < pageSize) return all;
+    if(page.length<pageSize)return all;
+    if(order==="id"){
+      const last=(page[page.length-1] as {id?:unknown}).id;
+      if(typeof last!=="string"&&typeof last!=="number")throw new Error("Collection cursor is missing.");
+      if(last===cursor)throw new Error("Collection pagination did not advance.");
+      cursor=last;
+    }
   }
 }
 
@@ -523,8 +528,7 @@ export function useData<K extends SetName>(...sets: K[]): Data<K> {
     },
     [sig, enabled],
   );
-  const result = useQueries({
-    queries: sets.map((set) => ({
+  const queries = useMemo(()=>sets.map((set) => ({
       queryKey: dataKey(uid, rid, set),
       queryFn: async () => {
         const started = Date.now();
@@ -542,9 +546,8 @@ export function useData<K extends SetName>(...sets: K[]): Data<K> {
         const mode = getPerformanceMode();
         return optional && (mode === "Lightweight" || (mode === "Adaptive" && serverStruggling())) ? Math.max(60_000, base) : base;
       },
-    })),
-    combine,
-  });
+    })),[sig,uid,rid,enabled,poll]);
+  const result = useQueries({queries,combine});
   const retry = useCallback(
     async () => {
       if (!uid || !rid) return;
