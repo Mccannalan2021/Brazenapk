@@ -56,7 +56,8 @@ function LayoutEditor({storageKey:key,widgets,sig,forceVisible,page}:{storageKey
     catch{setError("Could not save your layout. Try again.");}
     finally{saving.current=false;setBusy(false);}
   };
-  const shown=current.order.filter(id=>(!hidden.has(id)||id===forceVisible)&&byId.get(id)?.content!=null);
+  // Avoid mounting every optional widget before persisted hidden/compact settings arrive.
+  const shown=current.order.filter(id=>(saved!==null||byId.get(id)?.fixed||id===forceVisible)&&(!hidden.has(id)||id===forceVisible)&&byId.get(id)?.content!=null);
   return <View className="gap-3">
     <View className="flex-row items-center justify-between gap-2">
       <Text className="flex-1 text-caption uppercase tracking-widest text-tertiary">{page?page+" · your way":"YOUR LAIR · YOUR WAY"}</Text>
@@ -81,7 +82,7 @@ function LayoutEditor({storageKey:key,widgets,sig,forceVisible,page}:{storageKey
         </View>;
       })}
     </View>
-    {!shown.length&&<Hint>Your widgets are tucked away. Arrange widgets to bring them back.</Hint>}
+    {saved===null?<Hint>Loading your layout…</Hint>:!shown.length&&<Hint>Your widgets are tucked away. Arrange widgets to bring them back.</Hint>}
     {!!error&&!editing&&<ErrorBox message={error}/>}
     {editing&&<Sheet open={editing} onClose={()=>{if(!busy)setEditing(false);}} title={page?"Arrange "+page:"Arrange your Lair"} eyebrow="Make it yours" maxHeight={0.9}>
       <Hint>Show or hide optional widgets, move them with the arrows, and select their size. Half width fits on wider screens and supported short cards; narrow screens fall back to full width. Essential controls stay visible. Changes are cosmetic and saved on this device.</Hint>
