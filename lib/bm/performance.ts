@@ -7,9 +7,11 @@ export type PerformanceSample = {
   count: number;
   averageMs: number;
   maxMs: number;
+  p95Ms: number;
+  windowCount: number;
 };
 const start = Date.now();
-const samples = new Map<string, { count: number; total: number; max: number }>();
+const samples = new Map<string, { count: number; total: number; max: number; window: number[]; cursor: number }>();
 let homeReady = false;
 const MAX_METRICS = 40;
 export function recordPerformance(metric: string, elapsedMs: number) {
@@ -19,12 +21,15 @@ export function recordPerformance(metric: string, elapsedMs: number) {
   let entry = samples.get(metric);
   if (!entry) {
     if (samples.size >= MAX_METRICS) return;
-    entry = { count: 0, total: 0, max: 0 };
+    entry = { count: 0, total: 0, max: 0, window: [], cursor: 0 };
     samples.set(metric, entry);
   }
   entry.count++;
   entry.total += elapsedMs;
   entry.max = Math.max(entry.max, elapsedMs);
+  // Fixed-size ring, no array shifting or sorting on the request path.
+  entry.window[entry.cursor] = elapsedMs;
+  entry.cursor = (entry.cursor + 1) % 120;
 }
 export function markHomeDataReady() {
   if (homeReady) return;
@@ -37,5 +42,7 @@ export function recentPerformance(): PerformanceSample[] {
     count: x.count,
     averageMs: Math.round(x.total / x.count),
     maxMs: Math.round(x.max),
+    p95Ms: Math.round([...x.window].sort((a, b) => a - b)[Math.ceil(x.window.length * 0.95) - 1]),
+    windowCount: x.window.length,
   })).sort((a, b) => b.maxMs - a.maxMs);
 }

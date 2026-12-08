@@ -69,8 +69,22 @@ const { loadRecords, recordNotes, markDirty } = exportsObject;
   assert.equal(rpc.count, 2);
   assert.equal(rpc.averageMs, 20);
   assert.equal(rpc.maxMs, 30);
+  assert.equal(rpc.p95Ms, 30);
+  assert.equal(rpc.windowCount, 2);
   assert.equal(stats.length, 2);
   assert.equal(stats.find((x) => x.metric === "startup:js-to-home-data").count, 1);
+
+  for(let i=0;i<150;i++) perf.recordPerformance("network:rpc",i);
+  const bounded=perf.recentPerformance().find(x=>x.metric==="network:rpc");
+  assert.equal(bounded.windowCount,120);
+  assert.equal(bounded.count,152);
+  assert.equal(bounded.p95Ms,143);
+  const reportExports={};
+  vm.runInNewContext(ts.transpileModule(fs.readFileSync("lib/bm/troubleshooting-report.ts","utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{exports:reportExports});
+  const report=reportExports.makeTroubleshootingReport({at:"now",appVersion:"1",build:"1",platform:"android",device:"test",os:"test",viewport:{},network:{online:true},recent:[{kind:"error",message:"PRIVATE"},{kind:"request",path:"PRIVATE",status:500,count:2}],routes:[{path:"PRIVATE"}],performance:[]},{runtime:null,channel:null,updateId:null,embedded:true,development:false},{total:1,fetching:0,invalidated:0},null);
+  assert.equal(report.problems.http5xx,2);
+  assert.equal(report.problems.clientError,1);
+  assert.ok(!JSON.stringify(report).includes("PRIVATE"));
 
   // A late Realtime handshake must cause reconciliation even during the first read.
   const queryExports = {};
