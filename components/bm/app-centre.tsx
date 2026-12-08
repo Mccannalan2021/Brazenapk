@@ -91,22 +91,28 @@ function Health(){
   const probe=useRef<AbortController|null>(null);
   useEffect(()=>()=>probe.current?.abort(),[]);
   async function testFrames(){
-    if(probe.current)return;
+    if(probe.current)return null;
     const controller=new AbortController();
     probe.current=controller;
     setTesting(true);
     const sub=AppState.addEventListener("change",state=>{if(state!=="active")controller.abort();});
-    try { const result=await probeJsFrames(controller.signal); if(result&&!controller.signal.aborted)setFrame(result); }
+    try {
+      const result=await probeJsFrames(controller.signal);
+      if(result&&!controller.signal.aborted){setFrame(result);return result;}
+      return null;
+    }
     finally { sub.remove(); probe.current=null; setTesting(false); }
   }
   async function exportReport(){
+    // A missing/stale sample was common in exports. Measure automatically before exporting.
+    const measured = frame && Date.now()-Date.parse(frame.at)<60_000 ? frame : await testFrames();
     const uid=bm.session?.user.id,rid=bm.relationship?.relationship_id;
     const queries=uid&&rid?qc.getQueryCache().findAll({queryKey:["bm",uid,rid]}):[];
     const d=await snapshot();
     const report=makeTroubleshootingReport(d,{
       runtime:Updates.runtimeVersion??null,channel:Updates.channel??null,updateId:Updates.updateId??null,
       embedded:Updates.isEmbeddedLaunch,development:__DEV__,
-    },{total:queries.length,fetching:queries.filter(q=>q.state.fetchStatus==="fetching").length,invalidated:queries.filter(q=>q.state.isInvalidated).length},frame);
+    },{total:queries.length,fetching:queries.filter(q=>q.state.fetchStatus==="fetching").length,invalidated:queries.filter(q=>q.state.isInvalidated).length},measured);
     await saveJsonFile("brazen-troubleshooting-"+new Date().toISOString().replace(/[:.]/g,"-")+".json",JSON.stringify(report,null,2));
   }
   async function inspect(){
@@ -118,7 +124,7 @@ function Health(){
   return <>
     <WidgetDeck id="centre-health" title="Device health" widgets={[
     {id:"installed",title:"Installed update",content:<Card><Text className="text-h5">Installed update</Text><Text>Version: {Application.nativeApplicationVersion??"Unavailable"}</Text><Text>Runtime: {Updates.runtimeVersion??"Unavailable"}</Text><Text>Channel: {Updates.channel??"Unavailable"}</Text><Text>Source: {Updates.isEmbeddedLaunch?"APK":Updates.updateId?"OTA":"Unknown"}</Text><Action secondary label="Check for app updates" onPress={()=>router.push(R.updates)}/></Card>},
-    {id:"health",title:"Device health",fixed:true,content:<Card><Text className="text-h5">Device health</Text><Hint>Local snapshot only; no logs, message contents or credentials are sent. Counts cover the current app process, not just this session.</Hint><Action label={a.busy?"Checking…":"Inspect now"} disabled={a.busy} onPress={()=>void a.run(inspect)}/><Action secondary label="Export troubleshooting report" disabled={a.busy||testing} onPress={()=>void a.run(exportReport)}/><Hint>Exports JSON via your device share sheet. No messages, raw error text, account IDs, request URLs or credentials are included.</Hint><ErrorBox message={a.error}/>
+    {id:"health",title:"Device health",fixed:true,content:<Card><Text className="text-h5">Device health</Text><Hint>Local snapshot only; no logs, message contents or credentials are sent. Counts cover the current app process, not just this session.</Hint><Action label={a.busy?"Checking…":"Inspect now"} disabled={a.busy} onPress={()=>void a.run(inspect)}/><Action secondary label="Export troubleshooting report" disabled={a.busy||testing} onPress={()=>void a.run(exportReport)}/><Hint>Runs a short JS responsiveness test if needed, then exports JSON via your device share sheet. No messages, raw error text, account IDs, request URLs or credentials are included.</Hint><ErrorBox message={a.error}/>
     {info&&<><Hint>Measured at {info.at}</Hint><Text>Network: {info.online===null?"Unknown":info.online?"Connected":"Offline"}</Text><Text>Recent diagnostic entries: {info.recent} ({info.failed} request failures)</Text><Text>Scoped cached queries: {info.queries} · {info.fetching} fetching · {info.stale} invalidated</Text></>}
     </Card>},
     {id:"frames",title:"JS responsiveness",fixed:true,content:<Card><Text className="text-h5">JS responsiveness</Text><Hint>Two-second foreground callback probe, not native FPS or physical tap latency. Run after reproducing lag.</Hint><Action secondary label={testing?"Measuring…":"Run frame responsiveness test"} disabled={testing||a.busy} onPress={()=>void testFrames()}/>{frame&&<><Text>{frame.averageMs} ms average · {frame.p95Ms} ms p95 · {frame.maxMs} ms max</Text><Hint>{frame.count} intervals over {frame.elapsedMs} ms · {frame.over50Ms} above 50 ms</Hint></>}</Card>},

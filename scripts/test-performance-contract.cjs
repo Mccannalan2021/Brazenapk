@@ -53,6 +53,8 @@ const { loadRecords, recordNotes, markDirty } = exportsObject;
   const other = { ...previous, rid: "r2", tables: new Map(), loveNotes: [{ id: "other" }] };
   assert.equal(recordNotes(other).map((n) => n.id).join(","), "other");
   assert.notStrictEqual(recordNotes(other), notes);
+  const unchangedTable = {...clean, loveNotes: [{id:"replacement"}]};
+  assert.strictEqual(recordNotes(unchangedTable).find(n=>n.id==="b"),notes.find(n=>n.id==="b"));
   // Metrics must remain bounded, aggregate timings and reject private labels.
   const perf = {};
   vm.runInNewContext(ts.transpileModule(fs.readFileSync("lib/bm/performance.ts", "utf8"), {
@@ -73,6 +75,11 @@ const { loadRecords, recordNotes, markDirty } = exportsObject;
   assert.equal(rpc.windowCount, 2);
   assert.equal(stats.length, 2);
   assert.equal(stats.find((x) => x.metric === "startup:js-to-home-data").count, 1);
+  perf.markHomeMounted();
+  perf.markHomeMounted();
+  perf.recordPerformance("interaction:next-js-frame", 12);
+  assert.equal(perf.recentPerformance().find(x => x.metric === "startup:js-to-home-mount").count, 1);
+  assert.equal(perf.recentPerformance().find(x => x.metric === "interaction:next-js-frame").averageMs, 12);
 
   for(let i=0;i<150;i++) perf.recordPerformance("network:rpc",i);
   const bounded=perf.recentPerformance().find(x=>x.metric==="network:rpc");
@@ -82,6 +89,7 @@ const { loadRecords, recordNotes, markDirty } = exportsObject;
   const reportExports={};
   vm.runInNewContext(ts.transpileModule(fs.readFileSync("lib/bm/troubleshooting-report.ts","utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{exports:reportExports});
   const report=reportExports.makeTroubleshootingReport({at:"now",appVersion:"1",build:"1",platform:"android",device:"test",os:"test",viewport:{},network:{online:true},recent:[{kind:"error",message:"PRIVATE"},{kind:"request",path:"PRIVATE",status:500,count:2}],routes:[{path:"PRIVATE"}],performance:[]},{runtime:null,channel:null,updateId:null,embedded:true,development:false},{total:1,fetching:0,invalidated:0},null);
+  assert.equal(report.schemaVersion,2);
   assert.equal(report.problems.http5xx,2);
   assert.equal(report.problems.clientError,1);
   assert.ok(!JSON.stringify(report).includes("PRIVATE"));
@@ -236,3 +244,7 @@ assert.match(providerSource,/userRef\.current!==scopedUid/);
 assert.match(fs.readFileSync("components/bm/journal.tsx","utf8"),/index\.reviews\.get\(item\.id\)/);
 assert.doesNotMatch(fs.readFileSync("components/bm/journal.tsx","utf8"),/const reviews = rec\.notes\.filter/);
 assert.match(fs.readFileSync("lib/bm/query.ts","utf8"),/store\.generation\+\+;\s*store\.key = key/);
+
+const dataSource=fs.readFileSync("lib/bm/data.ts","utf8");
+assert.ok(dataSource.includes('refreshHabitSchedule(rid).then(() => allRows("bm_habit_occurrences", rid))'));
+assert.match(centre,/await testFrames\(\)/);

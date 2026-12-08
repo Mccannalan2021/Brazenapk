@@ -324,10 +324,11 @@ type Who = { uid: string; rid: string };
 const FETCH: { [K in SetName]: (w: Who) => Promise<Pick<Snapshot, FieldOf<K>>> } = {
   tasks: async ({ rid }) => {
     // Schedule refresh is rate-limited; task rows themselves are still polled normally.
-    await refreshHabitSchedule(rid);
+    // Read habit definitions while the server materializes their occurrences.
+    // Occurrences must still be read AFTER the refresh, so new due tasks are not missed.
     const [habits, occurrences] = await Promise.all([
       allRows("bm_habits", rid),
-      allRows("bm_habit_occurrences", rid),
+      refreshHabitSchedule(rid).then(() => allRows("bm_habit_occurrences", rid)),
     ]);
     return { habits, occurrences };
   },
@@ -539,7 +540,7 @@ export function useData<K extends SetName>(...sets: K[]): Data<K> {
   const retry = useCallback(
     async () => {
       await Promise.all(
-        sets.map((set) => qc.refetchQueries({ queryKey: dataKey(uid, rid, set), exact: true })),
+        sets.map((set) => qc.refetchQueries({ queryKey: dataKey(uid, rid, set), exact: true }, { cancelRefetch: false })),
       );
     },
     [qc, uid, rid, sig],

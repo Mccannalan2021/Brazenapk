@@ -23,7 +23,7 @@ import {
 } from "./ui";
 import { useBM } from "~/lib/bm/provider";
 import { useData } from "~/lib/bm/data";
-import { markHomeDataReady } from "~/lib/bm/performance";
+import { markHomeDataReady, markHomeMounted } from "~/lib/bm/performance";
 import { UpdateNotice } from "./update-notice";
 import { VERSE_TESTING } from "~/lib/bm/brazenverse";
 import { husbandTitle, wifeTitle } from "~/lib/bm/titles";
@@ -48,6 +48,7 @@ import { OpenInitiationComposer } from "./initiate";
 import { LairWidgets } from "./lair-widgets";
 export function HomeScreen() {
   const bm = useBM();
+  useEffect(() => { markHomeMounted(); }, []);
   // "/home?section=moment" (e.g. the retired /tonight) scrolls to "In the moment".
   const { section } = useLocalSearchParams<{ section?: string }>();
   const scroll = useRef<ScrollView>(null);
