@@ -11,6 +11,7 @@ import { appInFront, pollDelay } from "./poll";
 import { lifeDraftStore } from "./life-draft-store";
 import { clearTextDrafts } from "./text-draft";
 import { watchReconnect } from "./reconnect";
+import { changeReadQueueScope } from "./read-queue";
 import {
   accountKey,
   queryClient,
@@ -257,6 +258,7 @@ export function BMProvider({ children }: { children: React.ReactNode }) {
       const previousUser = userRef.current;
       const changed = previousUser !== next?.user.id;
       if (previousUser && changed) {
+        changeReadQueueScope(null);
         void lifeDraftStore.clear().catch(() => undefined);
         void clearTextDrafts().catch(() => undefined);
       }
