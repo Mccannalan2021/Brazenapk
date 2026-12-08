@@ -937,6 +937,8 @@ export function useAction() {
     setBusy(true);
     setError("");
     setMessage("");
+    // Approximate JS scheduling responsiveness, not a native paint or touch timestamp.
+    requestAnimationFrame(() => recordPerformance("interaction:next-js-frame", Date.now() - started));
     try {
       await task();
     } catch (e) {

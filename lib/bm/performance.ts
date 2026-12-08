@@ -13,10 +13,11 @@ export type PerformanceSample = {
 const start = Date.now();
 const samples = new Map<string, { count: number; total: number; max: number; window: number[]; cursor: number }>();
 let homeReady = false;
+let homeMounted = false;
 const MAX_METRICS = 40;
 export function recordPerformance(metric: string, elapsedMs: number) {
   // Accept only internal, fixed metric labels, never arbitrary URLs or user text.
-  if (!/^(data:[a-zA-Z]+|network:(rpc|database|edge-function|auth|storage|other)|startup:js-to-home-data|interaction:action)$/.test(metric)) return;
+  if (!/^(data:[a-zA-Z]+|network:(rpc|database|edge-function|auth|storage|other)|startup:js-to-home-(data|mount)|interaction:(action|next-js-frame))$/.test(metric)) return;
   if (!Number.isFinite(elapsedMs) || elapsedMs < 0) return;
   let entry = samples.get(metric);
   if (!entry) {
@@ -30,6 +31,11 @@ export function recordPerformance(metric: string, elapsedMs: number) {
   // Fixed-size ring, no array shifting or sorting on the request path.
   entry.window[entry.cursor] = elapsedMs;
   entry.cursor = (entry.cursor + 1) % 120;
+}
+export function markHomeMounted() {
+  if (homeMounted) return;
+  homeMounted = true;
+  recordPerformance("startup:js-to-home-mount", Date.now() - start);
 }
 export function markHomeDataReady() {
   if (homeReady) return;

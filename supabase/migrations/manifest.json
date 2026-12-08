@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-07",
+  "generated_at": "2026-12-08",
   "source": "Development Supabase migration ledger; SQL recovered from schema_migrations.statements",
   "development_project_name": "BrazenMalice BE",
   "production_project_name": "Brazen malice",
@@ -511,6 +511,14 @@
     {
       "version": "20261207224343",
       "name": "husband_penance_requests"
+    },
+    {
+      "version": "20261208230511",
+      "name": "batch_record_snapshot"
+    },
+    {
+      "version": "20261208230724",
+      "name": "batch_task_snapshot"
     }
   ],
   "production_applied_versions": [
@@ -766,6 +774,14 @@
     {
       "version": "20261207224343",
       "name": "husband_penance_requests"
+    },
+    {
+      "version": "20261208230511",
+      "name": "batch_record_snapshot"
+    },
+    {
+      "version": "20261208230724",
+      "name": "batch_task_snapshot"
     }
   ],
   "production_only_hotfixes": [
@@ -849,14 +865,24 @@
       "version": "20261207224343",
       "name": "husband_penance_requests",
       "reason": "Verify paired-account RLS, consent transitions, cancellation and device acceptance before production rollout."
+    },
+    {
+      "version": "20261208230511",
+      "name": "batch_record_snapshot",
+      "reason": "Verify authenticated snapshot parity, account isolation, oversized-response fallback and device performance before production."
+    },
+    {
+      "version": "20261208230724",
+      "name": "batch_task_snapshot",
+      "reason": "Verify snapshot task-history parity, schedule freshness, account isolation and device performance before production."
     }
   ],
   "migration_counts": {
-    "development": 127,
+    "development": 129,
     "production": 91,
-    "development_missing_in_production": 40,
+    "development_missing_in_production": 42,
     "production_only_hotfixes": 4,
-    "active_files": 131
+    "active_files": 133
   },
   "security_definer_inventory": {
     "development": {

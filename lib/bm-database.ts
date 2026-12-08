@@ -6142,6 +6142,8 @@ export type Database = {
         };
         Returns: Json;
       };
+      bm_records_snapshot_v1: { Args: { scope_id: string }; Returns: Json };
+      bm_tasks_snapshot_v1: { Args: { scope_id: string }; Returns: Json };
       bm_refresh_habits: { Args: never; Returns: undefined };
       bm_regenerate_partner_code: { Args: never; Returns: Json };
       bm_register_partner_alert: {
