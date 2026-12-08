@@ -1,4 +1,5 @@
 import {WidgetDeck} from "./lair-widgets";
+import { PerformanceLab } from "./performance-lab";
 import React, { useMemo, useState } from "react";
 import { View } from "react-native";
 import { router } from "expo-router";
@@ -95,6 +96,7 @@ function Health(){
     {id:"health",title:"Device health",fixed:true,content:<Card><Text className="text-h5">Device health</Text><Hint>Local snapshot only; no logs, message contents or credentials are sent. Counts cover the current app process, not just this session.</Hint><Action label={a.busy?"Checking…":"Inspect now"} disabled={a.busy} onPress={()=>void a.run(inspect)}/><ErrorBox message={a.error}/>
     {info&&<><Hint>Measured at {info.at}</Hint><Text>Network: {info.online===null?"Unknown":info.online?"Connected":"Offline"}</Text><Text>Recent diagnostic entries: {info.recent} ({info.failed} request failures)</Text><Text>Scoped cached queries: {info.queries} · {info.fetching} fetching · {info.stale} invalidated</Text></>}
     </Card>},
+    {id:"performance-lab",title:"Performance Lab",content:<PerformanceLab/>},
     {id:"timings",title:"Measured performance",content:info?<Card><Text className="text-h5">Measured performance</Text><Hint>Observed JavaScript/request durations, not native frame-rate or tap latency.</Hint>{!info.timings.length&&<Hint>No timings captured yet.</Hint>}{info.timings.slice(0,16).map(row=><View key={row.metric} className="gap-1"><Text className="text-caption">{row.metric}</Text><Text>{row.averageMs} ms average · {row.maxMs} ms max · {row.count} samples</Text></View>)}</Card>:null}
     ]}/>
   </>;

@@ -1,0 +1,9 @@
+appId: brazen.scott.dev
+---
+# Use only a dedicated synthetic QA device; never clear state on a personal device.
+- launchApp:
+    clearState: true
+- assertVisible: "Scott.AI"
+- stopApp
+- launchApp
+- assertVisible: "Scott.AI"
