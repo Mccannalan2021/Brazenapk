@@ -40,7 +40,8 @@ export async function pickPhoto(source: "camera" | "library"): Promise<Photo | n
   }
   const options: ImagePicker.ImagePickerOptions = {
     mediaTypes: ["images"],
-    quality: 0.72,
+    // Existing picker compression, tuned for smaller uploads on mobile. Original files are never changed.
+    quality: Platform.OS === "web" ? 0.72 : 0.65,
     allowsMultipleSelection: false,
   };
   let result: ImagePicker.ImagePickerResult;
