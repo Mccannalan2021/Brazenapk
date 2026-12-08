@@ -276,7 +276,8 @@ export async function updateRecord(id: string, title: string, data: object) {
 
 /** After a write: its table and love notes. */
 function touched(type: unknown) {
-  if (!isRecordType(type)) { markDirty("bm_notes"); return; }
+  markDirty("bm_notes");
+  if (!isRecordType(type)) return;
   markDirty(RECORD_TABLES[type]);
   if (type === "daily-reminder") markDirty("bm_reminder_completions");
 }
