@@ -1,10 +1,11 @@
 import {WidgetDeck} from "./lair-widgets";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Platform, Pressable, View } from "react-native";
 import { router, type Href } from "expo-router";
 import {
   Action,
   Card,
+  Choice,
   ErrorBox,
   Eyebrow,
   Field,
@@ -30,6 +31,7 @@ import { assertResult, saveOwnProfile, supabase } from "~/lib/bm/client";
 import { useTheme } from "~/theming/ThemeProvider";
 import { sessionStorageAvailable } from "~/lib/bm/storage";
 import { useColorScheme } from "~/lib/useColorScheme";
+import { usePerformanceMode, setPerformanceMode, type PerformanceMode } from "~/lib/bm/adaptive-performance";
 import {
   disablePush,
   enablePush,
@@ -419,6 +421,8 @@ export function PreferencesScreen() {
   const { theme, setTheme } = useTheme();
   const { setColorScheme } = useColorScheme();
   const uid = bm.session?.user.id;
+  const performanceMode = usePerformanceMode();
+  const pendingWrites = useRef(new Set<PrefKey>());
   const [pending, setPending] = useState<Partial<Record<PrefKey, boolean>>>({});
   const [push, setPush] = useState(false);
   const [pushBusy, setPushBusy] = useState(false);
@@ -438,7 +442,8 @@ export function PreferencesScreen() {
   const value = (key: PrefKey) => pending[key] ?? bm.profile?.[key] ?? true;
 
   async function flip(key: PrefKey) {
-    if (!uid) return;
+    if (!uid || pendingWrites.current.has(key)) return;
+    pendingWrites.current.add(key);
     const next = !value(key);
     setError("");
     setPending((p) => ({ ...p, [key]: next }));
@@ -451,6 +456,7 @@ export function PreferencesScreen() {
     } catch (e) {
       setError(e instanceof Error ? e.message : "Couldn’t save that. Try again.");
     } finally {
+      pendingWrites.current.delete(key);
       setPending(({ [key]: _done, ...rest }) => rest);
     }
   }
@@ -509,6 +515,10 @@ export function PreferencesScreen() {
         <Hint>This preference is saved to your account. Your partner chooses independently. All relationship data remains shared.</Hint>
       </Section>
 
+      <Section title="Performance engine">
+        <Choice label="Device performance" choices={["Adaptive", "Full", "Lightweight"]} value={performanceMode} onChange={value=>setPerformanceMode(value as PerformanceMode)}/>
+        <Hint>Adaptive reduces optional refresh work during server trouble. Full preserves normal refresh timing and enables shortcut preloading. Lightweight reduces optional refreshes and loading animations. Safety, reminders, urgent notifications and account checks retain their normal behavior. This setting is local to this device.</Hint>
+      </Section>
       <GuiCopyPreferences />
 
       <Section title="How we reach you">
