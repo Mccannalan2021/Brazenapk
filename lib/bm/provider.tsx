@@ -413,6 +413,7 @@ export function BMProvider({ children }: { children: React.ReactNode }) {
       timer = null;
       if (!alive || userRef.current !== uid) return;
       const sets = new Set<string>(pending);
+      if (sets.has("tasks")) sets.add("homeTasks");
       pending.clear();
       // One cache scan and notification batch per Realtime burst, rather than one
       // for every affected dataset. Preserve account and relationship boundaries.
