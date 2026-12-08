@@ -1,4 +1,4 @@
-import React, { useEffect } from "react";
+import React, { useEffect, useMemo } from "react";
 import { Pressable, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { ErrorBox, Heading, Hint, Text, formatWhen, useAction, plural } from "./ui";
@@ -51,13 +51,12 @@ export function InboxScreen() {
       );
   }, [params.compose, params.thread, params.kind]);
   const showNotices = bm.profile?.in_app_notifications !== false;
-  const notices = showNotices ? d.notifications : [];
   // Updates and permission asks live in Notify partner's threads, not here.
-  const feed = notices.filter((n) => !isThreadNotice(n));
-  const unread = feed.filter((n) => !n.read_at);
+  const feed = useMemo(()=>showNotices ? d.notifications.filter(n=>!isThreadNotice(n)) : [],[showNotices,d.notifications]);
+  const unread = useMemo(()=>feed.filter(n=>!n.read_at),[feed]);
   const husband = bm.relationship?.role === "husband";
   const title = "Your inbox";
-  const data: FeedItem[] = feed
+  const data: FeedItem[] = useMemo(()=>feed
     .map((n) => ({
       kind: "notice" as const,
       key: "notice:" + n.id,
@@ -66,27 +65,31 @@ export function InboxScreen() {
       notice: n,
     }))
     // What still needs you comes first: unread items, then the newest.
-    .sort((x, y) => Number(y.unread) - Number(x.unread) || y.at.localeCompare(x.at));
+    .sort((x, y) => Number(y.unread) - Number(x.unread) || y.at.localeCompare(x.at)),[feed]);
   const subtitle = husband
     ? "What she’s done and what’s waiting on your verdict. Tap one to deal with it."
     : "New orders and reminders. Read them, then obey them.";
   const me = bm.session?.user.id;
   const husbandId = bm.relationship?.members.find((m) => m.role === "husband")?.user_id;
+  const occurrencesById = useMemo(()=>new Map(d.occurrences.map(o=>[o.id,o])),[d.occurrences]);
+  const habitsById = useMemo(()=>new Map(d.habits.map(h=>[h.id,h])),[d.habits]);
+  const rewardsById = useMemo(()=>new Map(d.rewards.map(r=>[r.id,r])),[d.rewards]);
+  const initiationsById = useMemo(()=>new Map(d.initiations.map(i=>[i.id,i])),[d.initiations]);
   /** Items about his tasks and rewards (switched couples) open His rewards; the rest as before. */
   function routeFor(n: Notice, pending: boolean) {
     if (n.item_type === "habit") {
-      const occ = d.occurrences.find((o) => o.id === n.item_id);
-      const habit = d.habits.find((h) => h.id === (occ?.habit_id ?? n.item_id));
+      const occ = n.item_id ? occurrencesById.get(n.item_id) : undefined;
+      const habit = habitsById.get(occ?.habit_id ?? n.item_id ?? "");
       if (husbandId && habit?.assigned_to === husbandId)
         return occ && pending ? to(R.favours, { item: occ.id }) : R.favours;
     }
     if (n.item_type === "reward") {
-      const reward = d.rewards.find((r) => r.id === n.item_id);
+      const reward = rewardsById.get(n.item_id ?? "");
       if (husbandId && reward?.assigned_to === husbandId) return to(R.favours, { tab: "favours" });
     }
     // "Going to do it now" and its answer open the item itself.
     if (n.item_type === "initiate") {
-      const it = d.initiations.find((x) => x.id === n.item_id);
+      const it = initiationsById.get(n.item_id ?? "");
       if (it) return initiationRoute(it);
     }
     // Pillow talk messages (shared position notes) open the chat on that position; matches stay on the Circle.
@@ -131,15 +134,15 @@ export function InboxScreen() {
         // Review requests point at an occurrence: answer it right here, or show it's done.
         const occurrence =
           item.item_type === "habit" && item.kind === "review_requested"
-            ? d.occurrences.find((o) => o.id === item.item_id)
+            ? occurrencesById.get(item.item_id ?? "")
             : undefined;
         const verdict = occurrence ? reviewOf(occurrence) : null;
         // Only whoever set the task judges it.
         const canReview = verdict === "pending" && occurrence?.assigned_to !== me;
-        const taskTitle = d.habits.find((h) => h.id === occurrence?.habit_id)?.title ?? item.title;
+        const taskTitle = habitsById.get(occurrence?.habit_id ?? "")?.title ?? item.title;
         // An answered "going to do it now" no longer asks for an answer.
         const answered =
-          item.kind === "initiate" && !!d.initiations.find((x) => x.id === item.item_id)?.answer;
+          item.kind === "initiate" && !!initiationsById.get(item.item_id ?? "")?.answer;
         return (
           <View
             className={
