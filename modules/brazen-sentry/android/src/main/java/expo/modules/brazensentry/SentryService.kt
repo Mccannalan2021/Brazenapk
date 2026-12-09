@@ -35,6 +35,7 @@ class SentryService : Service(), SensorEventListener {
   private val network = Executors.newSingleThreadExecutor()
   private val active = linkedMapOf<String, Incident>()
   private val seen = linkedSetOf<String>()
+  private val placementLock by lazy { wakeLock("placement") }
   private val sensorLock by lazy { wakeLock("motion") }
   private val alarmLock by lazy { wakeLock("alarm") }
   private lateinit var store: SentryStore
@@ -87,6 +88,8 @@ class SentryService : Service(), SensorEventListener {
       ARM -> if (!engaged()) {
         armedAt = SystemClock.elapsedRealtime() + 15_000
         recordPhase("placement")
+        // Handler delays use uptime; keep the CPU awake while the owner locks the screen.
+        placementLock.acquire(25_000L)
         handler.postDelayed(place, 15_000)
         updateServiceNotice("Place and lock the phone to arm it.")
         syncRelay()
@@ -106,7 +109,15 @@ class SentryService : Service(), SensorEventListener {
   }
 
   private fun armSensors() {
-    if (store.owner() != owner) return
+    try {
+      if (stopping || store.owner() != owner) return
+      startMonitoring()
+    } finally {
+      releasePlacementLock()
+    }
+  }
+
+  private fun startMonitoring() {
     armedAt = 0
     baseline = null
     monitoring = true
@@ -162,6 +173,7 @@ class SentryService : Service(), SensorEventListener {
     stopSensing()
     armedAt = 0
     handler.removeCallbacks(place)
+    releasePlacementLock()
     recordPhase(if (incident.test) "test" else "alarm")
     store.prefs.edit().putString("lastTrigger", incident.trigger).putLong("lastTime", incident.startedAt)
       .putString("partnerStatus", if (store.pairing() != null) "Waiting for delivery" else "Local alarm").commit()
@@ -209,6 +221,7 @@ class SentryService : Service(), SensorEventListener {
     }
     stopSensing()
     handler.removeCallbacks(place)
+    releasePlacementLock()
     handler.removeCallbacks(sound)
     handler.removeCallbacks(poll)
     latched = null
@@ -280,6 +293,11 @@ class SentryService : Service(), SensorEventListener {
             .putString("lastTrigger", "missed").putLong("lastTime", event.optLong("startedAt")).apply()
           acknowledge(id, missed = true)
         }
+        // A partner readiness test must not consume an already armed local session.
+        test && engaged() -> {
+          markSeen(id)
+          acknowledge(id, missed = true)
+        }
         else -> begin(Incident(id, event.getString("trigger"), test, remote = true))
       }
     }
@@ -295,6 +313,10 @@ class SentryService : Service(), SensorEventListener {
     network.execute {
       runCatching { relay.call("ack", JSONObject().put("id", id).put("missed", missed)) }
     }
+  }
+
+  private fun releasePlacementLock() {
+    if (placementLock.isHeld) placementLock.release()
   }
 
   private fun wakeLock(suffix: String) =
@@ -334,6 +356,7 @@ class SentryService : Service(), SensorEventListener {
 
   override fun onDestroy() {
     handler.removeCallbacksAndMessages(null)
+    releasePlacementLock()
     stopSensing()
     if (alarmLock.isHeld) alarmLock.release()
     outputs.stop()
