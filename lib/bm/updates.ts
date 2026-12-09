@@ -8,6 +8,13 @@ export type Update = { date: string; items: string[] };
 
 export const UPDATES: Update[] = [
   {
+    date: "2026-12-08",
+    items: [
+      "Sentry Mode keeps the arming countdown running when you lock the phone; a partner readiness test no longer interrupts protection that is already armed.",
+      "Sentry Mode in Preferences arms an Android phone for movement, charger removal, phone wake and supported button presses. The native build adds an offline PIN, sound, vibration, flashing light and optional partner alarms.",
+    ],
+  },
+  {
     date: "2026-12-07",
     items: [
       "Widget layouts now offer compact, half-width and full-width sizes, reordering, visibility and reset. Home, Accountability, Brazenverse, App centre, the partner overview and appearance preferences use the shared editor. Essential controls stay accessible; layouts are private to your account on this device.",

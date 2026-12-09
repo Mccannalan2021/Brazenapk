@@ -15,6 +15,7 @@ Private relationship app for exactly one Husband and one Wife per relationship. 
 - **Voice Labs:** design fictional character voices, listen to private previews, and manage a private saved-character library. Personal voice profiles require the voice owner's own approval; provider verification may still be required.
 - **Personal interface:** the Husband can edit a curated set of interface labels. Safety, consent, account and security wording is protected, and the saved wording syncs per account.
 - **Live:** live sessions and guided Live Play with chat, heat, commands, photos/videos, STOP, Intiface Bluetooth toys and Android-only Love Spouse control.
+- **Android Sentry Mode:** Preferences includes an offline, PIN-protected overnight alarm for movement, wake, charger removal and input Android delivers to Sentry. Each partner can opt in to a second-phone alarm. See [the Android and backend contract](docs/backend/contract-sentry-mode.md).
 - **Support:** Log a Bug with device diagnostics, phone push (native) and discreet email through Resend.
 
 There is no demo data, subscription, advertising or payment.

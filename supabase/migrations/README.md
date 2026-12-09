@@ -22,6 +22,8 @@ The manifest records four migrations requiring special handling before productio
 
 Production Android builds and production OTA are gated by `PRODUCTION_BACKEND_RELEASE_READY=true`. Keep that secret unset until the project target, migration plan, Edge Function dependencies, and release acceptance tests are verified.
 
+The manifest lists newly authored migrations under `pending_development_migrations` until they appear in the hosted development ledger.
+
 ## Safe migration procedure
 
 1. Compare exact version IDs in the repository, development ledger, and production ledger.

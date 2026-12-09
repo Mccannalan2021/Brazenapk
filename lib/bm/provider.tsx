@@ -5,6 +5,7 @@ import { assertResult, configured, errorMessage, supabase } from "./client";
 import type { Tables } from "../bm-database";
 import { CUSTOM_TITLE_KEYS, cleanTitle, husbandTitle, wifeTitle } from "./titles";
 import { resetPushRegistration, syncPushRegistration, unregisterThisDevice } from "./push";
+import { selectSentryAccount } from "./sentry";
 import { WATCHED_TABLES, markDirty } from "./records";
 import type { SetName } from "./data";
 import { appInFront, pollDelay } from "./poll";
@@ -265,6 +266,7 @@ export function BMProvider({ children }: { children: React.ReactNode }) {
       setSession(next);
       if (changed) {
         resetPushRegistration();
+        selectSentryAccount(next?.user.id ?? null);
         hadRelationship.current = false;
         setInviteCode("");
         setInviteExpiresAt("");
