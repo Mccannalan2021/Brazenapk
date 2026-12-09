@@ -43,6 +43,7 @@ jobs:
           deno check supabase/functions/save-character-voice/index.ts
           deno check supabase/functions/preview-character-voice/index.ts
           deno check supabase/functions/partner-greeting/index.ts
+          deno check supabase/functions/bm-sentry/index.ts
       - name: Typecheck
         run: yarn typecheck
       - name: Expo Doctor

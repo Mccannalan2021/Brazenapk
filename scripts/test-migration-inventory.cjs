@@ -12,9 +12,10 @@ assert.equal(new Set(activeVersions).size, activeVersions.length, "migration ver
 
 const expected = [
   ...manifest.development_migrations.map(x => x.version),
+  ...(manifest.pending_development_migrations ?? []).map(x => x.version),
   ...manifest.production_only_hotfixes.map(x => x.version)
 ].sort();
-assert.deepEqual(activeVersions.slice().sort(), expected, "active migration files must exactly match the development ledger plus production-only hotfixes");
+assert.deepEqual(activeVersions.slice().sort(), expected, "active migration files must exactly match the development ledger, pending migrations, and production-only hotfixes");
 
 for (const item of manifest.historical_placeholders_without_recovered_sql) {
   const file = path.join(dir, `${item.version}_${item.name}.sql`);

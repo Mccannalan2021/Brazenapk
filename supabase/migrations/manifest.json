@@ -521,6 +521,13 @@
       "name": "batch_task_snapshot"
     }
   ],
+  "pending_development_migrations": [
+    {
+      "version": "20261209022000",
+      "name": "add_android_sentry",
+      "reason": "Sentry staging SQL is verified in isolation and has no hosted deployment."
+    }
+  ],
   "production_applied_versions": [
     "20260822000000",
     "20261008064854",
@@ -875,6 +882,11 @@
       "version": "20261208230724",
       "name": "batch_task_snapshot",
       "reason": "Verify snapshot task-history parity, schedule freshness, account isolation and device performance before production."
+    },
+    {
+      "version": "20261209022000",
+      "name": "add_android_sentry",
+      "reason": "Deploy the matching bm-sentry Edge Function to the test backend and verify opt-in, account isolation, and two-phone Android delivery before release."
     }
   ],
   "migration_counts": {
