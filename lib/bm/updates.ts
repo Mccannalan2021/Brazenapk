@@ -10,6 +10,7 @@ export const UPDATES: Update[] = [
   {
     date: "2026-12-08",
     items: [
+      "Sentry Mode keeps the arming countdown running when you lock the phone; a partner readiness test no longer interrupts protection that is already armed.",
       "Sentry Mode in Preferences arms an Android phone for movement, charger removal, phone wake and supported button presses. The native build adds an offline PIN, sound, vibration, flashing light and optional partner alarms.",
     ],
   },
