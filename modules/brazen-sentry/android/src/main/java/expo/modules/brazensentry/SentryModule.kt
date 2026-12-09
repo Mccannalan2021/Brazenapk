@@ -73,6 +73,7 @@ class SentryModule : Module() {
           Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, uri)
           else Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, activity.packageName)
         "battery" -> Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+        "dnd" -> Intent(Settings.ACTION_ZEN_MODE_PRIORITY_SETTINGS)
         "notifications" -> Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
           .putExtra(Settings.EXTRA_APP_PACKAGE, activity.packageName)
         else -> Intent(Settings.ACTION_SOUND_SETTINGS)

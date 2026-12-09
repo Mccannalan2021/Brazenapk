@@ -178,14 +178,20 @@ export function SentryScreen() {
               disabled={working}
             />
           )}
-          {state.alarmVolume === 0 && (
-            <Action
-              label="Turn up Android alarm volume"
-              secondary
-              onPress={() => void run(() => native.settings("sound"))}
-              disabled={working}
-            />
-          )}
+          <Action
+            label={
+              state.alarmVolume === 0 ? "Turn up Android alarm volume" : "Android alarm volume"
+            }
+            secondary
+            onPress={() => void run(() => native.settings("sound"))}
+            disabled={working}
+          />
+          <Action
+            label="Do Not Disturb settings"
+            secondary
+            onPress={() => void run(() => native.settings("dnd"))}
+            disabled={working}
+          />
           {!state.fullScreen && (
             <Action
               label="Lock-screen alarm settings"

@@ -31,7 +31,7 @@ type SentryNative = {
   pinScreen(setup: boolean): Promise<void>;
   arm(strobe: boolean): Promise<void>;
   testAlarm(strobe: boolean, partner: boolean): Promise<void>;
-  settings(target: "fullScreen" | "battery" | "notifications" | "sound"): Promise<void>;
+  settings(target: "fullScreen" | "battery" | "notifications" | "sound" | "dnd"): Promise<void>;
   pair(
     url: string,
     key: string,
