@@ -14,6 +14,8 @@ RPC execution and table access are restricted to `service_role`. Every request v
 
 | Exercise | Expected result |
 |---|---|
+| Arm, immediately lock the screen, leave it untouched for at least 30 seconds, then pick it up | Placement ends after 15 seconds even if the CPU would otherwise sleep. Alarm begins three seconds after qualifying motion. |
+| Send a paired readiness test to a phone already armed or counting down | The test is reported as missed; the existing local protection remains active. |
 | Lock and leave each phone unplugged overnight, then pick it up slowly | Qualifying movement starts a three-second countdown. Measure from physical motion to first sound. |
 | Arm on a wired charger and pull the plug without moving the phone | Alarm starts after three seconds even if the screen stays off. Reconnecting power leaves the countdown active. |
 | Arm on a wireless charger, lift the phone and try briefly reseating it | Exactly one countdown and one local alarm. |
