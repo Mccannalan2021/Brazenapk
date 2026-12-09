@@ -62,6 +62,8 @@ module.exports = {
     },
     ...(googleServicesFile ? { googleServicesFile } : {}),
     package: isDevApk ? devAndroidPackage : "brazen.scott",
+    // Keep Sentry bundles on Android builds that include the native alarm service.
+    ...(!legacyDevOta ? { runtimeVersion: isDevApk ? "6.0.57-sentry" : "6.0.56-sentry" } : {}),
     versionCode: 131,
     allowBackup: false,
     permissions: [
@@ -132,6 +134,7 @@ module.exports = {
     ["expo-build-properties", { android: { usesCleartextTraffic: false } }],
     withAndroidBuildMemory,
     "./plugins/withIntifaceLoopback",
+    "./plugins/withBrazenSentry",
     withMediaRouterCompatibility,
     ["react-native-google-cast", { receiverAppId: "CC1AD845" }],
     ["expo-router", {}]

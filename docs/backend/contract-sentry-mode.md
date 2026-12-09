@@ -1,0 +1,28 @@
+# Android Sentry Mode
+
+The Android app requires the local `brazen-sentry` Expo module. The Sentry Android runtime is distinct from previous Android builds. The generated MainActivity forwards input while the Sentry route is visible, and the generated manifest routes FCM messages through a subclass that delegates ordinary app notifications to Expo.
+
+## Partner relay
+
+Apply `20261209022000_add_android_sentry.sql` to the matching test database and deploy `bm-sentry` with gateway JWT verification disabled for this function only. The function validates a Supabase user access token for enrollment. Android service requests use an independent, random 256-bit device credential. Android stores it under a Keystore-backed key, and the server stores its hash. Registration is limited to one enabled Android phone per partner per active relationship. Re-enrollment from a replacement phone rotates the credential. PINs are verified on each phone and stay outside the relay.
+
+Configure Firebase push for the same Android application and Expo project. If the project requires authenticated Expo push requests, put `EXPO_ACCESS_TOKEN` in the Edge Function environment. The server sends a data-only, short-lived wake signal. The receiving service fetches the authorized incident before sounding. An armed service also checks for updates periodically. A late incident can appear as missed instead of sounding. The sender only shows that the partner alarm started once the receiver acknowledges. Shared stop requires both opt-ins and the same incident.
+
+RPC execution and table access are restricted to `service_role`. Every request verifies current relationship membership. Incident cleanup removes entries older than seven days on subsequent activity. Deploy the relay to the same backend the test APK uses. To disable the relay, leave pairing off and revoke the test devices through the screen. Offline local Sentry does not depend on the backend.
+
+## Device acceptance
+
+| Exercise | Expected result |
+|---|---|
+| Lock and leave each phone unplugged overnight, then pick it up slowly | Qualifying movement starts a three-second countdown. Measure from physical motion to first sound. |
+| Arm on a wired charger and pull the plug without moving the phone | Alarm starts after three seconds even if the screen stays off. Reconnecting power leaves the countdown active. |
+| Arm on a wireless charger, lift the phone and try briefly reseating it | Exactly one countdown and one local alarm. |
+| Try side, volume and navigation keys on the Sentry screen and on the Android lock screen | A wake or an event delivered to Sentry triggers once. Document keys that Android handles itself. |
+| Deny full-screen access and repeat with the phone locked | Alert audio and notification appear as allowed by Android. Use the notification to open offline PIN entry. |
+| Arm in airplane mode, trigger twice, enter a wrong PIN repeatedly, then the correct PIN | One local alarm and normal offline disarm. Incorrect attempts are throttled. |
+| Pair both phones, lock the second phone and trigger the first | Second phone starts promptly when the incident is delivered. The source shows confirmation only after the receiver acknowledges. |
+| Reconnect the second phone after the incident expires, then try simultaneous alarms and shared dismissal | Missed-alert status without a late alarm. Shared dismissal affects only the matching incident and requires both opt-ins. |
+| Open the camera, try Do Not Disturb, turn off Bluetooth and repeat while connected to Bluetooth | Record flashlight availability, alarm audibility and routing. Sound and vibration continue when the torch is unavailable. |
+| Reboot, force-stop or stop from Android's active apps panel | The next app launch shows interruption and requires re-arming. Android emergency calling remains accessible. |
+
+Record phone model and Android version, alarm volume, normal versus Sentry overnight battery drain, repeat counts, and elapsed pickup-to-alarm and phone-to-phone times for release review.

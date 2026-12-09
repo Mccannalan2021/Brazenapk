@@ -67,3 +67,4 @@
 - 2026-12-11: Family planning is the entry point to Baby names, with sourced name histories and a shared dashboard that omits the 14-day contraception strip.
 - 2026-12-11: Baby name suggestions use a handpicked list of names familiar in English.
 - 2026-12-11: Discover ranks 10,000 spellings using U.S. Social Security name records for 1976–2025.
+- 2026-12-08 Android Sentry Mode uses a native offline alarm and an opt-in, relationship-scoped partner relay.
