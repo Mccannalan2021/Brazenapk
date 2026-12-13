@@ -18,8 +18,7 @@ Deno.serve(async (req) => {
   if (!url || !anon || !service || !elevenKey)
     return Response.json({ error: "Voice setup is not configured on the server yet." }, { status: 503, headers: cors });
 
-  const auth = req.headers.get("Authorization") ?? "";
-  const token = auth.replace(/^Bearer\s+/i, "");
+  const token = (req.headers.get("Authorization") ?? "").match(/^Bearer\s+(\S+)$/i)?.[1] ?? "";
   if (!token) return Response.json({ error: "Sign in required." }, { status: 401, headers: cors });
 
   const caller = createClient(url, anon, { global: { headers: { Authorization: `Bearer ${token}` } } });
@@ -39,7 +38,7 @@ Deno.serve(async (req) => {
   const { data: membership, error: memberError } = await admin.from("bm_members")
     .select("relationship_id,role").eq("relationship_id", relationshipId).eq("user_id", user.id).maybeSingle();
   const { data: relationship } = await admin.from("bm_relationships").select("closed_at").eq("id", relationshipId).maybeSingle();
-  if (memberError || !membership || relationship?.closed_at)
+  if (memberError || !membership || !relationship || relationship.closed_at !== null)
     return Response.json({ error: "An active partner connection is required." }, { status: 403, headers: cors });
 
   const { data: sample, error: sampleError } = await admin.storage.from("bm-voice-samples").download(samplePath);

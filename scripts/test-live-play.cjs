@@ -47,3 +47,15 @@ vm.runInNewContext(musicCode,{exports:me});
 assert.equal(me.generatedMusic.length,45);
 assert.equal(new Set(me.generatedMusic.map(t=>t.id)).size,45);
 (async()=>{const a=Buffer.from(await me.synthesizeAmbient(0));const b=Buffer.from(await me.synthesizeAmbient(44));assert.equal(a.length,256044);assert.equal(a.toString("ascii",0,4),"RIFF");assert.equal(a.readUInt32LE(40),256000);assert.equal(a.readInt16LE(44),0);assert.equal(a.readInt16LE(a.length-2),0);assert.notDeepEqual(a,b);await assert.rejects(me.synthesizeAmbient(45));})().catch(e=>{console.error(e);process.exitCode=1;});
+
+for(const name of ["create-voice-profile","delete-voice-profile","design-character-voice","save-character-voice","preview-character-voice","partner-greeting"]){
+ const text=fs.readFileSync("supabase/functions/"+name+"/index.ts","utf8");
+ const line=text.split("\n").find(l=>l.includes("const token ="));
+ assert.ok(line,name+" bearer parser");
+ const parse=vm.runInNewContext("(value)=>{const req={headers:{get:()=>value}};"+line+"return token;}");
+ assert.equal(parse("Bearer abc.def.ghi"),"abc.def.ghi");
+ assert.equal(parse("bearer  abc"),"abc");
+ for(const bad of ["","abc","Basic abc","Bearer abc def","Bearer"])assert.equal(parse(bad),"",name);
+ if(name!=="delete-voice-profile")assert.match(text,/!relationship\s*\|\|\s*relationship\.closed_at\s*!==\s*null/);
+}
+console.log("Voice endpoint bearer and active relationship guards verified.");

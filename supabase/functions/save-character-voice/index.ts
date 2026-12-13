@@ -5,7 +5,7 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return Response.json({error:"Method not allowed"},{status:405,headers:cors});
   const url=Deno.env.get("SUPABASE_URL"), anon=Deno.env.get("SUPABASE_ANON_KEY"), service=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"), key=Deno.env.get("ELEVENLABS_API_KEY");
   if(!url||!anon||!service||!key) return Response.json({error:"Voice Labs is not configured on the server."},{status:503,headers:cors});
-  const token=(req.headers.get("Authorization")??"").replace(/^Bearer\s+/i,"");
+  const token = (req.headers.get("Authorization") ?? "").match(/^Bearer\s+(\S+)$/i)?.[1] ?? "";
   if(!token) return Response.json({error:"Sign in required."},{status:401,headers:cors});
   const caller=createClient(url,anon,{global:{headers:{Authorization:`Bearer ${token}`}}});
   const admin=createClient(url,service);
@@ -20,7 +20,7 @@ Deno.serve(async (req) => {
   if(!rid||!generatedVoiceId||!name||!description) return Response.json({error:"Missing voice selection details."},{status:400,headers:cors});
   const {data:member}=await admin.from("bm_members").select("user_id").eq("relationship_id",rid).eq("user_id",user.id).maybeSingle();
   const {data:relationship}=await admin.from("bm_relationships").select("closed_at").eq("id",rid).maybeSingle();
-  if(!member||relationship?.closed_at) return Response.json({error:"An active relationship is required."},{status:403,headers:cors});
+  if(!member||!relationship||relationship.closed_at!==null) return Response.json({error:"An active relationship is required."},{status:403,headers:cors});
   const {data:existing,error:settingsError}=await admin.from("bm_couple_preferences")
     .select("settings").eq("relationship_id",rid).eq("user_id",user.id).maybeSingle();
   if(settingsError) return Response.json({error:"Private Voice Labs settings could not be loaded."},{status:500,headers:cors});
