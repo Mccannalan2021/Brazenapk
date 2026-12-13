@@ -10,7 +10,7 @@ import {onlineManager} from "@tanstack/react-query";
 export type DisplayMode="original"|"arcade";
 type Entry={label:string;detail:string};
 type Dataset={name:string;savedAt:number;rows:Entry[];total:number};
-type Mutation={id:string;status:"pending"|"conflict";createdAt:number}&({kind:"display-mode";base:DisplayMode;desired:DisplayMode}|{kind:"favourite";promptId:string;desired:boolean});
+type Mutation={id:string;status:"pending"|"conflict";createdAt:number}&({kind:"display-mode";base:DisplayMode;desired:DisplayMode}|{kind:"favourite";promptId:string;desired:boolean}|{kind:"notification-read";notificationId:string});
 type Database={version:1;scope:string;datasets:Dataset[];queue:Mutation[];lastSync:number|null;autoSave?:boolean;autoSync?:boolean};
 type Header={scope:string;slot:0|1;key:string};
 const KEY="bm.offline.database.v1";
@@ -31,6 +31,7 @@ async function native(){if(Platform.OS==="web"||!await SecureStore.isAvailableAs
 async function header():Promise<Header|null>{const s=await SecureStore.getItemAsync(KEY,opts);if(!s)return null;const h=JSON.parse(s) as Header;if(typeof h.scope!=="string"||![0,1].includes(h.slot)||typeof h.key!=="string")throw Error("Invalid encrypted database metadata.");return h;}
 const empty=(s:string):Database=>({version:1,scope:s,datasets:[],queue:[],lastSync:null});
 function assertScope(s:string,e:number){if(!s||scope!==s||epoch!==e)throw Error("Offline account scope changed.");}
+const notificationIdValid=(v:unknown):v is string=>typeof v==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 function isMode(v:unknown):v is DisplayMode{return v==="original"||v==="arcade";}
 async function read(s:string):Promise<Database>{
  await native();const h=await header();if(!h||h.scope!==s)return empty(s);
@@ -39,7 +40,7 @@ async function read(s:string):Promise<Database>{
  const data=await aesDecryptAsync(AESSealedData.fromCombined(await file.bytes()),key);
  if(typeof data==="string")throw Error("Unexpected database format.");
  const d=JSON.parse(new TextDecoder().decode(new Uint8Array(data))) as Database;
- if(d.version!==1||d.scope!==s||!Array.isArray(d.datasets)||d.datasets.length>8||!Array.isArray(d.queue)||d.queue.length>20||!d.queue.every(m=>["pending","conflict"].includes(m.status)&&(m.kind==="display-mode"?isMode(m.base)&&isMode(m.desired):m.kind==="favourite"&&typeof m.promptId==="string"&&m.promptId.length>0&&m.promptId.length<=100&&typeof m.desired==="boolean")))throw Error("Encrypted database validation failed.");
+ if(d.version!==1||d.scope!==s||!Array.isArray(d.datasets)||d.datasets.length>8||!Array.isArray(d.queue)||d.queue.length>20||!d.queue.every(m=>["pending","conflict"].includes(m.status)&&(m.kind==="display-mode"?isMode(m.base)&&isMode(m.desired):m.kind==="notification-read"?notificationIdValid(m.notificationId):m.kind==="favourite"&&typeof m.promptId==="string"&&m.promptId.length>0&&m.promptId.length<=100&&typeof m.desired==="boolean")))throw Error("Encrypted database validation failed.");
  return d;
 }
 async function write(d:Database,e:number){
@@ -107,6 +108,22 @@ export function setOnlineFavourite(uid:string,rid:string,promptId:string,desired
   return result;
  });
 }
+// Read acknowledgements are idempotent and cannot authorize or complete an underlying task.
+export function enqueueNotificationReads(uid:string,rid:string,ids:readonly string[]){
+ const s=uid+":"+rid,e=epoch;
+ return serial(async()=>{
+  assertScope(s,e);
+  const unique=[...new Set(ids)];
+  if(!unique.length||!unique.every(notificationIdValid))throw Error("Invalid notification selection.");
+  const d=await read(s);assertScope(s,e);
+  const existing=new Set(d.queue.filter(m=>m.kind==="notification-read").map(m=>m.kind==="notification-read"?m.notificationId:""));
+  const added=unique.filter(id=>!existing.has(id));
+  if(d.queue.length+added.length>20)throw Error("Offline queue is full. Synchronize or discard changes first.");
+  for(const notificationId of added)d.queue.push({id:randomUUID(),kind:"notification-read",notificationId,status:"pending",createdAt:Date.now()});
+  if(added.length)await write(d,e);
+  return d;
+ });
+}
 export function discardOfflineMutation(uid:string,rid:string,id:string){const s=uid+":"+rid,e=epoch;return serial(async()=>{assertScope(s,e);const d=await read(s);d.queue=d.queue.filter(m=>m.id!==id);await write(d,e);return d;});}
 export function syncOfflineMutations(uid:string,rid:string,automatic=false){const s=uid+":"+rid,e=epoch;return serial(async()=>{
  assertScope(s,e);if(!onlineManager.isOnline())throw Error("Reconnect before synchronizing.");
@@ -123,6 +140,15 @@ export function syncOfflineMutations(uid:string,rid:string,automatic=false){cons
   for(const m of [...d.queue]){
    if(m.status!=="pending")continue;
    if(m.kind==="favourite"){await setPrivateFavourite(rid,m.promptId,m.desired);assertScope(s,e);d.queue=d.queue.filter(x=>x.id!==m.id);continue;}
+   if(m.kind==="notification-read"){
+    const result=await supabase.rpc("bm_mark_notification_read",{notification_id:m.notificationId});
+    assertScope(s,e);
+    if(result.error){
+     if(result.error.code==="42501"||result.error.code==="P0002"){m.status="conflict";continue;}
+     throw Error("Could not synchronize the notification acknowledgement.");
+    }
+    d.queue=d.queue.filter(x=>x.id!==m.id);continue;
+   }
    const current=await supabase.from("bm_profiles").select("ui_mode").eq("user_id",uid).maybeSingle();assertScope(s,e);
    if(current.error||!current.data)throw Error("Could not read the server preference.");
    if(current.data.ui_mode===m.desired){d.queue=d.queue.filter(x=>x.id!==m.id);continue;}

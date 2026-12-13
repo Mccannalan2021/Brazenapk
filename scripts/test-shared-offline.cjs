@@ -47,12 +47,13 @@ function nativeStorage() {
 async function testInterruptedSync() {
   const calls = [], api = {};
   let failure = true, account = "alice", relationship = "pair";
+  const acknowledgements=[];
   const adapters = {
     ...nativeStorage(),
     "@tanstack/react-query": { onlineManager: { isOnline: () => true } },
     "./client": { supabase: {
       auth: { getUser: () => ({ data: { user: { id: account } } }) },
-      rpc: () => ({ data: { relationship_id: relationship } }),
+      rpc: (name,args) => {if(name==="bm_mark_notification_read"){acknowledgements.push(args.notification_id);return {data:null};}return { data: { relationship_id: relationship } };},
     } },
     "./couple-experience": { setPrivateFavourite: async (_, id) => {
       calls.push(id);
@@ -81,6 +82,14 @@ async function testInterruptedSync() {
   await api.syncOfflineMutations(...scope, true);
   assert.deepEqual(calls, ["first", "second", "second", "third"]);
   assert.equal((await api.readOfflineDatabase(...scope)).queue.length, 0);
+  const notification="12345678-1234-1234-1234-123456789abc";
+  await api.enqueueNotificationReads(...scope,[notification,notification]);
+  await api.enqueueNotificationReads(...scope,[notification]);
+  assert.equal((await api.readOfflineDatabase(...scope)).queue.length,1);
+  await assert.rejects(api.enqueueNotificationReads(...scope,["invalid"]),/Invalid/);
+  await api.syncOfflineMutations(...scope);
+  assert.deepEqual(acknowledgements,[notification]);
+  assert.equal((await api.readOfflineDatabase(...scope)).queue.length,0);
   for (const id of ["switch", "never"]) await api.enqueueFavourite(...scope, id, true);
   await assert.rejects(api.syncOfflineMutations(...scope), /scope changed/);
   assert.equal(calls.at(-1), "switch");
