@@ -101,7 +101,7 @@ function GoodGirlSubmit({
         disabled={busy}
         onPress={() => onSubmit(open ? text : "", open ? photo : null, "done")}
       />
-      {!task && <Hint>If your partner approves Not Completed and chooses removal, this task occurrence will be removed from your lists.</Hint>}
+      {!task && <Hint>If your partner approves Not Completed and chooses deletion, the whole recurring task will be removed and saved to your shared library.</Hint>}
       {!task && (
         <Action
           label="Not Completed"
@@ -223,6 +223,7 @@ export function HabitsScreen({ variant = "demand" }: { variant?: "demand" | "tas
   for (const h of habits.values()) {
     if (removed.has(h.id)) continue;
     // One card per archived task, so it can be restored or deleted.
+    if (!h.active && h.library_entry_id === h.id) continue;
     if (!h.active)
       rows.push({
         id: h.id,
@@ -340,7 +341,7 @@ export function HabitsScreen({ variant = "demand" }: { variant?: "demand" | "tas
       }
     }
     await list.invalidate("tasks", "records", "needs");
-    a.setMessage("Sent to " + his + (o.outcome === "not_completed" ? ". They can choose to remove this occurrence when approving." : ". Awaiting his word.") + extra);
+    a.setMessage("Sent to " + his + (o.outcome === "not_completed" ? ". They can choose to delete this entire recurring task and save it to the library when approving." : ". Awaiting his word.") + extra);
   }
   async function retrySubmission(occurrenceId: string) {
     const retry = retries[occurrenceId];
