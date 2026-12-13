@@ -10,6 +10,7 @@ export const UPDATES: Update[] = [
   {
     date: "2026-12-13",
     items: [
+      "Unread counts now include more than 500 items. Long lists keep their place when earlier items are removed during loading.",
       "Home and task lists do less work when you have a long review history. Reviews wait for the right task details before showing your choices.",
       "Marking a busy inbox as seen now takes fewer requests on supported servers.",
       "Saving your prompt library offline now keeps your saved Midnight Studio timeline intact.",
