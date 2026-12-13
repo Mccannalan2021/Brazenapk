@@ -14,3 +14,13 @@ assert.throws(()=>compare(report([row("network:rpc",NaN)]),b));
 assert.throws(()=>compare(report([row("network:rpc",1),row("network:rpc",2)]),b));
 assert.equal(compare(report([row("network:rpc",100)]),report([row("network:rpc",119)])).rows[0].status,"within comparison tolerance");
 console.log("Local performance report comparison contracts passed.");
+
+assert.equal(compare(report([row("data:privateName",100)]),report([])).rows.length,0);
+assert.equal(compare({...a,device:{}},{...b,device:{}}).warnings.length,1);
+assert.equal(compare({...a,app:{}},{...b,app:{}}).warnings.length,1);
+assert.throws(()=>compare({...a,metrics:[null]},b));
+assert.throws(()=>compare(report([row("network:rpc",1,121)]),b));
+const before={...a,frameProbe:{count:100,elapsedMs:2000,p95Ms:16,over50Ms:0}};
+const after={...b,frameProbe:{count:90,elapsedMs:2000,p95Ms:30,over50Ms:3}};
+assert.equal(compare(before,after).rows.find(x=>x.metric==="probe:js-frame-interval").status,"investigate regression");
+assert.ok(!JSON.stringify(compare({...a,device:{model:"private_device"}},b)).includes("private_device"));
