@@ -16,3 +16,5 @@ Phase 3 expands the catalogue to 300 distinct original non-explicit activities (
 Phase 4: bounded serial background audio generation, ordered multi-selection imports, single-step removal undo, bulk duration scaling, full-session review and total remaining countdown. No manual tests run. Narration files remain local/session-only; production data and deployments untouched.
 
 Phase 5 adds account/relationship-scoped, memory-only editor draft recovery across navigation. No playback, readiness, recordings or active timer state is restored. Auth and relationship transitions clear the draft; stale writes are rejected by a scope generation. This is not encrypted persistent offline storage. Manual verification was not performed.
+
+Phase 6 refreshes the private library on navigation focus (including return from Voice Studio) and on demand, coalesces overlapping reads, rejects stale reads during mutations, scopes Voice Labs state to account and relationship, and pauses voice previews on blur or background. No manual checks performed.

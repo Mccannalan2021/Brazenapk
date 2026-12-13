@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
-import { ScrollView, TextInput, View, Pressable, ActivityIndicator } from "react-native";
-import { router } from "expo-router";
+import { ScrollView, TextInput, View, Pressable, ActivityIndicator, AppState } from "react-native";
+import { router, useNavigation } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { VideoView, useVideoPlayer } from "expo-video";
 import { Page, Heading, Text, Card, Section, Hint, ErrorBox, Action, Eyebrow } from "./ui";
@@ -15,10 +15,13 @@ let activePreviewPlayer: { pause: () => void } | null = null;
 
 function AudioPreview({ uri, label = "Play voice preview" }: { uri: string; label?: string }) {
   const player = useVideoPlayer(uri, (instance) => { instance.loop = false; });
-  useEffect(() => () => {
-    player.pause();
-    if (activePreviewPlayer === player) activePreviewPlayer = null;
-  }, [player]);
+  const navigation=useNavigation();
+  useEffect(()=>{
+    const pause=()=>{player.pause();if(activePreviewPlayer===player)activePreviewPlayer=null;};
+    const off=navigation.addListener("blur",pause);
+    const sub=AppState.addEventListener("change",state=>{if(state!=="active")pause();});
+    return()=>{off();sub.remove();pause();};
+  },[navigation,player]);
   const play = () => {
     if (activePreviewPlayer && activePreviewPlayer !== player) activePreviewPlayer.pause();
     activePreviewPlayer = player;
@@ -57,6 +60,9 @@ function VoiceLevel({label,value,onChange}:{label:string;value:number;onChange:(
 }
 export function VoiceLabsScreen() {
   const {rid,uid}=useBMScope();
+  return <ScopedVoiceLabs key={uid+":"+rid} uid={uid} rid={rid}/>;
+}
+function ScopedVoiceLabs({uid,rid}:{uid:string;rid:string}) {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [voiceType,setVoiceType]=useState("Male");

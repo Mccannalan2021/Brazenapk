@@ -85,6 +85,9 @@ function ScopedStudio({rid,uid,libraryOnly,onClose}:{rid:string;uid:string;libra
   const [favouritesOnly,setFavouritesOnly]=useState(false);
   const [partnerFilter,setPartnerFilter]=useState<Partner|"all">("all");
   const saving=useRef(false);
+  const libraryRevision=useRef(0);
+  const [libraryRefresh,setLibraryRefresh]=useState(0);
+  const [refreshingLibrary,setRefreshingLibrary]=useState(false);
   const [voices,setVoices]=useState<SavedVoice[]>([]);
   const [loaded,setLoaded]=useState(false);
   const [busy,setBusy]=useState(false);
@@ -129,20 +132,26 @@ function ScopedStudio({rid,uid,libraryOnly,onClose}:{rid:string;uid:string;libra
   useEffect(()=>{
     let alive=true;
     if(!rid||!uid){setLoaded(true);return;}
+    let inFlight=false;
+    const refresh=()=>{
+    if(!alive||inFlight||saving.current)return;
+    inFlight=true;const revision=++libraryRevision.current;setRefreshingLibrary(true);
     void loadCoupleSettings(rid,uid).then(raw=>{
-      if(!alive)return;
+      if(!alive||revision!==libraryRevision.current)return;
       const s=raw&&typeof raw==="object"?raw as Record<string,unknown>:{};
       setSaved(Array.isArray(s.livePlayPrompts)?s.livePlayPrompts.filter(validPrompt):[]);
       setSequences(Array.isArray(s.livePlaySequences)?s.livePlaySequences.filter(validSequence):[]);
       setFavourites(Array.isArray(s.livePlayFavourites)?s.livePlayFavourites.filter((x):x is string=>typeof x==="string"):[]);
       setVoices(Array.isArray(s.voiceLabCharacters)?s.voiceLabCharacters.filter((v):v is SavedVoice=>!!v&&typeof v==="object"&&v.createdBy===uid&&typeof v.voiceId==="string"&&typeof v.name==="string"):[]);
       setLoaded(true);
-    }).catch(()=>{if(alive)setError("Private library could not load. Built-in prompts are still available.");});
-    return()=>{alive=false;};
-  },[rid,uid]);
+    }).catch(()=>{if(alive&&revision===libraryRevision.current)setError("Private library could not load. Built-in prompts are still available.");}).finally(()=>{inFlight=false;if(alive)setRefreshingLibrary(false);});
+    };
+    refresh();const off=navigation.addListener("focus",refresh);
+    return()=>{alive=false;off();};
+  },[rid,uid,navigation,libraryRefresh]);
   async function persist(prompt:LivePrompt) {
     if(!validPrompt(prompt)||!loaded||!rid||!uid||saving.current)return;
-    saving.current=true;
+    saving.current=true;++libraryRevision.current;
     setBusy(true);setError("");
     try {
       const latest=await loadCoupleSettings(rid,uid);
@@ -158,7 +167,7 @@ function ScopedStudio({rid,uid,libraryOnly,onClose}:{rid:string;uid:string;libra
   async function saveSequence(){
     const seq={id:randomUUID(),name:sequenceName.trim(),steps:steps.map(p=>({...p}))};
     if(!validSequence(seq)||!rid||!uid||!loaded||saving.current)return;
-    saving.current=true;setBusy(true);setError("");
+    saving.current=true;++libraryRevision.current;setBusy(true);setError("");
     try{
       const raw=await loadCoupleSettings(rid,uid);
       const existing=raw&&typeof raw==="object"?(raw as Record<string,unknown>).livePlaySequences:null;
@@ -172,7 +181,7 @@ function ScopedStudio({rid,uid,libraryOnly,onClose}:{rid:string;uid:string;libra
   }
   async function toggleFavourite(id:string){
     if(!rid||!uid||!loaded||saving.current)return;
-    saving.current=true;setBusy(true);setError("");
+    saving.current=true;++libraryRevision.current;setBusy(true);setError("");
     try{
       const raw=await loadCoupleSettings(rid,uid);
       const existing=raw&&typeof raw==="object"?(raw as Record<string,unknown>).livePlayFavourites:null;
@@ -269,6 +278,7 @@ function ScopedStudio({rid,uid,libraryOnly,onClose}:{rid:string;uid:string;libra
       {clips[p.id]&&<Hint>{clips[p.id].name} · this session only; not uploaded or saved to the library.</Hint>}<Action secondary disabled={!validPrompt(p)||!loaded||!rid||!uid||busy} label="Save to prompt library" onPress={()=>void persist(p)}/></>:<View style={{backgroundColor:partnerColors[p.partner].background,borderColor:partnerColors[p.partner].border,borderWidth:1,borderRadius:12,padding:12}}><Text style={{color:partnerColors[p.partner].accent}}>{partnerLabels[p.partner]} · {durationLabel(p.seconds)}</Text><Text>{p.text||"Empty prompt"}</Text></View>}</View>)}
       <Action secondary label="Add custom prompt" disabled={steps.length>=100} onPress={()=>{const p=blank();setSteps(old=>[...old,p]);setExpanded(p.id);resetReady();}}/>
       <Action secondary label={showLibrary?"Hide prompt library":"Import from prompt library"} onPress={()=>setShowLibrary(v=>!v)}/>
+      <Action secondary label={refreshingLibrary?"Refreshing voices…":"Refresh saved voices"} disabled={refreshingLibrary||busy||!uid||!rid} onPress={()=>setLibraryRefresh(v=>v+1)}/>
       <Action secondary label="Open Custom Voice Studio" onPress={()=>{setPreview(false);resetReady();router.push("/voice-labs");}}/>
       <Text style={{color:gold}}>Session narrator preference</Text>
       <Row>{[{voiceId:"silent",name:"Silent"},{voiceId:"female",name:"Female"},{voiceId:"male",name:"Male"},...voices].map(v=><Chip key={v.voiceId} label={v.name} active={narratorDefault===v.voiceId} onPress={()=>setNarratorDefault(v.voiceId)}/>)}</Row>
@@ -293,6 +303,7 @@ function ScopedStudio({rid,uid,libraryOnly,onClose}:{rid:string;uid:string;libra
     </>}
     {showLibrary&&!active&&phase==="setup"&&<>
       <Text className="text-h5" style={{color:gold}}>Prompt Library · {builtInPrompts.length} built-in</Text>
+      <Action secondary label={refreshingLibrary?"Refreshing private library…":"Refresh private library"} disabled={busy||refreshingLibrary||!uid||!rid} onPress={()=>setLibraryRefresh(v=>v+1)}/>
       {!libraryOnly&&<Action secondary label={"Add selected prompts ("+bulk.length+")"} disabled={!bulk.length||steps.length>=100} onPress={addSelected}/>}
       <TextInput accessibilityLabel="Search prompts" value={search} onChangeText={v=>{setSearch(v);setLimit(12);}} placeholder="Search saved prompts..." placeholderTextColor="#b894a5" style={inputStyle}/>
       <Row>{["All",...categories].map(c=><Chip key={c} label={c} active={category===c} onPress={()=>{setCategory(c);setLimit(12);}}/>)}</Row>
