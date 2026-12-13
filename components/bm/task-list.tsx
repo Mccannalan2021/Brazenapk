@@ -38,6 +38,7 @@ type TaskRow = {
   deadline: string | null;
   deadline_enabled: boolean;
   state: string;
+  outcome?: string | null;
   bucket: string;
   penance: { title: string; tier: string } | null;
   paused: boolean;
@@ -67,7 +68,7 @@ export function HerTaskMenu() {
         []) as unknown as TaskRow[],
   });
   // Demands only (penance attached); her little tasks have their own tab.
-  const rows = useMemo(() => (q.data ?? []).filter((t) => !!t.penance), [q.data]);
+  const rows = useMemo(() => (q.data ?? []).filter((t) => !!t.penance && !(t.state === "skipped" && t.outcome === "not_completed")), [q.data]);
   return (
     <View className="gap-3 rounded-3xl border border-border bg-card p-4">
       <View className="flex-row items-center gap-2">
