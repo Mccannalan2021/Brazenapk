@@ -14,6 +14,7 @@ import { clearTextDrafts } from "./text-draft";
 import {clearLivePlayDraftScope,setLivePlayDraftScope} from "./live-play-draft";
 import {clearOfflineDatabaseScope,setOfflineDatabaseScope} from "./offline-database";
 import { watchReconnect } from "./reconnect";
+import { AccountDormancyScreen, useAccountDormancy } from "./account-dormancy";
 import {
   accountKey,
   invalidateCoalesced,
@@ -115,6 +116,9 @@ export function BMProvider({ children }: { children: React.ReactNode }) {
   const [inviteCode, setInviteCode] = useState("");
   const [inviteExpiresAt, setInviteExpiresAt] = useState("");
   const [session, setSession] = useState<Session | null>(null);
+  const dormancy = useAccountDormancy(session?.user.id ?? "");
+  const dormant = dormancy.blocked;
+  const dormantRef = dormancy.blockedRef;
   const [ready, setReady] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState("");
@@ -145,7 +149,7 @@ export function BMProvider({ children }: { children: React.ReactNode }) {
   /** Who you are: relationship, titles and profile. Throws on any failure. */
   const load = useCallback(async () => {
     const uid = userRef.current;
-    if (!uid) return;
+    if (!uid || dormantRef.current) return;
     const ticket = generation.current;
     contextAt.current = Date.now();
     const [contextResult, profileResult] = await Promise.all([
@@ -209,7 +213,7 @@ export function BMProvider({ children }: { children: React.ReactNode }) {
     setProfile((previous) => retainUnchanged(previous, person));
     setLoaded(true);
     setError("");
-  }, [dissolve]);
+  }, [dissolve, dormantRef]);
   /** Load with retries; on failure keep the last good state and report the error. */
   const run = useCallback(async () => {
     const ticket = generation.current;
@@ -252,6 +256,7 @@ export function BMProvider({ children }: { children: React.ReactNode }) {
   const refresh = useCallback(
     async (opts?: { full?: boolean }) => {
       const uid = userRef.current;
+      if (dormantRef.current) return;
       if (opts?.full) wantFullRecords();
       await Promise.all([
         reload(),
@@ -259,7 +264,7 @@ export function BMProvider({ children }: { children: React.ReactNode }) {
         uid ? invalidateCoalesced(q=>q.queryKey[0]==="bm"&&q.queryKey[1]===uid) : undefined,
       ]);
     },
-    [reload],
+    [reload, dormantRef],
   );
   useEffect(() => {
     let alive = true;
@@ -312,7 +317,7 @@ export function BMProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
   useEffect(() => {
-    if (!session?.user.id) return;
+    if (!session?.user.id || dormant) return;
     void reload();
     // Every 30 s while the app is in front, slower while the server struggles (lib/bm/poll.ts).
     let alive = true;
@@ -363,13 +368,13 @@ export function BMProvider({ children }: { children: React.ReactNode }) {
       clearTimeout(timer);
       sub.remove();
     };
-  }, [session?.user.id, reload, refresh]);
+  }, [session?.user.id, reload, refresh, dormant]);
   // Fast mutual-logout check: a tiny membership read every 10 s while the app is in front (the
   // 30 s load counts as one; slower while the server struggles), plus an instant broadcast from
   // the backend (`space_dissolved` on private topic bm-rel:{relationship}) once it ships.
   const rid = relationship?.relationship_id;
   useEffect(() => {
-    if (!session?.user.id || !rid) return;
+    if (!session?.user.id || !rid || dormant) return;
     let busy = false;
     const check = async () => {
       if (busy) return;
@@ -397,12 +402,12 @@ export function BMProvider({ children }: { children: React.ReactNode }) {
       clearInterval(timer);
       void supabase.removeChannel(channel);
     };
-  }, [session?.user.id, rid, dissolve]);
+  }, [session?.user.id, rid, dissolve, dormant]);
   // Live changes: each event marks what it touched, and one short-delayed pass re-reads it (record
   // tables only where they changed). Without a confirmed channel, records re-read every table each minute.
   const uid = session?.user.id;
   useEffect(() => {
-    if (!uid || !rid) return;
+    if (!uid || !rid || dormant) return;
     let timer: ReturnType<typeof setTimeout> | null = null;
     const pending = new Set<SetName>();
     const flush = () => {
@@ -470,7 +475,7 @@ export function BMProvider({ children }: { children: React.ReactNode }) {
       if (threadTimer) clearTimeout(threadTimer);
       void supabase.removeChannel(channel);
     };
-  }, [uid, rid]);
+  }, [uid, rid, dormant]);
   const pushOn = !!profile?.push_notifications && profile.user_id === session?.user.id;
   useEffect(() => {
     if (!pushOn || !uid) return;
@@ -499,7 +504,7 @@ export function BMProvider({ children }: { children: React.ReactNode }) {
   const scopeUid=session?.user.id??"";
   const scopeRid=relationship?.relationship_id??"";
   const scope=useMemo(()=>({uid:scopeUid,rid:scopeRid}),[scopeUid,scopeRid]);
-  return <Context.Provider value={value}><ScopeContext.Provider value={scope}>{children}</ScopeContext.Provider></Context.Provider>;
+  return <Context.Provider value={value}><ScopeContext.Provider value={scope}>{children}<AccountDormancyScreen visible={dormancy.waking} until={dormancy.until} urgentAccess={dormancy.urgentAccess} /></ScopeContext.Provider></Context.Provider>;
 }
 export function useBMScope(){
   const scope=useContext(ScopeContext);
