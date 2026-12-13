@@ -37,6 +37,8 @@ import { GuiCopyProvider } from "@/lib/bm/gui-copy";
 import { GuiCopyEditorBar } from "@/components/bm/gui-copy-editor";
 import { queryClient } from "@/lib/bm/query";
 import { usePushTaps } from "@/lib/bm/push";
+import {OptionalHostBoundary} from "@/components/bm/optional-host-boundary";
+import {useOptionalStartupPaused} from "@/lib/bm/performance-mode";
 import {usePerformanceWatchdog} from "@/lib/bm/performance-watchdog";
 import { installDiagnostics } from "@/lib/bm/diagnostics";
 import { QuoteHost } from "@/components/bm/quote";
@@ -71,6 +73,9 @@ function PushHost() {
 
 function RootContent() {
   usePerformanceWatchdog();
+  const optionalPaused=useOptionalStartupPaused();
+  const [optionalReady,setOptionalReady]=React.useState(false);
+  React.useEffect(()=>{const id=setTimeout(()=>setOptionalReady(true),800);return()=>clearTimeout(id);},[]);
   const hasMounted = React.useRef(false);
   const [portalContainer, setPortalContainer] = React.useState<View | null>(null);
   const { isDarkColorScheme, setColorScheme } = useColorScheme();
@@ -190,9 +195,9 @@ function RootContent() {
             <ReminderKeeper />
             <DeadlineLockGuard />
             <DeadlineAlarmKeeper />
-            <PartnerGreeting />
+            {optionalReady&&!optionalPaused&&<OptionalHostBoundary><PartnerGreeting /></OptionalHostBoundary>}
             <UnreadBadge />
-            {Platform.OS !== "web" ? <CastBridge /> : null}
+            {Platform.OS !== "web" && optionalReady && !optionalPaused ? <OptionalHostBoundary><CastBridge /></OptionalHostBoundary> : null}
           </View>
           </GuiCopyProvider>
           </BMProvider>

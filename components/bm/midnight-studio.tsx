@@ -10,6 +10,7 @@ import {useBMScope} from "~/lib/bm/provider";
 import {openLivePlayDraft,writeLivePlayDraft} from "~/lib/bm/live-play-draft";
 import {saveOfflineStudio,loadOfflineStudio,eraseOfflineStudio} from "~/lib/bm/live-play-offline";
 import {SharedTimer} from "./shared-live-timer";
+import {CountdownBeeps} from "./countdown-beeps";
 import {ambientGroups,generatedMusic} from "~/lib/bm/live-play-music";
 import {prepareAmbient} from "~/lib/bm/live-play-music-cache";
 import {recordPerformance} from "~/lib/bm/performance";
@@ -68,20 +69,6 @@ const NarrationPlayer=memo(function NarrationPlayer({uri,playing,volume,onSpeaki
   useEffect(()=>{if(playing&&!ended.current)player.play();else player.pause();return()=>{player.pause();};},[player,playing]);
   return <VideoView player={player} nativeControls={false} style={{width:1,height:1,opacity:0}}/>;
 });
-function CountdownBeeps({remaining,window,active,version,volume}:{remaining:number;window:number;active:boolean;version:number;volume:number}){
- const player=useVideoPlayer(require("../../assets/live-play/countdown.wav"),p=>{p.loop=false;p.audioMixingMode="mixWithOthers";});
- const last=useRef("");
- useEffect(()=>{player.volume=volume/100;},[player,volume]);
- useEffect(()=>{
-   if(!active){player.pause();return;}
-   if(remaining<1||remaining>window)return;
-   const key=version+":"+remaining;
-   if(last.current===key)return;
-   last.current=key;player.currentTime=0;player.play();
- },[remaining,window,active,version,player]);
- useEffect(()=>()=>{player.pause();},[player]);
- return <VideoView player={player} nativeControls={false} style={{width:1,height:1,opacity:0}}/>;
-}
 export function MidnightStudio({libraryOnly=false,onClose}:{libraryOnly?:boolean;onClose:()=>void}) {
   const {rid,uid}=useBMScope();
   return <ScopedStudio key={rid+":"+uid} rid={rid} uid={uid} libraryOnly={libraryOnly} onClose={onClose}/>;
@@ -244,6 +231,7 @@ function ScopedStudio({rid,uid,libraryOnly,onClose}:{rid:string;uid:string;libra
   function randomSequence(){const pool=builtInPrompts.filter(p=>p.partner==="both"&&!["Check-ins","Aftercare"].includes(p.category));const start=builtInPrompts.find(p=>p.category==="Check-ins"&&p.partner==="both")!;const end=builtInPrompts.find(p=>p.category==="Aftercare"&&p.partner==="both")!;loadSequence({id:"random",name:"Random",steps:[start,...shuffled(pool).slice(0,8),end]});}
   const total=useMemo(()=>steps.reduce((n,p)=>n+p.seconds,0),[steps]);
   const syncDurations=useMemo(()=>steps.every(validPrompt)?steps.map(p=>p.seconds):[],[steps]);
+  const syncBeeps=useMemo(()=>steps.map(p=>p.countdownBeep??0),[steps]);
   const futureSeconds=useMemo(()=>remainingTimeline(steps,index,0),[steps,index]);
   const beginStep=useCallback((i:number)=>{
     const p=steps[i];
@@ -299,7 +287,7 @@ function ScopedStudio({rid,uid,libraryOnly,onClose}:{rid:string;uid:string;libra
   const clipId=active?current?.id:previewClip;
   const selectedClip=clipId&&phase!=="between"?clips[clipId]:undefined;
   const readiness=<Row><Chip label={solo?"I am ready":"Partner 1 ready"} active={ready1} onPress={()=>setReady1(v=>!v)}/>{!solo&&<Chip label="Partner 2 ready" active={ready2} onPress={()=>setReady2(v=>!v)}/>}</Row>;
-  if(sharedOpen)return <SharedTimer rid={rid} uid={uid} durations={syncDurations} onClose={()=>{setSharedOpen(false);resetReady();}}/>;
+  if(sharedOpen)return <SharedTimer rid={rid} uid={uid} durations={syncDurations} beepWindows={syncBeeps} beepVolume={beepVolume} onClose={()=>{setSharedOpen(false);resetReady();}}/>;
   return <Card><View className="gap-4 rounded-3xl p-4" style={{backgroundColor:"#170d14"}}>
     <Text className="text-h3" style={{color:gold}}>{libraryOnly?"Live Play Prompts":"Custom Guided Play"}</Text>
     {!active&&<Action secondary label="Back" onPress={close}/>}

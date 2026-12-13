@@ -4,10 +4,11 @@ import {useNavigation} from "expo-router";
 import {supabase} from "~/lib/bm/client";
 import {sharedCommand,sharedRemaining,type SharedAction,type SharedTimerRow} from "~/lib/bm/live-play-sync";
 import {durationLabel} from "~/lib/bm/live-play-prompts";
-import {Action,Card,Hint,Text} from "./ui";
+import {Action,Card,Choice,Hint,Text} from "./ui";
+import {CountdownBeeps} from "./countdown-beeps";
 
 type Snapshot={row:SharedTimerRow|null;received:number};
-export function SharedTimer({rid,uid,durations,onClose}:{rid:string;uid:string;durations:number[];onClose:()=>void}){
+export function SharedTimer({rid,uid,durations,beepWindows,beepVolume,onClose}:{rid:string;uid:string;durations:number[];beepWindows:number[];beepVolume:number;onClose:()=>void}){
  const navigation=useNavigation();
  const [snapshot,setSnapshot]=useState<Snapshot>({row:null,received:0});
  const latest=useRef(snapshot);
@@ -16,6 +17,7 @@ export function SharedTimer({rid,uid,durations,onClose}:{rid:string;uid:string;d
  const [error,setError]=useState("");
  const [hold,setHold]=useState(false);
  const [connected,setConnected]=useState(false);
+ const [beepOverrides,setBeepOverrides]=useState<Record<string,number>>({});
  const alive=useRef(true);
  const pending=useRef(false);
  const queued=useRef(false);
@@ -67,6 +69,9 @@ export function SharedTimer({rid,uid,durations,onClose}:{rid:string;uid:string;d
  const remain=row?sharedRemaining(row,snapshot.received,now):0;
  const canCreate=durations.length>0&&durations.length<=100&&durations.every(n=>Number.isInteger(n)&&n>0)&&durations.reduce((a,b)=>a+b,0)<=10800;
  const open=!!row&&row.state!=="ended";
+ const stepKey=row?row.session_id+":"+row.step_index:"";
+ const localMatch=!!row&&row.host_id===uid&&row.durations.length===durations.length&&row.durations.every((v,i)=>v===durations[i]);
+ const beepWindow=beepOverrides[stepKey]??(localMatch&&row?beepWindows[row.step_index-1]??0:0);
  return <Card><View className="gap-3 rounded-2xl p-3" style={{backgroundColor:"#170d14"}}>
    <Text className="text-h3" style={{color:"#e8bd91"}}>Two-phone shared timer</Text>
    <Hint>Open this panel on both phones. Only step durations and timer status are shared. Private prompt wording, narration and music stay local. No remote device control.</Hint>
@@ -74,6 +79,9 @@ export function SharedTimer({rid,uid,durations,onClose}:{rid:string;uid:string;d
    <Text style={{color:fresh?"#a5ccff":"#f2a9ce"}}>{fresh?"Connected":"Not synchronized. Reconnect before continuing."}</Text>
    {!open&&<Action label="Create shared timer from timeline" disabled={busy||!fresh||!canCreate} onPress={()=>{setHold(false);void run("create");}}/>}
    {row&&open&&<>
+     {!!beepWindow&&<CountdownBeeps remaining={remain} window={beepWindow} active={fresh&&!hold&&row.state==="running"} version={stepKey} volume={beepVolume}/>}
+     <Choice label="Countdown beeps on this phone" choices={["0","3","5","10"]} value={String(beepWindow)} display={v=>v==="0"?"Off":v+" sec"} onChange={v=>setBeepOverrides(old=>({...old,[stepKey]:Number(v)}))}/>
+     <Hint>Host uses matching timeline beep settings by default. Each phone can override its own current step.</Hint>
      <Text>Step {row.step_index} of {row.durations.length} · {row.state}</Text>
      <Text className="text-h1" style={{color:"#e8bd91",textAlign:"center"}}>{fresh&&!hold?durationLabel(remain):"—"}</Text>
      {(hold||!fresh)&&<><Hint>This device is paused locally. If disconnected, the other phone might not yet have received the pause.</Hint><Action secondary label="Reconnect / view shared state" disabled={busy} onPress={()=>{setHold(false);void run("read");}}/></>}
