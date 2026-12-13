@@ -13,7 +13,7 @@ import { journalData } from "~/lib/bm/journal";
 import { searchEntries, type SearchEntry } from "~/lib/bm/app-centre";
 import { VERSE_TESTING } from "~/lib/bm/brazenverse";
 import { snapshot } from "~/lib/bm/diagnostics";
-import { recentPerformance, type PerformanceSample } from "~/lib/bm/performance";
+import { recentPerformance, rankPerformance, type PerformanceSample } from "~/lib/bm/performance";
 import { saveJsonFile } from "~/lib/bm/json-file";
 import { probeJsFrames, type FrameProbe } from "~/lib/bm/frame-probe";
 import { makeTroubleshootingReport } from "~/lib/bm/troubleshooting-report";
@@ -89,6 +89,7 @@ function Health(){
   const [frame,setFrame]=useState<FrameProbe|null>(null);
   const [testing,setTesting]=useState(false);
   const probe=useRef<AbortController|null>(null);
+  const ranked=useMemo(()=>rankPerformance(info?.timings??[]),[info]);
   useEffect(()=>()=>probe.current?.abort(),[]);
   async function testFrames(){
     if(probe.current)return null;
@@ -118,7 +119,7 @@ function Health(){
   async function inspect(){
     const d=await snapshot();
     const uid=bm.session?.user.id,rid=bm.relationship?.relationship_id;
-    const queries=qc.getQueryCache().findAll({queryKey:["bm",uid,rid]});
+    const queries=uid&&rid?qc.getQueryCache().findAll({queryKey:["bm",uid,rid]}):[];
     setInfo({online:d.network.online,recent:d.recent.length,failed:d.recent.filter(x=>x.kind==="request").length,timings:recentPerformance(),queries:queries.length,fetching:queries.filter(q=>q.state.fetchStatus==="fetching").length,stale:queries.filter(q=>q.state.isInvalidated).length,at:new Date().toLocaleTimeString()});
   }
   return <>
@@ -128,7 +129,7 @@ function Health(){
     {info&&<><Hint>Measured at {info.at}</Hint><Text>Network: {info.online===null?"Unknown":info.online?"Connected":"Offline"}</Text><Text>Recent diagnostic entries: {info.recent} ({info.failed} request failures)</Text><Text>Scoped cached queries: {info.queries} · {info.fetching} fetching · {info.stale} invalidated</Text></>}
     </Card>},
     {id:"frames",title:"JS responsiveness",fixed:true,content:<Card><Text className="text-h5">JS responsiveness</Text><Hint>Two-second foreground callback probe, not native FPS or physical tap latency. Run after reproducing lag.</Hint><Action secondary label={testing?"Measuring…":"Run frame responsiveness test"} disabled={testing||a.busy} onPress={()=>void testFrames()}/>{frame&&<><Text>{frame.averageMs} ms average · {frame.p95Ms} ms p95 · {frame.maxMs} ms max</Text><Hint>{frame.count} intervals over {frame.elapsedMs} ms · {frame.over50Ms} above 50 ms</Hint></>}</Card>},
-    {id:"timings",title:"Measured performance",content:info?<Card><Text className="text-h5">Measured performance</Text><Hint>Observed JavaScript/request durations, not native frame-rate or tap latency.</Hint>{!info.timings.length&&<Hint>No timings captured yet.</Hint>}{info.timings.slice(0,16).map(row=><View key={row.metric} className="gap-1"><Text className="text-caption">{row.metric}</Text><Text>{row.averageMs} ms average · {row.p95Ms} ms recent p95 · {row.maxMs} ms max · {row.count} samples</Text></View>)}</Card>:null}
+    {id:"timings",title:"Measured performance",content:info?<Card><Text className="text-h5">Measured performance</Text><Hint>Observed JavaScript/request durations, not native frame-rate or physical tap latency. Investigation thresholds are guides, not guarantees.</Hint>{!ranked.length&&<Hint>No timings captured yet.</Hint>}{!!ranked.length&&<Text>{ranked.filter(row=>row.aboveTarget).length} metrics above their recent p95 investigation target</Text>}{ranked.slice(0,16).map(row=><View key={row.metric} className="gap-1"><Text className="text-caption">{row.metric}</Text><Text>{row.averageMs} ms average · {row.p95Ms} ms recent p95 · {row.maxMs} ms max · {row.count} samples</Text>{row.targetMs!==null&&<Hint>{row.aboveTarget?"Investigate":"Within target"} · {row.targetMs} ms target · {row.windowCount} recent samples{row.windowCount<5?" (limited sample)":""}</Hint>}</View>)}</Card>:null}
     ]}/>
   </>;
 }

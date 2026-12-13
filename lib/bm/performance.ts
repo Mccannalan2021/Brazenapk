@@ -71,3 +71,23 @@ export function recentPerformance(): PerformanceSample[] {
     windowCount: x.window.length,
   })).sort((a, b) => b.maxMs - a.maxMs);
 }
+
+/** Local investigation thresholds, not service guarantees or physical touch latency. */
+export function performanceTargetMs(metric: string): number | null {
+  if (metric === "interaction:next-js-frame") return 50;
+  if (metric === "interaction:action") return 500;
+  if (metric === "startup:js-to-home-mount") return 1000;
+  if (metric === "startup:js-to-home-data") return 2000;
+  if (/^network:(rpc|database|edge-function|auth|storage|other)$/.test(metric) || detailMetrics.has(metric)) return 300;
+  if (metric === "watchdog:js-delay") return 100;
+  return null;
+}
+export function rankPerformance(samples: readonly PerformanceSample[]) {
+  return samples.map(row => {
+    const targetMs = performanceTargetMs(row.metric);
+    const aboveTarget = targetMs !== null && row.p95Ms > targetMs;
+    return { ...row, targetMs, aboveTarget };
+  }).sort((a, b) => Number(b.aboveTarget) - Number(a.aboveTarget)
+    || (b.aboveTarget && a.aboveTarget ? b.p95Ms / b.targetMs! - a.p95Ms / a.targetMs! : b.p95Ms - a.p95Ms)
+    || a.metric.localeCompare(b.metric));
+}

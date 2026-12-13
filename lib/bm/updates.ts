@@ -10,6 +10,7 @@ export const UPDATES: Update[] = [
   {
     date: "2026-12-13",
     items: [
+      "Optional widgets wait for your saved layout, and a widget that fails can be reloaded without closing the other sections. App Centre Health now ranks recorded slowdowns against investigation targets.",
       "Home opens each section as it loads. If one section fails, you can retry it while using the rest.",
       "Unread counts now include more than 500 items. Long lists keep their place when earlier items are removed during loading.",
       "Home and task lists do less work when you have a long review history. Reviews wait for the right task details before showing your choices.",
