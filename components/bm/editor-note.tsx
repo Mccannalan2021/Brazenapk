@@ -6,6 +6,8 @@ import { useData } from "~/lib/bm/data";
 import { assertResult, supabase } from "~/lib/bm/client";
 import { markDirty } from "~/lib/bm/records";
 import { BasicFields, EditorShell, useEditor } from "./editor-parts";
+import {Action,Hint} from "./ui";
+import {onlineManager} from "@tanstack/react-query";
 
 /** Love note editor (bm_notes); only the author may edit. */
 export function NoteEditor() {
@@ -19,6 +21,7 @@ export function NoteEditor() {
   const allowed = !item || item.author_id === uid;
   const newId=useRef(randomUUID());
   async function save() {
+    if(!d.ready||!onlineManager.isOnline())throw new Error("Keep a local draft and reconnect before sending this note.");
     const { relationship, uid: author, editId, clean } = begin(allowed, !!item, title);
     if (!description.trim()) throw new Error("A blank love note? Write something.");
     const value = { title: clean, body: description.trim() };
@@ -52,7 +55,9 @@ export function NoteEditor() {
       denied="Only whoever wrote this note can edit it."
       action={a}
       onSave={save}
+      saveDisabled={!d.ready}
     >
+      {!d.ready&&<><Hint>Compose locally while saved notes are unavailable. Keep your draft before leaving. Sending is disabled until the private records load.</Hint><Action secondary label="Retry connection" onPress={()=>void d.retry()}/></>}
       <BasicFields
         title={title}
         onTitle={setTitle}

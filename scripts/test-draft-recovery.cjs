@@ -33,3 +33,9 @@ const familySearch=load("lib/bm/archive-search.ts");
 assert.equal(familySearch.archiveMatches(" school  plan ","School","Plan for tomorrow","Family"),true);
 assert.equal(familySearch.archiveMatches("missing","School","Plan"),false);
 assert.match(fs.readFileSync("components/bm/life-details.tsx","utf8"),/archiveMatches\(search,r.entry.title,r.entry.detail,r.entry.category\)/);
+
+assert.match(fs.readFileSync("components/bm/editor.tsx","utf8"),/if \(kind === "note" && !params.id\) return <NoteEditor key="new"\/>/);
+const noteCompose=fs.readFileSync("components/bm/editor-note.tsx","utf8");
+assert.match(noteCompose,/if\(!d.ready\|\|!onlineManager.isOnline\(\)\)throw/);
+assert.match(noteCompose,/saveDisabled=\{!d.ready\}/);
+assert.match(noteCompose,/TextDraftControls kind="note"/);

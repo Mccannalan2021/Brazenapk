@@ -162,6 +162,7 @@ export function EditorShell({
   denied,
   action,
   onSave,
+  saveDisabled = false,
   children,
 }: {
   one: string;
@@ -171,6 +172,7 @@ export function EditorShell({
   denied: string;
   action: ReturnType<typeof useAction>;
   onSave: () => Promise<void>;
+  saveDisabled?: boolean;
   children: React.ReactNode;
 }) {
   const a = action;
@@ -188,7 +190,7 @@ export function EditorShell({
           <ErrorBox message={a.error} />
           <Action
             label={a.busy ? "Saving…" : "Save " + one}
-            disabled={a.busy}
+            disabled={a.busy||saveDisabled}
             onPress={() => void a.run(onSave)}
           />
         </>
