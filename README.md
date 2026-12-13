@@ -96,3 +96,7 @@ Consolidates the Draftbit dependency cleanup with Midnight Studio, shared timers
 - Sentry PR #52 is separate and diverged; reconcile its migration inventory with `App` before merging. Its native runtime must be reviewed independently. Do not assume Sentry is included in the Performance 3.0 binary.
 - PRs #48 and #47 require reconciliation against current performance changes. PR #46 (LogRocket) remains blocked on dependency and privacy checks. Track remaining acceptance in #35.
 - No new APK build, production deployment or physical-device verification performed in this reconciliation.
+
+## December 13 release checkpoint
+
+See [release readiness and runtime matrix](docs/release-readiness-2026-12-13.md) for consolidated source, pending native acceptance and backend release gates. The previous Performance 3.0 APK does not contain the integrated Sentry/guidance native runtime; use the manual development APK workflow only after build approval and quality checks. Do not publish a newer native bundle to the standalone Sentry runtime. The archived audit describes historical source, not a completed device walkthrough.

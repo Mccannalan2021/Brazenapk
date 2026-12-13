@@ -102,6 +102,7 @@ async function reminderDone(rid: string) {
       .eq("relationship_id", rid)
       .gte("day", dayKey(since))
       .order("day")
+      .order("reminder_id")
       .range(from, to),
   );
   for (const r of rows) {
