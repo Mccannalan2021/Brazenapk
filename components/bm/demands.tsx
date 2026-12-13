@@ -168,7 +168,7 @@ export function DemandVerdict({
           {remove && <>
             <Hint>All unfinished dates and future repeats will be removed. The task will be saved in the library and the recipient notified. Completed history and earned points stay intact. No new penance or deduction.</Hint>
             <Action danger icon="Check" label="Confirm deletion & save" disabled={!!sent || a.busy} onPress={() => decide(true, true)} />
-            <SmallButton label="Cancel" disabled={!!sent || a.busy} onPress={() => setRemove(false)} />
+            <SmallButton icon="X" label="Cancel" disabled={!!sent || a.busy} onPress={() => setRemove(false)} />
           </>}
         </View>
       )}
