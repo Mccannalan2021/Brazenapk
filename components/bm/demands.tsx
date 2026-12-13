@@ -83,28 +83,28 @@ export function DemandVerdict({
   const [words, setWords] = useState("");
   const [title, setTitle] = useState("");
   const [tier, setTier] = useState("light");
-  const [sent, setSent] = useState<"approve" | "deny" | null>(null);
+  const [sent, setSent] = useState<"approve" | "remove" | "deny" | null>(null);
   const [remove, setRemove] = useState(false);
   const needsPenance = failed && !habit.penance_title;
-  function decide(approve: boolean) {
+  function decide(approve: boolean, deleteSeries = false) {
     if (sent || a.busy) return;
-    setSent(approve ? "approve" : "deny");
+    setSent(deleteSeries ? "remove" : approve ? "approve" : "deny");
     void a.run(async () => {
       try {
-        if (approve && !remove && needsPenance && !title.trim())
+        if (approve && !deleteSeries && needsPenance && !title.trim())
           throw new Error("Name the penance she serves for this one.");
         await reviewDemand({
           occurrenceId: occurrence.id,
           approve,
           feedback: words,
-          penance: approve && !remove && needsPenance ? { title: title.trim(), tier } : undefined,
-          remove: approve && failed && remove,
+          penance: approve && !deleteSeries && needsPenance ? { title: title.trim(), tier } : undefined,
+          remove: approve && failed && deleteSeries,
         });
       } catch (e) {
         setSent(null);
         throw e;
       }
-      if (approve && failed && remove) void refreshLibrary();
+      if (approve && failed && deleteSeries) void refreshLibrary();
       void invalidate("tasks", "penance", "balances", "ledger", "needs", "activity", "pet");
     });
   }
@@ -112,12 +112,7 @@ export function DemandVerdict({
     <View className="gap-3 rounded-2xl border border-primary/40 bg-secondary p-4">
       <Eyebrow>{failed ? her + " says: Not Completed" : her + " says: Done As I Was Told"}</Eyebrow>
       <SubmissionView occurrence={occurrence} title={habit.title} />
-      {failed && (
-        <Choice label="If approved" choices={["keep", "remove"]} value={remove ? "remove" : "keep"}
-          onChange={(v) => { if (!sent && !a.busy) setRemove(v === "remove"); }}
-          display={(v) => v === "remove" ? "Delete series & save to library" : "Keep existing approval process"} />
-      )}
-      {failed && remove && <Hint>All unfinished dates, including future repeats, will be removed. The original task will be saved in your shared library and the other person notified. Completed history and earned points stay intact. No new penance or points will be applied.</Hint>}
+      {failed && <Hint>Choose how to handle this task. Approving normally keeps the existing process; deleting cancels all unfinished dates and saves a reusable copy in your shared library.</Hint>}
       {failed && !remove &&
         (needsPenance ? (
           <View className="gap-3">
@@ -153,31 +148,31 @@ export function DemandVerdict({
         placeholder={failed ? "You know what you did…" : "Good girl, because…"}
       />
       <ErrorBox message={a.error} />
-      <View className="flex-row gap-2">
-        <View className="flex-1">
-          <Action
-            icon="Check"
-            label={
-              sent === "approve"
-                ? a.busy
-                  ? "Approving…"
-                  : "Approved"
-                : failed
-                  ? remove ? "Approve, delete & save" : "Approve · penance owed"
-                  : "Approve · +" + occurrence.points + " pts"
-            }
-            disabled={!!sent || a.busy}
-            onPress={() => decide(true)}
-          />
-        </View>
+      {!remove && (
         <Action
-          danger
-          icon="X"
-          label={sent === "deny" ? (a.busy ? "Denying…" : "Denied") : "Deny"}
+          icon="Check"
+          label={sent === "approve" ? (a.busy ? "Approving…" : "Approved") : failed ? "Approve normally" : "Approve · +" + occurrence.points + " pts"}
           disabled={!!sent || a.busy}
-          onPress={() => decide(false)}
+          onPress={() => decide(true)}
         />
-      </View>
+      )}
+      {failed && (
+        <View className="gap-2 rounded-2xl border border-border p-3">
+          <Action
+            icon="Trash2"
+            secondary
+            label={sent === "remove" ? (a.busy ? "Saving…" : "Deleted and saved") : "Approve, delete & save to library"}
+            disabled={!!sent || a.busy}
+            onPress={() => setRemove(true)}
+          />
+          {remove && <>
+            <Hint>All unfinished dates and future repeats will be removed. The task will be saved in the library and the recipient notified. Completed history and earned points stay intact. No new penance or deduction.</Hint>
+            <Action danger icon="Check" label="Confirm deletion & save" disabled={!!sent || a.busy} onPress={() => decide(true, true)} />
+            <SmallButton label="Cancel" disabled={!!sent || a.busy} onPress={() => setRemove(false)} />
+          </>}
+        </View>
+      )}
+      <Action danger icon="X" label={sent === "deny" ? (a.busy ? "Denying…" : "Denied") : "Deny"} disabled={!!sent || a.busy} onPress={() => decide(false)} />
     </View>
   );
 }
