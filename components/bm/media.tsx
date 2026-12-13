@@ -38,6 +38,7 @@ import {
 } from "~/lib/bm/media";
 import { useTheme } from "~/theming/ThemeProvider";
 import { MediaDutyCard } from "./media-duty";
+import {WidgetDeck} from "./lair-widgets";
 function PrivateVideo({uri}:{uri:string}){
  const player=useVideoPlayer(uri);
  useFocusEffect(useCallback(()=>()=>{player.pause();},[player]));
@@ -210,14 +211,10 @@ export function BodyMediaScreen() {
     <Page>
       <Heading title="Our media" subtitle="Two partners. Your own private collections." />
       {/* Media is Body Parts (below) and Photos, the shared albums (contract B6). */}
-      <MenuGroup>
-        <NavigationRow
-          icon="Images"
-          title="Photos"
-          subtitle="Shared albums, just for the two of you"
-          onPress={() => router.push(R.albums)}
-        />
-      </MenuGroup>
+      <WidgetDeck id="media-tools" title="Media tools" widgets={[
+        {id:"album-navigation",title:"Photo albums",fixed:true,content:<MenuGroup><NavigationRow icon="Images" title="Photos" subtitle="Shared private albums" onPress={()=>router.push(R.albums)}/></MenuGroup>},
+        {id:"media-privacy",title:"Collection privacy",halfSafe:true,content:<Card><Text className="text-h6">Private collection</Text><Hint>Media opens only when you select it. Review permissions before sharing, and remove your own uploads when needed.</Hint></Card>}
+      ]}/>
       <MediaDutyCard version={rows.length + ":" + part + ":" + subject} />
       <Choice
         label="Whose collection?"

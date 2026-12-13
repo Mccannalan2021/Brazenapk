@@ -85,12 +85,12 @@ function LayoutEditor({storageKey:key,widgets,sig,forceVisible,page}:{storageKey
       {normalizeLayout(draft,widgets).order.map((id,i)=>{
         const w=byId.get(id);
         if(!w)return null;
-        const size=draft.compact.includes(id)?"Compact":draft.half.includes(id)?"Half width":"Full width";
+        const size=draft.compact.includes(id)?"Compact":draft.half.includes(id)&&(w.halfSafe||width>=560)?"Half width":"Full width";
         return <View key={id} className="gap-2 rounded-2xl border border-border bg-card p-3">
           <View className="flex-row items-center justify-between gap-2"><Text className="flex-1 text-h6">{w.title}</Text>
             <Toggle label={"Show "+w.title} value={w.fixed||!draft.hidden.includes(id)} disabled={busy||!!w.fixed} onPress={()=>setDraft(p=>({...p,hidden:p.hidden.includes(id)?p.hidden.filter(x=>x!==id):[...p.hidden,id]}))}/>
           </View>
-          {w.fixed?<Hint>Essential widget · stays visible at full width.</Hint>:<Choice label="Size" choices={["Compact","Half width","Full width"]} value={size} onChange={next=>{if(!busy)setDraft(p=>({...p,compact:next==="Compact"?[...p.compact.filter(x=>x!==id),id]:p.compact.filter(x=>x!==id),half:next==="Half width"?[...p.half.filter(x=>x!==id),id]:p.half.filter(x=>x!==id)}));}}/>}
+          {w.fixed?<Hint>Essential widget · stays visible at full width.</Hint>:<Choice label="Size" choices={w.halfSafe||width>=560?["Compact","Half width","Full width"]:["Compact","Full width"]} value={size} onChange={next=>{if(!busy)setDraft(p=>({...p,compact:next==="Compact"?[...p.compact.filter(x=>x!==id),id]:p.compact.filter(x=>x!==id),half:next==="Half width"?[...p.half.filter(x=>x!==id),id]:p.half.filter(x=>x!==id)}));}}/>}
           <View className="flex-row flex-wrap gap-2">
             <SmallButton icon="ChevronUp" label="Move up" disabled={busy||i===0} onPress={()=>setDraft(p=>moveWidget(normalizeLayout(p,widgets),id,-1))}/>
             <SmallButton icon="ChevronDown" label="Move down" disabled={busy||i===widgets.length-1} onPress={()=>setDraft(p=>moveWidget(normalizeLayout(p,widgets),id,1))}/>
