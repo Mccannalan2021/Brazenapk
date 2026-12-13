@@ -4,7 +4,7 @@ import * as Device from "expo-device";
 import {onlineManager} from "@tanstack/react-query";
 import {Action,Card,Choice,Hint,Text} from "./ui";
 import {queryClient} from "~/lib/bm/query";
-import {getPerformanceMode,setPerformanceMode,usePerformanceMode,useOptionalStartupPaused,setOptionalStartupPaused,type AppPerformanceMode} from "~/lib/bm/performance-mode";
+import {getPerformanceMode,setPerformanceMode,usePerformanceMode,useOptionalStartupPaused,setOptionalStartupPaused,usePerformanceStorageFailed,type AppPerformanceMode} from "~/lib/bm/performance-mode";
 import {releaseUnusedQueryMemory} from "~/lib/bm/memory-guardian";
 import {recentPerformance} from "~/lib/bm/performance";
 import {saveJsonFile} from "~/lib/bm/json-file";
@@ -15,6 +15,7 @@ function collect(){
 export function PerformancePanel(){
  const mode=usePerformanceMode();
  const optionalPaused=useOptionalStartupPaused();
+ const storageFailed=usePerformanceStorageFailed();
  const [expanded,setExpanded]=useState(false);
  const [report,setReport]=useState(collect);
  const [notice,setNotice]=useState("");
@@ -23,7 +24,8 @@ export function PerformancePanel(){
   <Text className="text-h3">Performance Command Centre</Text>
   <Hint>Device-local tuning and anonymous timing totals. No account data or query payloads in this report.</Hint>
   <Choice label="App performance mode" choices={["Eco","Adaptive","Turbo"]} value={mode} onChange={v=>{setPerformanceMode(v as AppPerformanceMode);refresh();}}/>
-  <Hint>Adjusts feed and assignment list rendering budgets. Adaptive uses smaller batches on devices reporting less than 4 GiB of RAM; unknown devices keep the standard budget. Mode resets when the app restarts. Network and safety checks stay enabled.</Hint>
+  <Hint>Adjusts feed and assignment list rendering budgets. Adaptive uses smaller batches on devices reporting less than 4 GiB of RAM; unknown devices keep the standard budget. Your mode is saved on this device when storage is available. Network and safety checks stay enabled.</Hint>
+  {storageFailed&&<Hint>Device storage is unavailable. Your current choice may reset on restart.</Hint>}
   <Action secondary label={optionalPaused?"Re-enable optional services":"Pause optional services"} onPress={()=>setOptionalStartupPaused(!optionalPaused)}/>
   <Hint>Recovery option: pauses optional greeting and cast services only. Core notifications, alarms and account safeguards remain enabled.</Hint>
   <Action secondary label={expanded?"Hide diagnostics":"Show performance diagnostics"} onPress={()=>{refresh();setExpanded(v=>!v);}}/>
