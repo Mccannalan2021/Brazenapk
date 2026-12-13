@@ -2,7 +2,7 @@ import { useCallback } from "react";
 import { type UseQueryResult, useQueries, useQueryClient } from "@tanstack/react-query";
 import { assertResult, errorMessage, supabase } from "./client";
 import type { Database, Tables } from "../bm-database";
-import { useBM } from "./provider";
+import { useBMScope } from "./provider";
 import type { Note } from "./records";
 import { dataKey, invalidateCoalesced, readRecordsFor } from "./query";
 import { usePoll } from "./poll";
@@ -505,10 +505,8 @@ export type Data<K extends SetName> = Pick<Snapshot, FieldOf<K>> & DataStatus;
  * poll while the screen is in front; coming back to it re-reads whatever is older than 45 s.
  */
 export function useData<K extends SetName>(...sets: K[]): Data<K> {
-  const bm = useBM();
+  const {uid,rid}=useBMScope();
   const qc = useQueryClient();
-  const uid = bm.session?.user.id ?? "";
-  const rid = bm.relationship?.relationship_id ?? "";
   const enabled = !!uid && !!rid;
   const sig = sets.join(",");
   const poll = usePoll(30_000, () => {
@@ -589,8 +587,6 @@ export async function invalidate(uid: string | undefined, rid: string | undefine
 
 /** The same, bound to the signed-in couple. */
 export function useInvalidate() {
-  const bm = useBM();
-  const uid = bm.session?.user.id;
-  const rid = bm.relationship?.relationship_id;
+  const {uid,rid}=useBMScope();
   return useCallback((...sets: SetName[]) => invalidate(uid, rid, sets), [uid, rid]);
 }

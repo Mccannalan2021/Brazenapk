@@ -1,5 +1,5 @@
 import React,{useState} from "react";
-import {View} from "react-native";
+import {View,Platform} from "react-native";
 import * as Device from "expo-device";
 import {onlineManager} from "@tanstack/react-query";
 import {Action,Card,Choice,Hint,Text} from "./ui";
@@ -32,7 +32,7 @@ export function PerformancePanel(){
     <Text>Device RAM capacity: {report.deviceRamBytes?(report.deviceRamBytes/1073741824).toFixed(1)+" GiB":"Unavailable"} (not live process memory)</Text>
     {report.performance.slice(0,16).map(m=><View key={m.metric} className="gap-1 rounded-xl bg-muted p-2"><Text>{m.metric}</Text><Text className="text-caption">{m.count} samples · average {m.averageMs} ms · p95 {m.p95Ms} ms · max {m.maxMs} ms</Text></View>)}
     <Action secondary label="Refresh metrics" onPress={refresh}/>
-    <Action secondary label="Export anonymous performance report" onPress={()=>{void (async()=>{try{await saveJsonFile("brazen-performance.json",JSON.stringify(collect(),null,2));setNotice("Report export requested.");}catch{setNotice("Report export failed.");}})();}}/>
+    <Action secondary label="Export anonymous performance report" onPress={()=>{void (async()=>{try{const text=JSON.stringify(collect(),null,2);if(Platform.OS==="web"){const url=URL.createObjectURL(new Blob([text],{type:"application/json"}));try{const link=document.createElement("a");link.href=url;link.download="brazen-performance.json";link.click();}finally{setTimeout(()=>URL.revokeObjectURL(url),1000);}}else await saveJsonFile("brazen-performance.json",text);setNotice("Report export requested.");}catch{setNotice("Report export failed.");}})();}}/>
     {!!notice&&<Hint>{notice}</Hint>}
   </View>}
  </Card>;

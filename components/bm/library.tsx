@@ -1,3 +1,4 @@
+import {listBudget,usePerformanceMode} from "~/lib/bm/performance-mode";
 import React, { useEffect, useMemo, useState } from "react";
 import { FlatList, Platform, Pressable, RefreshControl, ScrollView, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
@@ -107,6 +108,7 @@ const fromEntry = (e: Entry): Draft => ({
  * and their own ideas. `?entry=<id>` opens one idea (from the Inbox), `?section=` a section.
  */
 export function LibraryScreen() {
+  const budget=listBudget(usePerformanceMode());
   const [livePromptsOpen, setLivePromptsOpen] = useState(false);
   const params = useLocalSearchParams<{ entry?: string; section?: string }>();
   const who = useWho();
@@ -283,6 +285,7 @@ export function LibraryScreen() {
       <Glow />
       <BackBar />
       <FlatList
+        {...budget}
         data={list.data ? cards : []}
         keyExtractor={(c) => c.id}
         ListHeaderComponent={header}
