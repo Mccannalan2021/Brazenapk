@@ -24,7 +24,9 @@ import { errorMessage } from "~/lib/bm/client";
 import { recordPerformance } from "~/lib/bm/performance";
 import { flattenText, requestQuote } from "~/lib/bm/quote-store";
 import { R, ROOT_PATHS } from "~/lib/bm/routes";
-import { useBM } from "~/lib/bm/provider";
+import { useBM,useBMScope } from "~/lib/bm/provider";
+import {prefetchScreenData} from "~/lib/bm/data";
+import {getPerformanceMode} from "~/lib/bm/performance-mode";
 
 // Native feedback starts on touch; actions still run only on a completed press.
 const nativeRipple = Platform.OS === "android" ? { color: "#80808044", foreground: true } : undefined;
@@ -259,16 +261,19 @@ export function QuickTile({
   label,
   onPress,
   badge,
+  onPressIn,
 }: {
   icon: IconName;
   label: string;
   onPress: () => void;
   badge?: string;
+  onPressIn?:()=>void;
 }) {
   return (
     <Pressable android_ripple={nativeRipple}
       accessibilityRole="button"
       accessibilityLabel={label}
+      onPressIn={onPressIn}
       onPress={onPress}
       className="w-[23%] grow items-center gap-2 rounded-2xl py-3 active:bg-muted web:hover:bg-muted web:focus-visible:outline-none web:focus-visible:ring-2 web:focus-visible:ring-ring"
     >
@@ -292,6 +297,7 @@ export type Tile = { icon: IconName; label: string; href: Href; badge?: string }
 
 /** Four-per-row icon shortcuts. Short rows are padded so tiles keep their size and alignment. */
 export function TileGrid({ tiles }: { tiles: Tile[] }) {
+  const {uid,rid}=useBMScope();
   const pad = (4 - (tiles.length % 4)) % 4;
   return (
     <View className="flex-row flex-wrap gap-y-1">
@@ -301,6 +307,7 @@ export function TileGrid({ tiles }: { tiles: Tile[] }) {
           icon={t.icon}
           label={t.label}
           badge={t.badge}
+          onPressIn={()=>{if(getPerformanceMode()!=="Eco"&&typeof t.href==="string")prefetchScreenData(t.href,uid,rid);}}
           onPress={() => router.push(t.href)}
         />
       ))}

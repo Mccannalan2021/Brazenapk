@@ -1,10 +1,10 @@
 import { useCallback } from "react";
-import { type UseQueryResult, useQueries, useQueryClient } from "@tanstack/react-query";
+import { onlineManager, type UseQueryResult, useQueries, useQueryClient } from "@tanstack/react-query";
 import { assertResult, errorMessage, supabase } from "./client";
 import type { Database, Tables } from "../bm-database";
 import { useBMScope } from "./provider";
 import type { Note } from "./records";
-import { dataKey, invalidateCoalesced, readRecordsFor } from "./query";
+import { queryClient, dataKey, invalidateCoalesced, readRecordsFor } from "./query";
 import { usePoll } from "./poll";
 import { recordPerformance } from "./performance";
 
@@ -589,4 +589,14 @@ export async function invalidate(uid: string | undefined, rid: string | undefine
 export function useInvalidate() {
   const {uid,rid}=useBMScope();
   return useCallback((...sets: SetName[]) => invalidate(uid, rid, sets), [uid, rid]);
+}
+
+// Intent-driven preloading only; no mutation-producing task schedule or permission reads.
+let prefetchAt=0;
+const warmable:Partial<Record<string,SetName>>={"/rewards":"rewards","/history":"activity","/notes":"records","/notifications":"notifications"};
+export function prefetchScreenData(path:string,uid:string,rid:string){
+ const set=warmable[path.split("?")[0]];if(!uid||!rid||!set||!onlineManager.isOnline()||Date.now()-prefetchAt<1200)return;
+ const key=dataKey(uid,rid,set),cached=queryClient.getQueryState(key);
+ if(cached?.fetchStatus==="fetching"||cached?.dataUpdatedAt&&Date.now()-cached.dataUpdatedAt<45000)return;
+ prefetchAt=Date.now();void queryClient.prefetchQuery({queryKey:key,queryFn:()=>FETCH[set]({uid,rid}),staleTime:45000,retry:false});
 }
