@@ -1,6 +1,7 @@
 import {WidgetDeck} from "./lair-widgets";
 import {PerformancePanel} from "./performance-panel";
 import {OfflinePanel} from "./offline-panel";
+import {DownloadPanel} from "./download-panel";
 import React, { useEffect, useRef, useState } from "react";
 import { Platform, Pressable, View } from "react-native";
 import { router, type Href } from "expo-router";
@@ -235,6 +236,7 @@ export function AccountRows() {
       <Section title="Support & diagnostics">
         <PerformancePanel/>
         <OfflinePanel/>
+        <DownloadPanel/>
         <MenuGroup>
           <MenuRow
             icon="Bug"
