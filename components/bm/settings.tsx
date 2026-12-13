@@ -622,6 +622,7 @@ export function PreferencesScreen() {
           />
         </MenuGroup>
       </Section>},
+      ...(Platform.OS === "android" ? [{id:"sentry-mode",title:"Sentry Mode",halfSafe:true,content:<Section title="Phone protection"><MenuGroup><NavigationRow icon="Lock" title="Sentry Mode" subtitle="Overnight alarm and optional partner alert" onPress={() => router.push(R.sentryMode)} /></MenuGroup></Section>}] : []),
       {id:"about",title:"What's new",halfSafe:true,content:<Section title="About">
         <MenuGroup>
           <NavigationRow

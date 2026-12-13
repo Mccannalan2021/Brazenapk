@@ -35,12 +35,15 @@ try {
   const production = config();
   assert(production.plugins.some(plugin => typeof plugin === "function" && plugin.name === "withAndroidBuildMemory"));
   assert.equal(production.android.package, "brazen.scott");
+  assert(production.plugins.includes("./plugins/withBrazenSentry"));
+  assert.equal(production.android.runtimeVersion, "6.0.56-sentry");
   assert.equal(production.android.googleServicesFile, "./google-services.json");
   assert.equal(production.extra.androidRemotePushEnabled, true);
   assert.equal(production.extra.androidRemotePushDisabled, undefined);
 
   const dev = config("devapk");
   assert.equal(dev.android.package, "brazen.scott.dev");
+  assert.equal(dev.android.runtimeVersion, "6.0.57-sentry");
   assert.equal(dev.android.googleServicesFile, "./google-services.dev.json");
   assert.equal(dev.extra.androidRemotePushEnabled, true);
   assert.equal(dev.extra.androidRemotePushDisabled, undefined);
@@ -58,6 +61,7 @@ try {
   process.env.BRAZEN_LEGACY_DEV_OTA = "1";
   const legacyOta = config("devapk");
   assert.equal(legacyOta.version, "6.0.55");
+  assert.equal(legacyOta.android.runtimeVersion, undefined);
   assert.equal(legacyOta.android.package, "brazen.scott.dev");
   assert.equal(legacyOta.android.googleServicesFile, undefined);
   assert.equal(legacyOta.extra.androidRemotePushEnabled, false);
