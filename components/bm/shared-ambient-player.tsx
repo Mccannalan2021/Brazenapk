@@ -1,7 +1,8 @@
-import React,{useEffect} from "react";
+import React,{useEffect,useRef} from "react";
 import {VideoView,useVideoPlayer} from "expo-video";
 import {prepareAmbient} from "~/lib/bm/live-play-music-cache";
 import {generatedMusic} from "~/lib/bm/live-play-music";
+import {sharedPlaybackTarget,sharedPlaybackDrift} from "~/lib/bm/shared-playback-target";
 export const sharedStarters=[
  {name:"Midnight",uri:require("../../assets/live-play/midnight.wav")},
  {name:"Dark Romance",uri:require("../../assets/live-play/dark-romance.wav")},
@@ -14,8 +15,15 @@ export async function prepareSharedTrack(id:number):Promise<string|number>{if(!N
 export function SharedAmbientPlayer({source,playing,elapsed,volume,loop=true}:{source:string|number;playing:boolean;elapsed:number;volume:number;loop?:boolean}){
  const player=useVideoPlayer(source,p=>{p.loop=loop;p.audioMixingMode="mixWithOthers";});
  useEffect(()=>{player.volume=volume/100;},[player,volume]);
- useEffect(()=>{if(playing)player.play();else player.pause();},[player,playing]);
- useEffect(()=>{if(!playing)return;const duration=player.duration;if(duration<=0)return;if(!loop&&elapsed>=duration){player.pause();return;}const target=loop?elapsed%duration:elapsed;const delta=Math.abs(player.currentTime-target);const drift=loop?Math.min(delta,Math.abs(duration-delta)):delta;if(drift>1.2)player.currentTime=target;},[player,playing,elapsed,loop]);
+ const started=useRef(false);
+ useEffect(()=>{
+  const target=playing?sharedPlaybackTarget(elapsed,player.duration,loop):null;
+  if(target===null){if(started.current){player.pause();started.current=false;}return;}
+  // Wait for a known duration and seek before the first audible sample.
+  // Do not play an exhausted non-looping recording after a reconnect.
+  if(!started.current){player.currentTime=target;player.play();started.current=true;return;}
+  if(sharedPlaybackDrift(player.currentTime,target,player.duration,loop)>1.2)player.currentTime=target;
+ },[player,playing,elapsed,loop]);
  useEffect(()=>()=>{player.pause();},[player]);
  return <VideoView player={player} nativeControls={false} style={{width:1,height:1,opacity:0}}/>;
 }
