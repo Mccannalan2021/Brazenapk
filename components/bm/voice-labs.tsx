@@ -148,11 +148,13 @@ export function VoiceLabsScreen() {
     <Page>
       <SafeAreaView className="flex-1">
         <ScrollView contentContainerClassName="gap-5 px-4 pb-12">
-          <Heading eyebrow="US · CREATIVE STUDIO" title="Voice Labs" subtitle="Design fictional AI character voices, preview them, and keep your partner's personal voice profile separate." />
+          <Heading eyebrow="US · CREATIVE STUDIO" title="Custom Voice Studio" subtitle="Design fictional AI character voices, preview them, and keep your partner's personal voice profile separate." />
           {error ? <ErrorBox message={error} /> : null}
           {notice ? <Card><Text className="text-body">{notice}</Text></Card> : null}
           <Section title="Create an AI character">
             <Card>
+              <View className="gap-3 rounded-2xl border p-4" style={{backgroundColor:"#190e16",borderColor:"#654054"}}>
+              <Text className="text-h3" style={{color:"#e8bd91"}}>Create your narrator</Text>
               <Eyebrow>CHARACTER PROFILE</Eyebrow>
               <Text className="text-caption text-muted-foreground">Create fictional narrators, hosts and characters. Do not imitate a real person's voice or identity without permission.</Text>
               <TextInput value={name} onChangeText={setName} placeholder="Character name (e.g. Nova)" placeholderTextColor="#888" className="rounded-xl border border-border bg-background px-3 py-3 text-foreground" />
@@ -163,6 +165,7 @@ export function VoiceLabsScreen() {
               <TextInput value={sample} onChangeText={setSample} multiline maxLength={1000} className="min-h-28 rounded-xl border border-border bg-background px-3 py-3 text-foreground" />
               <Action label={busy ? "Creating previews…" : "Design 3 voice concepts"} icon="WandSparkles" disabled={busy} onPress={() => void design()} />
               {busy ? <ActivityIndicator /> : null}
+              </View>
             </Card>
           </Section>
           {previews.length ? <Section title="Listen and choose">

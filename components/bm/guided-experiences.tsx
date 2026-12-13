@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { AppState, Linking, Platform, Pressable, TextInput, View } from "react-native";
 import { useNavigation } from "expo-router";
+import { MidnightStudio } from "./midnight-studio";
 import { promptOrder } from "~/lib/bm/prompt-order";
 import { Action, Card, Eyebrow, Hint, NavigationRow, Text } from "./ui";
 
@@ -179,6 +180,7 @@ export function GuidedExperiences() {
       {!solo && chip(secondReady ? "Partner 2 ready ✓" : "Partner 2 confirms", secondReady, () => setSecondReady(v => !v), "second")}
     </View>
   );
+  if (phase === "setup" && isCustom) return <MidnightStudio onClose={() => { select(0); setPhase("setup"); }} />;
   if (phase === "lobby") {
     return <Card><NavigationRow icon="Heart" title="Guided experiences"
       subtitle="Choose solo or shared-device prompts." onPress={() => setPhase("setup")} /></Card>;
