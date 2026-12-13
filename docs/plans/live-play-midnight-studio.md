@@ -18,3 +18,5 @@ Phase 4: bounded serial background audio generation, ordered multi-selection imp
 Phase 5 adds account/relationship-scoped, memory-only editor draft recovery across navigation. No playback, readiness, recordings or active timer state is restored. Auth and relationship transitions clear the draft; stale writes are rejected by a scope generation. This is not encrypted persistent offline storage. Manual verification was not performed.
 
 Phase 6 refreshes the private library on navigation focus (including return from Voice Studio) and on demand, coalesces overlapping reads, rejects stale reads during mutations, scopes Voice Labs state to account and relationship, and pauses voice previews on blur or background. No manual checks performed.
+
+Development migration 20261213042151 applied to the documented BrazenMalice BE project. The live function preserves its empty search path, server cleanup path and own-member restriction. Production remains pending review. The SQL proposal is superseded by the recorded migration.
