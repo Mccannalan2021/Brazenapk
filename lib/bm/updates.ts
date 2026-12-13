@@ -10,6 +10,7 @@ export const UPDATES: Update[] = [
   {
     date: "2026-12-13",
     items: [
+      "Prepare individual saved-character narration recordings in Midnight Studio with explicit voice-provider consent; playback itself makes no paid requests.",
       "Arrange the Family overview widgets while navigation stays available. Adaptive mode now renders smaller feed and assignment batches on lower-memory phones.",
       "Shared audio seeks to the timer before starting, stops expired recordings, and stays paused until a reconnect confirms the timer is safe to resume.",
       "When the connection is unavailable, inbox read acknowledgements can be queued and synchronized after reconnecting on supported devices.",

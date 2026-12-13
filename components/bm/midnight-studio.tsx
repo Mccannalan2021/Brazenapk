@@ -1,5 +1,5 @@
 import React, {memo,useCallback,useDeferredValue,useEffect,useMemo,useRef,useState} from "react";
-import {AppState,Pressable,TextInput,View,Vibration} from "react-native";
+import {AppState,Platform,Pressable,TextInput,View,Vibration} from "react-native";
 import {router,useNavigation} from "expo-router";
 import {randomUUID} from "expo-crypto";
 import * as DocumentPicker from "expo-document-picker";
@@ -14,6 +14,8 @@ import {trackIdForName} from "./shared-ambient-player";
 import {onlineManager} from "@tanstack/react-query";
 import {enqueueFavourite,readOfflineDatabase,setOnlineFavourite} from "~/lib/bm/offline-database";
 import {CountdownBeeps} from "./countdown-beeps";
+import {prepareNarrationClip,deleteNarrationClip,type GeneratedNarration} from "~/lib/bm/live-play-narration";
+import {matchesNarration} from "~/lib/bm/narration-contract";
 import {ambientGroups,generatedMusic} from "~/lib/bm/live-play-music";
 import {prepareAmbient} from "~/lib/bm/live-play-music-cache";
 import {recordPerformance} from "~/lib/bm/performance";
@@ -49,7 +51,7 @@ function PromptEditor({prompt,onChange,voices}:{prompt:LivePrompt;onChange:(p:Li
     <Hint>One short tone each second during the selected final countdown. No tones while paused.</Hint>
     <Text style={{color:gold}}>Narrator preference</Text>
     <Row>{[{voiceId:"silent",name:"Silent"},{voiceId:"female",name:"Female"},{voiceId:"male",name:"Male"},...voices].map(v=><Chip key={v.voiceId} label={v.name} active={prompt.narrator===v.voiceId} onPress={()=>onChange({...prompt,narrator:v.voiceId})}/>)}</Row>
-    <Hint>Choose a narrator preference or attach your own recording below. AI voice generation is not connected to guided playback yet.</Hint>
+    <Hint>Choose a narrator preference or attach your own recording below. A saved character voice can prepare a recording for this session using the explicit generation action below.</Hint>
     <Text style={{color:gold}}>Category</Text><Row>{categories.map(category=><Chip key={category} label={category} active={prompt.category===category} onPress={()=>onChange({...prompt,category})}/>)}</Row>
   </View>;
 }
@@ -135,6 +137,28 @@ function ScopedStudio({rid,uid,libraryOnly,onClose}:{rid:string;uid:string;libra
   const [clipVersion,setClipVersion]=useState(0);
   const [clips,setClips]=useState<Record<string,{uri:string;name:string}>>({});
   const [previewClip,setPreviewClip]=useState<string|null>(null);
+  const [generated,setGenerated]=useState<Record<string,GeneratedNarration>>({});
+  const [generateConfirm,setGenerateConfirm]=useState<string|null>(null);
+  const [generating,setGenerating]=useState<string|null>(null);
+  const narrationRequest=useRef(0);
+  const narrationBusy=useRef(false);
+  const ownedNarration=useRef(new Set<string>());
+  const studioAlive=useRef(true);
+  const latestSteps=useRef(steps);
+  latestSteps.current=steps;
+  useEffect(()=>{
+    studioAlive.current=true;
+    return()=>{studioAlive.current=false;++narrationRequest.current;for(const uri of ownedNarration.current)deleteNarrationClip(uri);ownedNarration.current.clear();};
+  },[]);
+  useEffect(()=>{
+    const stale=Object.entries(generated).filter(([id,g])=>!steps.some(p=>p.id===id&&matchesNarration(p,g)));
+    if(!stale.length)return;
+    setGenerated(old=>{const next={...old};for(const [id,g] of stale){if(next[id]===g)delete next[id];}return next;});
+  },[steps,generated]);
+  useEffect(()=>{
+    const used=new Set(Object.values(generated).map(g=>g.uri));
+    for(const uri of ownedNarration.current)if(!used.has(uri)){deleteNarrationClip(uri);ownedNarration.current.delete(uri);}
+  },[generated]);
   const [musicGroup,setMusicGroup]=useState("Midnight");
   const [preparingMusic,setPreparingMusic]=useState(false);
   const musicRequest=useRef(0);
@@ -244,7 +268,7 @@ function ScopedStudio({rid,uid,libraryOnly,onClose}:{rid:string;uid:string;libra
     setIndex(i);setSpan(p.seconds);setRemaining(p.seconds);deadline.current=Date.now()+p.seconds*1000;
   },[steps,vibrate]);
   const pause=useCallback(()=>{
-    setPreview(false);setPreviewClip(null);setReady1(false);setReady2(false);
+    ++narrationRequest.current;setGenerateConfirm(null);setPreview(false);setPreviewClip(null);setReady1(false);setReady2(false);
     if(phase!=="active"||!deadline.current)return;
     Vibration.cancel();
     paused.current=Math.max(0,deadline.current-Date.now());
@@ -272,9 +296,24 @@ function ScopedStudio({rid,uid,libraryOnly,onClose}:{rid:string;uid:string;libra
     catch{if(request===musicRequest.current)setError("Could not prepare this offline ambient track.");}
     finally{recordPerformance("live-play:ambient-prepare",Date.now()-started);if(request===musicRequest.current)setPreparingMusic(false);}
   }
+  async function generateNarration(p:LivePrompt){
+    if(narrationBusy.current||Platform.OS==="web"||!rid||!uid||!voices.some(v=>v.voiceId===p.narrator)||p.text.trim().length<10||!navigation.isFocused()||AppState.currentState!=="active")return;
+    if(Object.keys(generated).length>=20&&!generated[p.id]){setError("Prepare at most 20 generated recordings in this session.");return;}
+    if(!onlineManager.isOnline()){setError("Reconnect to prepare a voice recording.");return;}
+    narrationBusy.current=true;const request=++narrationRequest.current;
+    setGenerateConfirm(null);setGenerating(p.id);setPreviewClip(null);setError("");resetReady();
+    try{
+      const clip=await prepareNarrationClip(rid,uid,p);
+      if(!studioAlive.current||request!==narrationRequest.current||!navigation.isFocused()||AppState.currentState!=="active"||!latestSteps.current.some(x=>x.id===p.id&&matchesNarration(x,clip))){deleteNarrationClip(clip.uri);return;}
+      ownedNarration.current.add(clip.uri);
+      setGenerated(old=>({...old,[p.id]:clip}));
+      setClips(old=>{const next={...old};delete next[p.id];return next;});
+    }catch{if(studioAlive.current&&request===narrationRequest.current)setError("Could not prepare narration. Voice Labs must be available; check the connection and provider credits before retrying.");}
+    finally{narrationBusy.current=false;if(studioAlive.current)setGenerating(null);}
+  }
   async function pickNarration(id:string){
     setPreviewClip(null);resetReady();
-    try{const result=await DocumentPicker.getDocumentAsync({type:"audio/*",copyToCacheDirectory:false});if(!result.canceled&&result.assets[0]){const asset=result.assets[0];setClips(old=>({...old,[id]:{uri:asset.uri,name:asset.name}}));}}
+    try{const result=await DocumentPicker.getDocumentAsync({type:"audio/*",copyToCacheDirectory:false});if(!result.canceled&&result.assets[0]){const asset=result.assets[0];setGenerated(old=>{const next={...old};delete next[id];return next;});setClips(old=>({...old,[id]:{uri:asset.uri,name:asset.name}}));}}
     catch{setError("Could not select this narration recording.");}
   }
   function randomAmbient(){const choices=generatedMusic.filter(t=>t.group===musicGroup&&t.name!==music?.name);if(choices.length)void chooseAmbient(choices[Math.floor(Math.random()*choices.length)]);}
@@ -284,11 +323,13 @@ function ScopedStudio({rid,uid,libraryOnly,onClose}:{rid:string;uid:string;libra
     catch{setError("Could not import this audio file.");}
   }
   function clearDraft(){writeLivePlayDraft(restore.ticket,null);setSteps([blank()]);setSequenceName("");setRemoved(null);setExpanded(null);setClips({});setPreviewClip(null);setShowReview(false);setRestored(false);resetReady();}
-  const close=()=>{++musicRequest.current;deadline.current=0;setPreview(false);setPreviewClip(null);setPhase("ended");onClose();};
+  const close=()=>{++narrationRequest.current;setGenerateConfirm(null);++musicRequest.current;deadline.current=0;setPreview(false);setPreviewClip(null);setPhase("ended");onClose();};
   const extend=(n:number)=>{if(phase!=="active"||!deadline.current)return;deadline.current+=n*1000;setSpan(v=>v+n);setRemaining(secondsRemaining(deadline.current,Date.now()));};
   const active=phase==="active"||phase==="paused"||phase==="between";
   const clipId=active?current?.id:previewClip;
-  const selectedClip=clipId&&phase!=="between"?clips[clipId]:undefined;
+  const selectedPrompt=steps.find(p=>p.id===clipId);
+  const selectedGenerated=clipId?generated[clipId]:undefined;
+  const selectedClip=clipId&&phase!=="between"?(clips[clipId]??(selectedPrompt&&selectedGenerated&&matchesNarration(selectedPrompt,selectedGenerated)?selectedGenerated:undefined)):undefined;
   const readiness=<Row><Chip label={solo?"I am ready":"Partner 1 ready"} active={ready1} onPress={()=>setReady1(v=>!v)}/>{!solo&&<Chip label="Partner 2 ready" active={ready2} onPress={()=>setReady2(v=>!v)}/>}</Row>;
   if(sharedOpen)return <SharedTimer rid={rid} uid={uid} durations={syncDurations} beepWindows={syncBeeps} beepVolume={beepVolume} sharedSteps={sharedSteps} trackId={music?trackIdForName(music.name):null} musicVolume={volume} localMusic={music&&typeof music.uri==="string"&&trackIdForName(music.name)===null?music.uri:null} localNarration={localNarration} voiceVolume={voiceVolume} onClose={()=>{setSharedOpen(false);resetReady();}}/>;
   return <Card><View className="gap-4 rounded-3xl p-4" style={{backgroundColor:"#170d14"}}>
@@ -319,7 +360,8 @@ function ScopedStudio({rid,uid,libraryOnly,onClose}:{rid:string;uid:string;libra
       <Row><Chip label="Together" active={!solo} onPress={()=>{setSolo(false);resetReady();}}/><Chip label="Solo" active={solo} onPress={()=>{setSolo(true);resetReady();}}/></Row>
       {steps.map((p,i)=><View key={p.id} className="gap-2"><Row><Text style={{color:gold}}>PROMPT {i+1}</Text><Chip label={expanded===p.id||steps.length===1?"Editing":"Edit"} active={expanded===p.id||steps.length===1} onPress={()=>setExpanded(v=>v===p.id?null:p.id)}/><Chip label="↑" disabled={i===0} onPress={()=>{setSteps(old=>movePrompt(old,i,-1));resetReady();}}/><Chip label="↓" disabled={i===steps.length-1} onPress={()=>{setSteps(old=>movePrompt(old,i,1));resetReady();}}/><Chip label="Duplicate" disabled={steps.length>=100} onPress={()=>add(p)}/><Chip label="Remove" onPress={()=>removeStep(p,i)}/></Row>{expanded===p.id||steps.length===1?<><PromptEditor prompt={p} voices={voices} onChange={v=>change(p.id,v)}/>
       <Row><Chip label="Attach narration recording" onPress={()=>void pickNarration(p.id)}/>{clips[p.id]&&<><Chip label={previewClip===p.id?"Stop voice preview":"Preview voice recording"} active={previewClip===p.id} onPress={()=>{setPreviewClip(v=>v===p.id?null:p.id);setClipVersion(v=>v+1);}}/><Chip label="Detach recording" onPress={()=>{setPreviewClip(null);setClips(old=>{const next={...old};delete next[p.id];return next;});resetReady();}}/></>}</Row>
-      {clips[p.id]&&<Hint>{clips[p.id].name} · this session only; not uploaded or saved to the library.</Hint>}<Action secondary disabled={!validPrompt(p)||!loaded||!rid||!uid||busy} label="Save to prompt library" onPress={()=>void persist(p)}/></>:<View style={{backgroundColor:partnerColors[p.partner].background,borderColor:partnerColors[p.partner].border,borderWidth:1,borderRadius:12,padding:12}}><Text style={{color:partnerColors[p.partner].accent}}>{partnerLabels[p.partner]} · {durationLabel(p.seconds)}</Text><Text>{p.text||"Empty prompt"}</Text></View>}</View>)}
+      {clips[p.id]&&<Hint>{clips[p.id].name} · this session only; not uploaded or saved to the library.</Hint>}
+      {Platform.OS!=="web"&&voices.some(v=>v.voiceId===p.narrator)&&<View className="gap-2"><Chip label={generating===p.id?"Preparing voice…":"Prepare saved voice recording"} disabled={!!generating||p.text.trim().length<10||!validPrompt(p)} onPress={()=>setGenerateConfirm(p.id)}/>{generateConfirm===p.id&&<><Hint>This sends this prompt’s text to the configured voice provider and may use credits. Audio is downloaded to this device’s temporary app cache for this session. It is not automatically shared or stored in your prompt library.</Hint><Action label="Generate this recording" disabled={!!generating} onPress={()=>void generateNarration(p)}/><Action secondary label="Cancel" onPress={()=>setGenerateConfirm(null)}/></>}{generated[p.id]&&matchesNarration(p,generated[p.id])&&<><Hint>Generated narration ready on this device.</Hint><Row><Chip label={previewClip===p.id?"Stop generated preview":"Preview generated recording"} onPress={()=>{setPreviewClip(v=>v===p.id?null:p.id);setClipVersion(v=>v+1);}}/><Chip label="Remove generated recording" onPress={()=>{setPreviewClip(null);setGenerated(old=>{const next={...old};delete next[p.id];return next;});resetReady();}}/></Row></>}</View>}<Action secondary disabled={!validPrompt(p)||!loaded||!rid||!uid||busy} label="Save to prompt library" onPress={()=>void persist(p)}/></>:<View style={{backgroundColor:partnerColors[p.partner].background,borderColor:partnerColors[p.partner].border,borderWidth:1,borderRadius:12,padding:12}}><Text style={{color:partnerColors[p.partner].accent}}>{partnerLabels[p.partner]} · {durationLabel(p.seconds)}</Text><Text>{p.text||"Empty prompt"}</Text></View>}</View>)}
       <Action secondary label="Add custom prompt" disabled={steps.length>=100} onPress={()=>{const p=blank();setSteps(old=>[...old,p]);setExpanded(p.id);resetReady();}}/>
       <Action secondary label={showLibrary?"Hide prompt library":"Import from prompt library"} onPress={()=>setShowLibrary(v=>!v)}/>
       <Action secondary label={refreshingLibrary?"Refreshing voices…":"Refresh saved voices"} disabled={refreshingLibrary||busy||!uid||!rid} onPress={()=>setLibraryRefresh(v=>v+1)}/>
@@ -327,7 +369,7 @@ function ScopedStudio({rid,uid,libraryOnly,onClose}:{rid:string;uid:string;libra
       <Text style={{color:gold}}>Session narrator preference</Text>
       <Row>{[{voiceId:"silent",name:"Silent"},{voiceId:"female",name:"Female"},{voiceId:"male",name:"Male"},...voices].map(v=><Chip key={v.voiceId} label={v.name} active={narratorDefault===v.voiceId} onPress={()=>setNarratorDefault(v.voiceId)}/>)}</Row>
       <Action secondary label="Apply narrator to all prompts" disabled={!steps.length} onPress={()=>{setSteps(old=>old.map(p=>({...p,narrator:narratorDefault})));resetReady();}}/>
-      <Hint>This sets voice metadata only; attached recordings play independently.</Hint>
+      <Hint>This selects narrator preferences. Prepare individual saved-voice recordings explicitly before starting. Female/Male placeholders still require a local recording; no automatic provider calls.</Hint>
       <Text style={{color:gold}}>Session performance</Text>
       <Row>{(["Eco","Adaptive","Turbo"] as const).map(mode=><Chip key={mode} label={mode} active={performanceMode===mode} onPress={()=>setPerformanceMode(mode)}/>)}</Row>
       <Hint>Controls countdown refresh frequency. The timer uses the same deadline in every mode.</Hint>
@@ -341,11 +383,11 @@ function ScopedStudio({rid,uid,libraryOnly,onClose}:{rid:string;uid:string;libra
       <Hint>50 original ambient loops: five bundled, 45 prepared offline on selection and cached. You can also import music. Narration downloads are not yet available.</Hint>
       <Row><Chip label="−" disabled={voiceVolume===0} onPress={()=>setVoiceVolume(v=>Math.max(0,v-10))}/><Text>Narrator volume {voiceVolume}%</Text><Chip label="+" disabled={voiceVolume===100} onPress={()=>setVoiceVolume(v=>Math.min(100,v+10))}/><Chip label="Lower music during voice" active={duckMusic} onPress={()=>setDuckMusic(v=>!v)}/></Row>
       <Row><Chip label="−" disabled={beepVolume===0} onPress={()=>setBeepVolume(v=>Math.max(0,v-10))}/><Text>Countdown beep volume {beepVolume}%</Text><Chip label="+" disabled={beepVolume===100} onPress={()=>setBeepVolume(v=>Math.min(100,v+10))}/></Row>
-      <Action secondary label="Open two-phone shared timer" disabled={!rid||!uid||vaultBusy} onPress={()=>{setPreview(false);setPreviewClip(null);resetReady();setSharedOpen(true);}}/>
+      <Action secondary label="Open two-phone shared timer" disabled={!rid||!uid||vaultBusy||!!generating} onPress={()=>{setPreview(false);setPreviewClip(null);resetReady();setSharedOpen(true);}}/>
       <Action secondary label={showReview?"Hide session review":"Review full session"} onPress={()=>setShowReview(v=>!v)}/>
       {showReview&&<View className="gap-2 rounded-xl border p-3" style={{borderColor:"#654054"}}><Text style={{color:gold}}>Session review · {durationLabel(total)}</Text>{steps.map((p,i)=><Text key={p.id}>{i+1}. {partnerLabels[p.partner]} · {durationLabel(p.seconds)} · {p.text||"Empty prompt"}</Text>)}<Hint>All activities are optional. Either participant may pause or end the session.</Hint></View>}
       {readiness}
-      <Action label="Begin experience" disabled={!ready||vaultBusy||preparingMusic||!steps.length||!steps.every(validPrompt)} onPress={()=>{setPreview(false);setPreviewClip(null);resetReady();beginStep(0);setPhase("active");}}/>
+      <Action label="Begin experience" disabled={!ready||vaultBusy||preparingMusic||!!generating||!steps.length||!steps.every(validPrompt)} onPress={()=>{setPreview(false);setPreviewClip(null);resetReady();beginStep(0);setPhase("active");}}/>
     </>}
     {showLibrary&&!active&&phase==="setup"&&<>
       <Text className="text-h5" style={{color:gold}}>Prompt Library · {builtInPrompts.length} built-in</Text>
