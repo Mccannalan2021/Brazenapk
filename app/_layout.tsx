@@ -37,6 +37,7 @@ import { GuiCopyProvider } from "@/lib/bm/gui-copy";
 import { GuiCopyEditorBar } from "@/components/bm/gui-copy-editor";
 import { queryClient } from "@/lib/bm/query";
 import { usePushTaps } from "@/lib/bm/push";
+import { useLogRocketTest } from "@/lib/bm/logrocket";
 import { installDiagnostics } from "@/lib/bm/diagnostics";
 import { QuoteHost } from "@/components/bm/quote";
 import { PresenceBeacon } from "@/components/bm/presence";
@@ -60,6 +61,7 @@ export {
 
 function PushHost() {
   const bm = useBM();
+  useLogRocketTest(bm.ready && bm.loaded ? bm.session?.user.id : undefined);
   usePushTaps({
     ready: bm.ready && (!bm.session || bm.loaded),
     uid: bm.session?.user.id,

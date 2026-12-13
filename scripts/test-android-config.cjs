@@ -45,8 +45,17 @@ try {
   assert.equal(dev.extra.androidRemotePushEnabled, true);
   assert.equal(dev.extra.androidRemotePushDisabled, undefined);
   assert.notEqual(dev.version, production.version, "Native Firebase changes require a separate dev runtime");
-  assert.equal(production.version, "6.0.55");
-  assert.equal(dev.version, "6.0.56");
+  assert.equal(production.version, "6.0.57");
+  assert.equal(dev.version, "6.0.58");
+  assert.equal(production.extra.logRocketTestEnabled, false);
+  assert.equal(dev.extra.logRocketTestEnabled, false);
+  assert.ok(dev.plugins.includes("@logrocket/react-native"));
+  process.env.BRAZEN_LOGROCKET_TEST = "1";
+  const qa = config("devapk");
+  assert.equal(qa.extra.logRocketTestEnabled, true);
+  assert.equal(qa.version, "6.0.59");
+  assert.equal(config().extra.logRocketTestEnabled, false);
+  delete process.env.BRAZEN_LOGROCKET_TEST;
   const firebase = JSON.parse(fs.readFileSync(path.join(path.dirname(configPath), dev.android.googleServicesFile), "utf8"));
   assert.equal(firebase.project_info.project_id, "brazen-c1bbb");
   assert.equal(firebase.client.length, 1);
@@ -58,6 +67,7 @@ try {
   process.env.BRAZEN_LEGACY_DEV_OTA = "1";
   const legacyOta = config("devapk");
   assert.equal(legacyOta.version, "6.0.55");
+  assert.equal(legacyOta.extra.logRocketTestEnabled, false);
   assert.equal(legacyOta.android.package, "brazen.scott.dev");
   assert.equal(legacyOta.android.googleServicesFile, undefined);
   assert.equal(legacyOta.extra.androidRemotePushEnabled, false);
@@ -86,5 +96,6 @@ try {
   delete process.env.BRAZEN_DEV_GOOGLE_SERVICES_FILE;
   delete process.env.BRAZEN_DEV_GOOGLE_SERVICES;
   delete process.env.BRAZEN_LEGACY_DEV_OTA;
+  delete process.env.BRAZEN_LOGROCKET_TEST;
   fs.rmSync(tempDir, { recursive: true, force: true });
 }
