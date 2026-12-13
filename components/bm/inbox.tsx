@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Pressable, View } from "react-native";
+import { Platform, Pressable, View } from "react-native";
+import {onlineManager} from "@tanstack/react-query";
+import {enqueueNotificationReads} from "~/lib/bm/offline-database";
 import { router, useLocalSearchParams } from "expo-router";
 import { ErrorBox, Heading, Hint, Text, formatWhen, useAction, plural } from "./ui";
 import LucideIcon from "~/lib/icons/LucideIcon";
@@ -50,7 +52,14 @@ export function InboxScreen() {
   const [optimistic,setOptimistic] = useState<{scope:string; ids:ReadonlySet<string>}>({scope,ids:new Set()});
   const inFlight = useRef(new Set<string>());
   const pending = useMemo(()=>optimistic.scope===scope ? optimistic.ids : new Set<string>(),[optimistic,scope]);
+  async function queueSeen(ids:string[]){
+    const uid=bm.session?.user.id,rid=bm.relationship?.relationship_id;
+    if(Platform.OS==="web"||!uid||!rid)throw Error("Reconnect before marking notifications as seen.");
+    await enqueueNotificationReads(uid,rid,ids);
+    a.setMessage("Queued to mark seen after reconnecting.");
+  }
   async function markOne(n:Notice) {
+    if(!onlineManager.isOnline()){await queueSeen([n.id]);return;}
     const key=JSON.stringify([scope,n.id]);
     if(inFlight.current.has(key))return;
     inFlight.current.add(key);
@@ -144,7 +153,7 @@ export function InboxScreen() {
                 disabled={a.busy}
                 onPress={() =>
                   void a.run(async () => {
-                    try { await markSeen(unread); }
+                    try { if(!onlineManager.isOnline())await queueSeen(unread.map(n=>n.id));else await markSeen(unread); }
                     finally { await seen(); }
                   })
                 }
@@ -183,7 +192,7 @@ export function InboxScreen() {
               onPress={() => {
                 // Opening an item counts as seeing it.
                 if (!item.read_at)
-                  void markOne(item).catch(() => undefined);
+                  void markOne(item).catch(e => a.setMessage(e instanceof Error?e.message:"Could not mark this notification as seen."));
                 router.push(routeFor(item, verdict === "pending"));
               }}
               className="flex-row items-start gap-3 rounded-xl active:opacity-80 web:focus-visible:outline-none web:focus-visible:ring-2 web:focus-visible:ring-ring"

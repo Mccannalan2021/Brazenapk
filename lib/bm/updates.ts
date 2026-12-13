@@ -11,6 +11,7 @@ export const UPDATES: Update[] = [
     date: "2026-12-13",
     items: [
       "Shared audio seeks to the timer before starting, stops expired recordings, and stays paused until a reconnect confirms the timer is safe to resume.",
+      "When the connection is unavailable, inbox read acknowledgements can be queued and synchronized after reconnecting on supported devices.",
       "Search completed and archived tasks, penance and rewards by title or feedback. Existing restore controls and linked item views stay intact.",
       "Synchronization Centre now searches and browses every saved offline summary, not just the first 40, and can save Penance summaries when that screen is loaded.",
       "A failed full refresh now retries the complete data check, web reconnects trigger recovery, and oversized alert photos are rejected before loading when their size is known.",
