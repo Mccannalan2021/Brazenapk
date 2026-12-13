@@ -1,7 +1,12 @@
 import React, { useEffect, useRef, useState } from "react";
-import { AppState, Modal, Platform, Pressable, Text, View } from "react-native";
+import { AppState, Modal, Platform, Pressable, ScrollView, Text, View } from "react-native";
 import { supabase } from "./client";
 import { appInFront } from "./poll";
+import { UPDATES } from "./updates";
+const newestFirst = [...UPDATES].sort((a, b) => b.date.localeCompare(a.date));
+const newestDate = Date.parse(newestFirst[0]?.date ?? "");
+const recentUpdates = newestFirst.filter(entry => Date.parse(entry.date) >= newestDate - 6 * 86400000);
+const updateCount = recentUpdates.reduce((count, entry) => count + entry.items.length, 0);
 
 type Gate = { uid: string; status: "checking" | "active" | "waking"; until: number };
 const initial = (uid: string): Gate => ({ uid, status: "checking", until: 0 });
@@ -100,18 +105,32 @@ export function AccountDormancyScreen({ visible, until, urgentAccess }: {
   const seconds = Math.min(300, Math.max(0, Math.ceil((until - now) / 1000)));
   const clock = String(Math.floor(seconds / 60)).padStart(2, "0") + ":" + String(seconds % 60).padStart(2, "0");
   return <Modal visible={visible} animationType="fade" presentationStyle="fullScreen" onRequestClose={() => {}}>
-    <View className="flex-1 bg-background justify-center px-8 gap-6">
+    <View className="flex-1 bg-background px-5 pt-12 pb-4 gap-3">
       <Text className="text-center text-muted-foreground text-sm tracking-widest">BRAZENMALICE</Text>
       <Text accessibilityRole="header" className="text-center text-foreground text-3xl font-semibold">Account paused</Text>
       <Text className="text-center text-muted-foreground text-base">Your account was inactive for 24 hours, so routine synchronization was paused to reduce database workload. Your data is safe.</Text>
-      <View className="rounded-2xl border border-border bg-card p-6 gap-4">
+      <View className="rounded-2xl border border-border bg-card p-4 gap-2">
         <Text className="text-center text-muted-foreground">Reactivating your account</Text>
-        <Text accessibilityLabel={seconds + " seconds remaining"} className="text-center text-foreground text-6xl font-semibold" style={{fontVariant:["tabular-nums"]}}>{clock}</Text>
+        <Text accessibilityLabel={seconds + " seconds remaining"} className="text-center text-foreground text-5xl font-semibold" style={{fontVariant:["tabular-nums"]}}>{clock}</Text>
         <View className="h-2 rounded-full bg-muted overflow-hidden">
           <View className="h-2 bg-primary rounded-full" style={{width: ((300 - seconds) / 3) + "%" as `${number}%`}} />
         </View>
         <Text className="text-center text-muted-foreground">{seconds ? "You can close the app. Your countdown will continue." : "Confirming reactivation with the server…"}</Text>
       </View>
+      <View className="flex-row items-center justify-between">
+        <Text accessibilityRole="header" className="text-foreground text-xl font-semibold">What's new</Text>
+        <Text className="text-muted-foreground text-xs">{updateCount} recent updates</Text>
+      </View>
+      <Text className="text-muted-foreground text-sm">Catch up while your account wakes up. Some changes require a compatible APK or backend release.</Text>
+      <ScrollView className="flex-1" contentContainerStyle={{ paddingBottom: 12 }}>
+        {recentUpdates.map(entry => <View key={entry.date} className="gap-2 mb-4">
+          <Text accessibilityRole="header" className="text-primary font-semibold">{entry.date}</Text>
+          {entry.items.map((item, index) => <View key={entry.date + ":" + index} className="flex-row gap-3 rounded-xl bg-card border border-border p-3">
+            <Text className="text-primary">•</Text>
+            <Text className="flex-1 text-foreground text-sm">{item}</Text>
+          </View>)}
+        </View>)}
+      </ScrollView>
       <Pressable accessibilityRole="button" onPress={urgentAccess} className="p-4">
         <Text className="text-center text-primary underline">Continue for urgent access</Text>
       </Pressable>
