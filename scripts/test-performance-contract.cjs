@@ -115,6 +115,17 @@ const { loadRecords, recordNotes, markDirty } = exportsObject;
   assert.equal(bounded.windowCount,120);
   assert.equal(bounded.count,152);
   assert.equal(bounded.p95Ms,143);
+  assert.equal(perf.performanceTargetMs("interaction:next-js-frame"),50);
+  assert.equal(perf.performanceTargetMs("network-detail:tasks-batch"),300);
+  assert.equal(perf.performanceTargetMs("network-detail:private"),null);
+  const metric = (name,p95Ms) => ({metric:name,count:8,windowCount:8,averageMs:10,maxMs:p95Ms,p95Ms});
+  const ranked = perf.rankPerformance([
+    metric("data:tasks",10000), metric("network:rpc",300),
+    metric("interaction:next-js-frame",150), metric("network-detail:tasks-batch",600),
+  ]);
+  assert.equal(ranked.map(x=>x.metric).join(","),"interaction:next-js-frame,network-detail:tasks-batch,data:tasks,network:rpc");
+  assert.equal(ranked.filter(x=>x.aboveTarget).length,2);
+  assert.equal(ranked.find(x=>x.metric==="network:rpc").aboveTarget,false);
   const reportExports={};
   vm.runInNewContext(ts.transpileModule(fs.readFileSync("lib/bm/troubleshooting-report.ts","utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{exports:reportExports});
   const report=reportExports.makeTroubleshootingReport({at:"now",appVersion:"1",build:"1",platform:"android",device:"test",os:"test",viewport:{},network:{online:true},recent:[{kind:"error",message:"PRIVATE"},{kind:"request",path:"PRIVATE",status:500,count:2}],routes:[{path:"PRIVATE"}],performance:[]},{runtime:null,channel:null,updateId:null,embedded:true,development:false},{total:1,fetching:0,invalidated:0},null);
