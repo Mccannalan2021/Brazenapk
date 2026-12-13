@@ -18,7 +18,7 @@ Deno.serve(async (req) => {
   if (!url || !anon || !service || !key)
     return Response.json({ error: "Voice Labs is not configured on the server." }, { status: 503, headers: cors });
 
-  const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer\\s+/i, "");
+  const token = (req.headers.get("Authorization") ?? "").match(/^Bearer\s+(\S+)$/i)?.[1] ?? "";
   if (!token) return Response.json({ error: "Sign in required." }, { status: 401, headers: cors });
 
   const caller = createClient(url, anon, { global: { headers: { Authorization: `Bearer ${token}` } } });
@@ -37,7 +37,7 @@ Deno.serve(async (req) => {
   const { data: member } = await admin.from("bm_members").select("user_id")
     .eq("relationship_id", rid).eq("user_id", user.id).maybeSingle();
   const { data: relationship } = await admin.from("bm_relationships").select("closed_at").eq("id", rid).maybeSingle();
-  if (!member || relationship?.closed_at)
+  if (!member || !relationship || relationship.closed_at !== null)
     return Response.json({ error: "An active partner connection is required." }, { status: 403, headers: cors });
 
   const { data: preferences, error: preferencesError } = await admin.from("bm_couple_preferences")
