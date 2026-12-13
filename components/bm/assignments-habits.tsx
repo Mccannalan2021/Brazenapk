@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Pressable, View } from "react-native";
 import { router } from "expo-router";
 import { randomUUID } from "expo-crypto";
@@ -37,7 +37,7 @@ import { DIFFICULTIES } from "~/lib/bm/house";
 import { SUBMISSION_TEXT_MAX, saveSubmission } from "~/lib/bm/submissions";
 import { R, to } from "~/lib/bm/routes";
 import { deadlineOf, isDemand, isOverdue, reportDemand, tierLabel } from "~/lib/bm/demands";
-import { penanceState } from "~/lib/bm/submissions";
+import { indexPenanceStates } from "~/lib/bm/submissions";
 import {
   DemandVerdict,
   PenanceUnder,
@@ -136,17 +136,18 @@ export function HabitsScreen({ variant = "demand" }: { variant?: "demand" | "tas
   const many = task ? "Tasks" : list.many;
   // Demands with their penance, petitions and her safeword pause (contract B3).
   const d = useData("tasks", "flow", "petitions", "penance", "records");
-  const wifeId = bm.relationship?.members.find((m) => m.role === "wife")?.user_id;
   const paused = !!d.flow?.paused;
-  const ids = useCoupleIds();
+  const { wifeId, husbandId } = useCoupleIds();
+  const lookup = useMemo(() => indexPenanceStates(d.notes, wifeId, husbandId), [d.notes, wifeId, husbandId]);
+  const servedIds = useMemo(() => new Set(d.completions.map(c => c.punishment_id)), [d.completions]);
   // README decision 19: penances that aren't attached to a demand (set the old way) are
   // "Standing penance" here, each opening its card with the existing pay → verdict flow and Dock.
   const STANDING_LABEL: Record<string, string> = { open: "To serve", awaiting: "Awaiting his word", revise: "Sent back" };
   const standing = d.punishments
-    .filter((p) => p.active && !p.source_occurrence && !removed.has(p.id) && p.assigned_to === wifeId)
+    .filter((p) => p.active && !p.source_occurrence && !removed.has(p.id) && !!wifeId && p.assigned_to === wifeId)
     .map((p) => ({
       p,
-      state: penanceState(d.notes, p.id, d.completions.some((c) => c.punishment_id === p.id), ids).state,
+      state: lookup(p.id, servedIds.has(p.id)).state,
     }))
     .filter((x) => x.state !== "accepted");
   const [ask, setAsk] = useState<PetitionTarget | null>(null);
@@ -381,8 +382,8 @@ export function HabitsScreen({ variant = "demand" }: { variant?: "demand" | "tas
     const state = o?.state ?? "open";
     const petition = o ? petitionFor(o.id) : undefined;
     const pun = o?.penance_id ? d.punishments.find((p) => p.id === o.penance_id) : undefined;
-    const served = !!pun && d.completions.some((c) => c.punishment_id === pun.id);
-    const pstate = pun ? penanceState(d.notes, pun.id, served, ids).state : null;
+    const served = !!pun && servedIds.has(pun.id);
+    const pstate = pun ? lookup(pun.id, served).state : null;
     const mercy = pun ? petitionFor(pun.id) : undefined;
     const open = state === "open" && r.active && r.status !== "Upcoming";
     return (

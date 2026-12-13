@@ -5,7 +5,7 @@ import { router } from "expo-router";
 import { useBM } from "~/lib/bm/provider";
 import { useData } from "~/lib/bm/data";
 import { isOverdue } from "~/lib/bm/demands";
-import { penanceState } from "~/lib/bm/submissions";
+import { indexPenanceStates } from "~/lib/bm/submissions";
 import { isOpenClaim } from "~/lib/bm/reward-claims";
 import { R, to } from "~/lib/bm/routes";
 import { husbandTitle, wifeTitle } from "~/lib/bm/titles";
@@ -36,6 +36,8 @@ export function AccountabilityScreen() {
   if (period === "7 days") day.setDate(day.getDate() - 6);
   if (period === "30 days") day.setDate(day.getDate() - 29);
   const start = period === "All time" ? 0 : day.getTime();
+  const lookup = useMemo(() => role === "Wife" ? indexPenanceStates(d.notes, wifeId, husbandId) : null,
+    [role, d.notes, wifeId, husbandId]);
   const result = useMemo(() => {
     const counts: Record<Bucket, number> = { completed: 0, review: 0, skipped: 0, notCompleted: 0, penance: 0, returned: 0, overdue: 0, open: 0 };
     const habits = new Map(d.habits.map(h => [h.id, h]));
@@ -61,7 +63,7 @@ export function AccountabilityScreen() {
     const p = { accepted: 0, awaiting: 0, revise: 0, open: 0, inactive: 0 };
     for (const row of penances) {
       // Existing penance review contract is wife-assigned only. Do not invent husband verdicts.
-      const state = role === "Wife" ? penanceState(d.notes, row.id, completed.has(row.id), { wifeId, husbandId }).state : (completed.has(row.id) ? "awaiting" : "open");
+      const state = lookup ? lookup(row.id, completed.has(row.id)).state : (completed.has(row.id) ? "awaiting" : "open");
       if (state === "accepted") p.accepted++;
       else if (!row.active || row.cleared_at) p.inactive++;
       else p[state]++;
@@ -70,7 +72,7 @@ export function AccountabilityScreen() {
     const entries = uid ? d.ledger.filter(l => l.user_id === uid && inPeriod(l.created_at, start, now)) : [];
     const petitions = uid ? d.petitions.filter(p => p.author_id === uid && inPeriod(p.created_at, start, now)) : [];
     return { counts, p, fulfilled: claims.filter(c => c.status === "fulfilled").length, pending: claims.filter(isOpenClaim).length, declined: claims.filter(c => c.status === "declined").length, added: entries.reduce((n,l) => n + Math.max(0,l.amount), 0), removed: entries.reduce((n,l) => n + Math.max(0,-l.amount), 0), asks: petitions.filter(p => p.status === "pending").length, total: Object.values(counts).reduce((a,b) => a+b,0) };
-  }, [d.habits, d.occurrences, d.flow, d.punishments, d.completions, d.notes, d.claims, d.ledger, d.petitions, uid, wifeId, husbandId, role, start, now]);
+  }, [d.habits, d.occurrences, d.flow, d.punishments, d.completions, lookup, d.claims, d.ledger, d.petitions, uid, role, start, now]);
   const { counts, p, total } = result;
   const eligible = total - counts.skipped;
   const percentage = eligible ? Math.round(100 * counts.completed / eligible) : null;

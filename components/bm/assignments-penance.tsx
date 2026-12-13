@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, View } from "react-native";
 import { randomUUID } from "expo-crypto";
 import {
@@ -47,6 +47,7 @@ import {
   FEEDBACK_MAX,
   SUBMISSION_TEXT_MAX,
   penanceState,
+  indexPenanceStates,
   savePenanceReview,
   savePenanceSubmission,
   trustedPhoto,
@@ -486,15 +487,21 @@ export function PenanceScreen() {
   const { bm, house, removed, a, husband, his, status, many } = list;
   // She can beg mercy once per penance; he decides here (contract B3).
   const d = useData("penance", "records", "petitions");
-  const ids = useCoupleIds();
+  const { wifeId, husbandId } = useCoupleIds();
+  const lookup = useMemo(() => indexPenanceStates(d.notes, wifeId, husbandId), [d.notes, wifeId, husbandId]);
+  const completionById = useMemo(() => {
+    const byId = new Map<string, (typeof d.completions)[number]>();
+    for (const c of d.completions) if (!byId.has(c.punishment_id)) byId.set(c.punishment_id, c);
+    return byId;
+  }, [d.completions]);
   const [sheet, setSheet] = useState<{ id: string; mode: "pay" | "more" } | null>(null);
   const [mercyFor, setMercyFor] = useState<{ id: string; title: string } | null>(null);
   const mercyOf = (id: string) => d.petitions.find((p) => p.kind === "mercy" && p.punishment_id === id);
   let rows: Row[] = d.punishments
     .filter((p) => !removed.has(p.id))
     .map((p) => {
-      const c = d.completions.find((c) => c.punishment_id === p.id);
-      const ps = penanceState(d.notes, p.id, !!c, ids);
+      const c = completionById.get(p.id);
+      const ps = lookup(p.id, !!c);
       return {
         ...p,
         due: p.due_at,
@@ -509,7 +516,7 @@ export function PenanceScreen() {
         proofPath: c?.proof_path,
         proofType: c?.proof_type,
         penance: ps.state,
-        penanceFeedback: ps.review?.data.feedback,
+        penanceFeedback: ps.feedback,
       };
     });
   if (!husband) rows = rows.filter((r) => r.assigned_to === bm.session?.user.id);
