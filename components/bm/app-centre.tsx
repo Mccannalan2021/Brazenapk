@@ -17,6 +17,7 @@ import { recentPerformance, rankPerformance, type PerformanceSample } from "~/li
 import { saveJsonFile } from "~/lib/bm/json-file";
 import { probeJsFrames, type FrameProbe } from "~/lib/bm/frame-probe";
 import { makeTroubleshootingReport } from "~/lib/bm/troubleshooting-report";
+import {PerformanceComparisonPanel} from "./performance-comparison";
 import { Action, Card, Choice, ErrorBox, Field, Heading, Hint, Loading, MenuGroup, NavigationRow, Page, Section, Text, useAction } from "./ui";
 const sections = ["Activity","Search","Health"];
 export function AppCentre() {
@@ -129,6 +130,7 @@ function Health(){
     {info&&<><Hint>Measured at {info.at}</Hint><Text>Network: {info.online===null?"Unknown":info.online?"Connected":"Offline"}</Text><Text>Recent diagnostic entries: {info.recent} ({info.failed} request failures)</Text><Text>Scoped cached queries: {info.queries} · {info.fetching} fetching · {info.stale} invalidated</Text></>}
     </Card>},
     {id:"frames",title:"JS responsiveness",fixed:true,content:<Card><Text className="text-h5">JS responsiveness</Text><Hint>Two-second foreground callback probe, not native FPS or physical tap latency. Run after reproducing lag.</Hint><Action secondary label={testing?"Measuring…":"Run frame responsiveness test"} disabled={testing||a.busy} onPress={()=>void testFrames()}/>{frame&&<><Text>{frame.averageMs} ms average · {frame.p95Ms} ms p95 · {frame.maxMs} ms max</Text><Hint>{frame.count} intervals over {frame.elapsedMs} ms · {frame.over50Ms} above 50 ms</Hint></>}</Card>},
+    {id:"comparison",title:"Compare performance reports",content:<PerformanceComparisonPanel/>},
     {id:"timings",title:"Measured performance",content:info?<Card><Text className="text-h5">Measured performance</Text><Hint>Observed JavaScript/request durations, not native frame-rate or physical tap latency. Investigation thresholds are guides, not guarantees.</Hint>{!ranked.length&&<Hint>No timings captured yet.</Hint>}{!!ranked.length&&<Text>{ranked.filter(row=>row.aboveTarget).length} metrics above their recent p95 investigation target</Text>}{ranked.slice(0,16).map(row=><View key={row.metric} className="gap-1"><Text className="text-caption">{row.metric}</Text><Text>{row.averageMs} ms average · {row.p95Ms} ms recent p95 · {row.maxMs} ms max · {row.count} samples</Text>{row.targetMs!==null&&<Hint>{row.aboveTarget?"Investigate":"Within target"} · {row.targetMs} ms target · {row.windowCount} recent samples{row.windowCount<5?" (limited sample)":""}</Hint>}</View>)}</Card>:null}
     ]}/>
   </>;
