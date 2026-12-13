@@ -32,6 +32,7 @@ export function SharedTimer({rid,uid,durations,beepWindows,beepVolume,sharedStep
  const queued=useRef(false);
  const queuedCommand=useRef<SharedAction|null>(null);
  const foreground=useRef(true);
+ const reconnectRequested=useRef(false);
  const install=useCallback((row:SharedTimerRow|null,latency=0)=>{
   if(!alive.current)return;
   const old=latest.current.row;
@@ -52,7 +53,7 @@ export function SharedTimer({rid,uid,durations,beepWindows,beepVolume,sharedStep
     const row=action==="create"&&shareContent?await createSharedTimeline(rid,sharedSteps,trackId,payload.audio):await sharedCommand(rid,action,action==="read"||action==="create"?undefined:latest.current.row?.session_id,action==="create"?durations:undefined);
     install(row,Date.now()-sent);
     if(alive.current&&action==="create")setMatched(payload.files);
-    if(alive.current){setConnected(true);setError("");}
+    if(alive.current){setConnected(true);setError("");if(action==="read"&&reconnectRequested.current){reconnectRequested.current=false;if(foreground.current&&row?.state!=="running"&&latest.current.row?.state!=="running")setHold(false);}}
   }catch(e){if(alive.current){setConnected(false);setError(e instanceof Error?e.message:"Shared timer could not be reached.");if(action==="stop"||action==="pause")setHold(true);}}
   finally{
    pending.current=false;
@@ -60,7 +61,7 @@ export function SharedTimer({rid,uid,durations,beepWindows,beepVolume,sharedStep
   }
  },[rid,uid,durations,install,shareContent,sharedSteps,trackId,shareRecordings,localMusic,localNarration]);
  const leaveSafely=useCallback(()=>{
-   foreground.current=false;queuedCommand.current=null;setHold(true);
+   foreground.current=false;queuedCommand.current=null;reconnectRequested.current=false;setHold(true);
    const r=latest.current.row;if(!r||r.state==="ended")return;
    const action=r.state==="running"?"pause":"unready";
    // Send immediately, even if a read is outstanding. The database serializes commands.
@@ -116,7 +117,7 @@ export function SharedTimer({rid,uid,durations,beepWindows,beepVolume,sharedStep
      <Hint>Host uses matching timeline beep settings by default. Each phone can override its own current step.</Hint>
      <Text>Step {row.step_index} of {row.durations.length} · {row.state}</Text>
      <Text className="text-h1" style={{color:"#e8bd91",textAlign:"center"}}>{fresh&&!hold?durationLabel(remain):"—"}</Text>
-     {(hold||!fresh)&&<><Hint>This device is paused locally. If disconnected, the other phone might not yet have received the pause.</Hint><Action secondary label="Reconnect / view shared state" disabled={busy} onPress={()=>{setHold(false);void run("read");}}/></>}
+     {(hold||!fresh)&&<><Hint>This device is paused locally. Reconnect to confirm the latest state. If the shared timer is still running, pause it before continuing.</Hint><Action secondary label="Reconnect / view shared state" disabled={busy} onPress={()=>{reconnectRequested.current=true;void run("read");}}/>{hold&&fresh&&row.state==="running"&&<Action secondary label="Pause shared timer before resuming" disabled={busy} onPress={()=>{reconnectRequested.current=false;void run("pause");}}/>}</>}
      {!hold&&fresh&&(row.state==="waiting"||row.state==="paused")&&remain>0&&<>
        <Text>Your readiness: {mine?"Ready":"Not ready"} · Partner: {partner?"Ready":"Not ready"}</Text>
        <Action secondary label={mine?"Withdraw my readiness":"I am ready"} disabled={busy||matching||(!mine&&!mediaReady)} onPress={()=>void run(mine?"unready":"ready")}/>
@@ -125,7 +126,7 @@ export function SharedTimer({rid,uid,durations,beepWindows,beepVolume,sharedStep
      {!hold&&fresh&&row.state==="running"&&<Action secondary label="Pause both timers" disabled={busy} onPress={()=>{setHold(true);void run("pause");}}/>}
      {!hold&&fresh&&((row.state==="running"&&remain===0)||(row.state==="paused"&&remain===0))&&<Action label="Finish step / prepare next" disabled={busy} onPress={()=>void run("advance")}/>}
      {!hold&&fresh&&(row.state==="running"||row.state==="paused")&&remain>0&&<Action secondary label="Skip step (new readiness required)" disabled={busy} onPress={()=>void run("skip")}/>}
-     <Action danger label="Stop shared timer" onPress={()=>{setHold(true);void run("stop");}}/>
+     <Action danger label="Stop shared timer" onPress={()=>{reconnectRequested.current=false;setHold(true);void run("stop");}}/>
    </>}
    {row?.state==="ended"&&<Hint>Shared timer ended. Start a new one only when both participants choose to.</Hint>}
    <Action secondary label="Refresh shared state" disabled={busy} onPress={()=>void run("read")}/>

@@ -208,3 +208,13 @@ assert.equal(archive.archiveMatches("  BLUE  star ","Blue",null,"Star feedback")
 assert.equal(archive.archiveMatches("missing","Blue",undefined),false);
 assert.equal(archive.archiveMatches(" ",null),true);
 console.log("Archive search contracts passed.");
+
+const playback={};
+vm.runInNewContext(ts.transpileModule(fs.readFileSync("lib/bm/shared-playback-target.ts","utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{exports:playback});
+assert.equal(playback.sharedPlaybackTarget(25,10,true),5);
+assert.equal(playback.sharedPlaybackTarget(10,10,false),null);
+assert.equal(playback.sharedPlaybackTarget(3,0,true),null);
+assert.equal(playback.sharedPlaybackTarget(-1,10,true),null);
+assert.ok(playback.sharedPlaybackDrift(9.9,.1,10,true)<.21);
+assert.equal(playback.sharedPlaybackDrift(1,5,10,false),4);
+console.log("Shared audio seek, expiry and drift checks passed.");
