@@ -59,3 +59,16 @@ for(const name of ["create-voice-profile","delete-voice-profile","design-charact
  if(name!=="delete-voice-profile")assert.match(text,/!relationship\s*\|\|\s*relationship\.closed_at\s*!==\s*null/);
 }
 console.log("Voice endpoint bearer and active relationship guards verified.");
+
+const narration={};
+vm.runInNewContext(ts.transpileModule(fs.readFileSync("lib/bm/narration-contract.ts","utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{exports:narration,URL});
+const voicePrompt={text:"A neutral reading line",narrator:"voice-1"};
+assert.equal(narration.matchesNarration(voicePrompt,{text:voicePrompt.text,voiceId:"voice-1"}),true);
+assert.equal(narration.matchesNarration({...voicePrompt,text:"Changed"},{text:voicePrompt.text,voiceId:"voice-1"}),false);
+assert.equal(narration.matchesNarration({...voicePrompt,narrator:"voice-2"},{text:voicePrompt.text,voiceId:"voice-1"}),false);
+const origin="https://example.supabase.co",path="/storage/v1/object/sign/bm-voice-greetings/rid/uid/saved-preview-123.mp3?token=example";
+assert.equal(narration.validNarrationUrl(origin+path,origin,"rid","uid"),true);
+assert.equal(narration.validNarrationUrl("https://wrong.example"+path,origin,"rid","uid"),false);
+assert.equal(narration.validNarrationUrl(origin+path,origin,"other","uid"),false);
+assert.equal(narration.validNarrationUrl(origin+path.replace("?token=example",""),origin,"rid","uid"),false);
+console.log("Narration clip matching and signed origin constraints passed.");
