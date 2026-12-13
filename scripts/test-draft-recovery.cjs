@@ -46,3 +46,9 @@ assert.match(recordDraftSource,/readOfflineDatabase/);
 assert.match(recordDraftSource,/saveRecordDraft/);
 assert.match(fs.readFileSync("components/bm/editor-note.tsx","utf8"),/RecordDraftControls kind="note"/);
 assert.match(fs.readFileSync("components/bm/editor-habit.tsx","utf8"),/id&&item&&task&&allowed&&baseline.current/);
+
+const draftRestore=fs.readFileSync("components/bm/text-draft.tsx","utf8");
+assert.match(draftRestore,/if\(!alive.current\)return/);
+assert.match(draftRestore,/form.current.title.trim\(\)\|\|form.current.detail.trim\(\)/);
+assert.match(fs.readFileSync("components/bm/record-draft-controls.tsx","utf8"),/JSON.stringify\(\[uid,rid,props.kind,props.recordId,props.baseline\]\)/);
+assert.match(fs.readFileSync("lib/bm/records.ts","utf8"),/\.order\("day"\)\s*\.order\("reminder_id"\)/);
