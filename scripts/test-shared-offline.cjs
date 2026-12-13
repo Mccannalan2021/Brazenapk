@@ -51,6 +51,7 @@ async function testInterruptedSync() {
   const adapters = {
     ...nativeStorage(),
     "@tanstack/react-query": { onlineManager: { isOnline: () => true } },
+    "./query": {invalidateCoalesced:async predicate=>{assert.equal(predicate({queryKey:["bm","alice","pair","unread"]}),true);assert.equal(predicate({queryKey:["bm","bob","pair","unread"]}),false);}},
     "./client": { supabase: {
       auth: { getUser: () => ({ data: { user: { id: account } } }) },
       rpc: (name,args) => {if(name==="bm_mark_notification_read"){acknowledgements.push(args.notification_id);return {data:null};}return { data: { relationship_id: relationship } };},
@@ -83,6 +84,13 @@ async function testInterruptedSync() {
   assert.deepEqual(calls, ["first", "second", "second", "third"]);
   assert.equal((await api.readOfflineDatabase(...scope)).queue.length, 0);
   const notification="12345678-1234-1234-1234-123456789abc";
+  const kept=await api.saveRecordDraft(...scope,{kind:"note",recordId:notification,baseline:"2026-12-13T00:00:00Z",title:"Example",detail:"Local only"});
+  assert.equal((await api.readOfflineDatabase(...scope)).drafts[0].detail,"Local only");
+  await assert.rejects(api.saveRecordDraft(...scope,{...kept,recordId:"invalid"}),/Invalid/);
+  await api.discardRecordDraft(...scope,"note",notification,kept.savedAt-1);
+  assert.equal((await api.readOfflineDatabase(...scope)).drafts.length,1);
+  await api.discardRecordDraft(...scope,"note",notification,kept.savedAt);
+  assert.equal((await api.readOfflineDatabase(...scope)).drafts.length,0);
   await api.enqueueNotificationReads(...scope,[notification,notification]);
   await api.enqueueNotificationReads(...scope,[notification]);
   assert.equal((await api.readOfflineDatabase(...scope)).queue.length,1);

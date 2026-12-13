@@ -39,3 +39,10 @@ const noteCompose=fs.readFileSync("components/bm/editor-note.tsx","utf8");
 assert.match(noteCompose,/if\(!d.ready\|\|!onlineManager.isOnline\(\)\)throw/);
 assert.match(noteCompose,/saveDisabled=\{!d.ready\}/);
 assert.match(noteCompose,/TextDraftControls kind="note"/);
+
+const recordDraftSource=fs.readFileSync("components/bm/record-draft-controls.tsx","utf8");
+assert.match(recordDraftSource,/draft.baseline!==baseline/);
+assert.match(recordDraftSource,/readOfflineDatabase/);
+assert.match(recordDraftSource,/saveRecordDraft/);
+assert.match(fs.readFileSync("components/bm/editor-note.tsx","utf8"),/RecordDraftControls kind="note"/);
+assert.match(fs.readFileSync("components/bm/editor-habit.tsx","utf8"),/id&&item&&task&&allowed&&baseline.current/);
