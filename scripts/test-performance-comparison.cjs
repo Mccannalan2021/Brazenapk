@@ -1,0 +1,16 @@
+const assert=require("node:assert/strict");
+const {compare}=require("./compare-performance.cjs");
+const report=(rows)=>({schemaVersion:2,device:{platform:"android",model:"synthetic",os:"test"},app:{runtime:"test"},metrics:rows});
+const row=(metric,p95Ms,windowCount=8)=>({metric,p95Ms,windowCount});
+const a=report([row("network:rpc",100),row("interaction:action",100),row("watchdog:js-delay",10,1),row("private URL",1)]);
+const b=report([row("network:rpc",130),row("interaction:action",75),row("watchdog:js-delay",90,1),row("network:auth",40)]);
+const c=compare(a,b);
+assert.equal(c.rows.find(x=>x.metric==="network:rpc").status,"investigate regression");
+assert.equal(c.rows.find(x=>x.metric==="interaction:action").status,"improvement");
+assert.equal(c.rows.find(x=>x.metric==="watchdog:js-delay").status,"insufficient samples");
+assert.equal(c.rows.find(x=>x.metric==="network:auth").status,"unmatched");
+assert.ok(!JSON.stringify(c).includes("private URL"));
+assert.throws(()=>compare(report([row("network:rpc",NaN)]),b));
+assert.throws(()=>compare(report([row("network:rpc",1),row("network:rpc",2)]),b));
+assert.equal(compare(report([row("network:rpc",100)]),report([row("network:rpc",119)])).rows[0].status,"within comparison tolerance");
+console.log("Local performance report comparison contracts passed.");

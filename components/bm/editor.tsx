@@ -32,6 +32,8 @@ function ScopedEditor() {
     ? (params.kind as EditorKind)
     : "habit";
   const d = useData(KIND_SET[kind], "records");
+  // New notes need no existing row to compose. The private gate still requires a verified relationship.
+  if (kind === "note" && !params.id) return <NoteEditor key="new"/>;
   if (!d.ready)
     return (
       <Page>
