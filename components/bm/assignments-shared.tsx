@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { FlatList, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router, useLocalSearchParams } from "expo-router";
@@ -7,6 +7,7 @@ import {
   Card,
   Choice,
   ErrorBox,
+  Field,
   BackBar,
   Glow,
   Heading,
@@ -33,6 +34,7 @@ import { R } from "~/lib/bm/routes";
 import { useItemParam } from "~/lib/bm/approvals";
 import LucideIcon from "~/lib/icons/LucideIcon";
 import { DeadlineMeta } from "./countdown";
+import {archiveMatches} from "~/lib/bm/archive-search";
 
 export type AssignmentKind = "habit" | "reward" | "punishment";
 
@@ -420,12 +422,17 @@ export function AssignmentListScreen({
 }) {
   const { bm, a, pull, husband, his, filter, setFilter, kind, many, one } = list;
   const ready = status.ready;
+  const canSearch=filter==="Inactive"||filter==="Completed"||filter==="Claimed";
+  const searchScope=JSON.stringify([bm.session?.user.id,list.rid,kind,filter]);
+  const [search,setSearch]=useState({scope:"",value:""});
+  const term=canSearch&&!focus&&search.scope===searchScope?search.value:"";
+  const visibleRows=useMemo(()=>term.trim()?rows.filter(r=>archiveMatches(term,r.title,r.description,r.feedback,r.penanceFeedback)):rows,[rows,term]);
   return (
     <SafeAreaView edges={["top", "left", "right"]} className="flex-1 bg-background">
       <Glow />
       <BackBar />
       <FlatList
-        data={ready ? rows : []}
+        data={ready ? visibleRows : []}
         keyExtractor={(r) => r.id}
         showsVerticalScrollIndicator={false}
         contentContainerClassName="px-5 pt-6 pb-12 gap-4 w-full max-w-2xl self-center"
@@ -461,6 +468,7 @@ export function AssignmentListScreen({
                         : v
                   }
                 />
+                {canSearch&&<Field label="Search archive" value={term} onChange={value=>setSearch({scope:searchScope,value})} placeholder="Title, details or feedback" maxLength={100}/>}
               </>
             )}
             {ready && <ErrorBox message={status.error || bm.error || a.error} />}
@@ -473,14 +481,14 @@ export function AssignmentListScreen({
           ) : (
           <Card>
             <Text className="text-h3">
-              {filter === "Inactive"
+              {term.trim() ? "No matching entries." : filter === "Inactive"
                 ? "Nothing archived."
                 : filter !== "All"
                   ? "Nothing here."
                   : emptyTitle}
             </Text>
             <Hint>
-              {filter === "Inactive"
+              {term.trim() ? "Try another search." : filter === "Inactive"
                 ? "Archive something to tuck it away here. Deleted items don’t come back."
                 : filter !== "All"
                   ? "Try another filter."
