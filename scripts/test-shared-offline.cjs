@@ -210,3 +210,10 @@ assert.equal(browser.offlineBrowsePage(savedRows,"",NaN).page,0);
 assert.equal(browser.offlineBrowsePage(savedRows,"", -1).page,0);
 assert.match(vault,/\["penance","punishments","Penance"\]/);
 console.log("Offline browsing, bounded pagination and search checks passed.");
+
+const archive={};
+vm.runInNewContext(ts.transpileModule(fs.readFileSync("lib/bm/archive-search.ts","utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{exports:archive});
+assert.equal(archive.archiveMatches("  BLUE  star ","Blue",null,"Star feedback"),true);
+assert.equal(archive.archiveMatches("missing","Blue",undefined),false);
+assert.equal(archive.archiveMatches(" ",null),true);
+console.log("Archive search contracts passed.");

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, View } from "react-native";
 import { randomUUID } from "expo-crypto";
 import { useLocalSearchParams } from "expo-router";
@@ -54,6 +54,7 @@ import { ProposalSection, ProposalSheet, ProposeSheet } from "./reward-proposals
 import { useData } from "~/lib/bm/data";
 import { HusbandPenanceSection } from "./husband-penance";
 import { nextStep, type Claim } from "~/lib/bm/reward-claims";
+import {archiveMatches} from "~/lib/bm/archive-search";
 
 /** Fits library text to the details limit, keeping its closing "Safety: …" note whole. */
 function fitDetails(text: string) {
@@ -461,6 +462,10 @@ function FavoursTab({
   const request = useRef<string>("");
   const [archiveOpen, setArchiveOpen] = useState(false);
   const [archiveCount, setArchiveCount] = useState(8);
+  const [archiveSearch,setArchiveSearch]=useState({scope:"",value:""});
+  const archiveScope=JSON.stringify([f.wifeId,f.husbandId]);
+  const archiveTerm=archiveSearch.scope===archiveScope?archiveSearch.value:"";
+  const archiveRows=useMemo(()=>archiveOpen&&archiveTerm.trim()?f.completed.filter(c=>archiveMatches(archiveTerm,c.title,c.feedback)):f.completed,[archiveOpen,archiveTerm,f.completed]);
   const [sheet, setSheet] = useState<ClaimTarget | null>(null);
   // His requests for a new reward (from her): the form and the one open in its sheet.
   const props = useData("proposals");
@@ -732,8 +737,9 @@ function FavoursTab({
               className="h-5 w-5 text-muted-foreground"
             />
           </Pressable>
+          {archiveOpen && <View className="gap-2 px-4 py-2"><Field label="Search completed rewards" value={archiveTerm} onChange={value=>{setArchiveSearch({scope:archiveScope,value});setArchiveCount(8);}} maxLength={100}/><Hint>{archiveRows.length} matching entries</Hint></View>}
           {archiveOpen &&
-            f.completed.slice(0, archiveCount).map((c: HisClaim) => (
+            archiveRows.slice(0, archiveCount).map((c: HisClaim) => (
               <View key={c.id} className="flex-row items-center gap-3 px-4 py-3">
                 <LucideIcon name="CircleCheck" className="h-5 w-5 text-success" />
                 <View className="flex-1">
@@ -752,7 +758,7 @@ function FavoursTab({
                 </View>
               </View>
             ))}
-          {archiveOpen && f.completed.length > archiveCount && <Action secondary label="Show more completed rewards" onPress={() => setArchiveCount(n => n + 8)} />}
+          {archiveOpen && archiveRows.length > archiveCount && <Action secondary label="Show more completed rewards" onPress={() => setArchiveCount(n => n + 8)} />}
         </MenuGroup>
       )}
       <ProposeSheet
