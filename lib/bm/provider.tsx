@@ -10,6 +10,7 @@ import type { SetName } from "./data";
 import { appInFront, pollDelay } from "./poll";
 import { lifeDraftStore } from "./life-draft-store";
 import { clearTextDrafts } from "./text-draft";
+import {clearLivePlayDraftScope,setLivePlayDraftScope} from "./live-play-draft";
 import { watchReconnect } from "./reconnect";
 import {
   accountKey,
@@ -191,12 +192,15 @@ export function BMProvider({ children }: { children: React.ReactNode }) {
         if (ticket === generation.current && uid === userRef.current) void dissolve();
         return;
       }
+      if(ticket!==generation.current||uid!==userRef.current)return;
+      setLivePlayDraftScope(uid,"");
       setRelationship(null);
       setProfile((previous) => retainUnchanged(previous, person));
       setLoaded(true);
       setError("");
       return;
     }
+    setLivePlayDraftScope(uid,context.relationship_id);
     setRelationship((previous) => retainUnchanged(previous, context));
     setProfile((previous) => retainUnchanged(previous, person));
     setLoaded(true);
@@ -266,6 +270,7 @@ export function BMProvider({ children }: { children: React.ReactNode }) {
       userRef.current = next?.user.id || null;
       setSession(next);
       if (changed) {
+        clearLivePlayDraftScope();
         resetPushRegistration();
         hadRelationship.current = false;
         setInviteCode("");

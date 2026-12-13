@@ -7,6 +7,7 @@ import {VideoView,useVideoPlayer} from "expo-video";
 import Svg,{Circle} from "react-native-svg";
 import {Action,Card,Hint,Text} from "./ui";
 import {useBMScope} from "~/lib/bm/provider";
+import {openLivePlayDraft,writeLivePlayDraft} from "~/lib/bm/live-play-draft";
 import {ambientGroups,generatedMusic} from "~/lib/bm/live-play-music";
 import {prepareAmbient} from "~/lib/bm/live-play-music-cache";
 import {recordPerformance} from "~/lib/bm/performance";
@@ -68,12 +69,15 @@ export function MidnightStudio({libraryOnly=false,onClose}:{libraryOnly?:boolean
 }
 function ScopedStudio({rid,uid,libraryOnly,onClose}:{rid:string;uid:string;libraryOnly:boolean;onClose:()=>void}) {
   const navigation=useNavigation();
+  const [restore]=useState(()=>libraryOnly?{ticket:-1,draft:null}:openLivePlayDraft(uid,rid));
+  const initial=restore.draft;
+  const [restored,setRestored]=useState(!!initial);
   const [saved,setSaved]=useState<LivePrompt[]>([]);
   const [sequences,setSequences]=useState<LiveSequence[]>([]);
-  const [sequenceName,setSequenceName]=useState("");
+  const [sequenceName,setSequenceName]=useState(initial?.name??"");
   const [showSequences,setShowSequences]=useState(false);
-  const [vibrate,setVibrate]=useState(false);
-  const [confirmEach,setConfirmEach]=useState(false);
+  const [vibrate,setVibrate]=useState(initial?.vibrate??false);
+  const [confirmEach,setConfirmEach]=useState(initial?.confirmEach??false);
   const [expanded,setExpanded]=useState<string|null>(null);
   const [repeatCount,setRepeatCount]=useState(2);
   const [bulk,setBulk]=useState<string[]>([]);
@@ -85,7 +89,7 @@ function ScopedStudio({rid,uid,libraryOnly,onClose}:{rid:string;uid:string;libra
   const [loaded,setLoaded]=useState(false);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
-  const [steps,setSteps]=useState<LivePrompt[]>(()=>[blank()]);
+  const [steps,setSteps]=useState<LivePrompt[]>(()=>initial?.steps??[blank()]);
   const [removed,setRemoved]=useState<{prompt:LivePrompt;index:number}|null>(null);
   const [showReview,setShowReview]=useState(false);
   const [timelineScale,setTimelineScale]=useState(100);
@@ -94,21 +98,21 @@ function ScopedStudio({rid,uid,libraryOnly,onClose}:{rid:string;uid:string;libra
   const [category,setCategory]=useState("All");
   const [search,setSearch]=useState("");
   const deferredSearch=useDeferredValue(search);
-  const [performanceMode,setPerformanceMode]=useState<"Eco"|"Adaptive"|"Turbo">("Adaptive");
+  const [performanceMode,setPerformanceMode]=useState<"Eco"|"Adaptive"|"Turbo">(initial?.performanceMode??"Adaptive");
   const [limit,setLimit]=useState(12);
   const [phase,setPhase]=useState<"setup"|"active"|"paused"|"between"|"ended">("setup");
   const [ready1,setReady1]=useState(false);
   const [ready2,setReady2]=useState(false);
-  const [solo,setSolo]=useState(false);
+  const [solo,setSolo]=useState(initial?.solo??false);
   const [index,setIndex]=useState(0);
   const [remaining,setRemaining]=useState(0);
   const [span,setSpan]=useState(1);
   const deadline=useRef(0);
   const paused=useRef(0);
   const [music,setMusic]=useState<{uri:string|number;name:string}|null>(null);
-  const [volume,setVolume]=useState(60);
-  const [voiceVolume,setVoiceVolume]=useState(90);
-  const [duckMusic,setDuckMusic]=useState(true);
+  const [volume,setVolume]=useState(initial?.volume??60);
+  const [voiceVolume,setVoiceVolume]=useState(initial?.voiceVolume??90);
+  const [duckMusic,setDuckMusic]=useState(initial?.duckMusic??true);
   const [speaking,setSpeaking]=useState(false);
   const [clipVersion,setClipVersion]=useState(0);
   const [clips,setClips]=useState<Record<string,{uri:string;name:string}>>({});
@@ -117,8 +121,9 @@ function ScopedStudio({rid,uid,libraryOnly,onClose}:{rid:string;uid:string;libra
   const [preparingMusic,setPreparingMusic]=useState(false);
   const musicRequest=useRef(0);
   const [preview,setPreview]=useState(false);
-  const [narratorDefault,setNarratorDefault]=useState("silent");
+  const [narratorDefault,setNarratorDefault]=useState(initial?.narratorDefault??"silent");
   const current=steps[index];
+  useEffect(()=>{if(!libraryOnly)writeLivePlayDraft(restore.ticket,{steps,name:sequenceName,solo,confirmEach,vibrate,volume,voiceVolume,duckMusic,narratorDefault,performanceMode});},[libraryOnly,restore.ticket,steps,sequenceName,solo,confirmEach,vibrate,volume,voiceVolume,duckMusic,narratorDefault,performanceMode]);
   const resetReady=useCallback(()=>{setReady1(false);setReady2(false);},[]);
   const ready=ready1&&(solo||ready2);
   useEffect(()=>{
@@ -233,6 +238,7 @@ function ScopedStudio({rid,uid,libraryOnly,onClose}:{rid:string;uid:string;libra
     try{const result=await DocumentPicker.getDocumentAsync({type:"audio/*",copyToCacheDirectory:true});if(!result.canceled&&result.assets[0]){setPreview(false);setMusic({uri:result.assets[0].uri,name:result.assets[0].name});resetReady();}}
     catch{setError("Could not import this audio file.");}
   }
+  function clearDraft(){writeLivePlayDraft(restore.ticket,null);setSteps([blank()]);setSequenceName("");setRemoved(null);setExpanded(null);setClips({});setPreviewClip(null);setShowReview(false);setRestored(false);resetReady();}
   const close=()=>{++musicRequest.current;deadline.current=0;setPreview(false);setPreviewClip(null);setPhase("ended");onClose();};
   const extend=(n:number)=>{if(phase!=="active"||!deadline.current)return;deadline.current+=n*1000;setSpan(v=>v+n);setRemaining(secondsRemaining(deadline.current,Date.now()));};
   const active=phase==="active"||phase==="paused"||phase==="between";
@@ -247,6 +253,9 @@ function ScopedStudio({rid,uid,libraryOnly,onClose}:{rid:string;uid:string;libra
     {selectedClip&&<NarrationPlayer key={String(clipId)+":"+clipVersion} uri={selectedClip.uri} playing={phase==="active"||!!previewClip} volume={voiceVolume} onSpeaking={setSpeaking} onError={setError}/>} 
     {!libraryOnly&&phase==="setup"&&<>
       <Text style={{color:gold}}>{steps.length} prompts · {durationLabel(total)}</Text>
+      {restored&&<Hint>Your editor draft was restored from this app session. Playback and readiness are never restored automatically.</Hint>}
+      <Hint>Drafts stay in memory while you navigate. They are cleared on account or relationship changes and app restart. Audio attachments are not restored.</Hint>
+      <Action secondary label="Start a new blank timeline" onPress={clearDraft}/>
       <Row><Chip label="Session templates" active={showSequences} onPress={()=>setShowSequences(v=>!v)}/><Chip label="Random session" onPress={randomSequence}/><Chip label="Shuffle timeline" onPress={()=>{setSteps(old=>shuffled(old));resetReady();}}/><Chip label="Transition vibration" active={vibrate} onPress={()=>{setVibrate(v=>!v);resetReady();}}/><Chip label="Confirm each transition" active={confirmEach} onPress={()=>{setConfirmEach(v=>!v);resetReady();}}/></Row>
       {showSequences&&<View className="gap-2">{[...sequences,...builtInSequences].map(seq=><View key={seq.id} className="gap-1 rounded-xl border p-3" style={{borderColor:"#654054",backgroundColor:"#281d36"}}><Text style={{color:gold}}>{seq.name}</Text><Text>{seq.steps.length} prompts · {durationLabel(seq.steps.reduce((n,p)=>n+p.seconds,0))}</Text><Action secondary label="Replace timeline with template" onPress={()=>loadSequence(seq)}/></View>)}</View>}
       <Row><Text>Repeat timeline</Text>{[2,3,4].map(n=><Chip key={n} label={n+"×"} active={repeatCount===n} onPress={()=>setRepeatCount(n)}/>)}<Chip label="Apply" disabled={!steps.length||steps.length*repeatCount>100||!steps.every(validPrompt)} onPress={()=>{setSteps(old=>[...old,...Array.from({length:repeatCount-1},()=>old.map(p=>({...p,id:randomUUID()}))).flat()]);resetReady();}}/></Row>
