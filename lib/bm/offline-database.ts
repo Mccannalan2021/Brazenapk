@@ -11,12 +11,14 @@ export type DisplayMode="original"|"arcade";
 type Entry={label:string;detail:string};
 type Dataset={name:string;savedAt:number;rows:Entry[];total:number};
 type Mutation={id:string;status:"pending"|"conflict";createdAt:number}&({kind:"display-mode";base:DisplayMode;desired:DisplayMode}|{kind:"favourite";promptId:string;desired:boolean});
-type Database={version:1;scope:string;datasets:Dataset[];queue:Mutation[];lastSync:number|null};
+type Database={version:1;scope:string;datasets:Dataset[];queue:Mutation[];lastSync:number|null;autoSave?:boolean;autoSync?:boolean};
 type Header={scope:string;slot:0|1;key:string};
 const KEY="bm.offline.database.v1";
 const MAX_BYTES=2_000_000,MAX_ROWS=300;
 const opts={keychainAccessible:SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY};
 let scope="",epoch=0;
+let autoSaveEnabled=false;
+export function autoSnapshotEnabled(){return autoSaveEnabled;}
 let tail:Promise<unknown>=Promise.resolve();
 const listeners=new Set<()=>void>();
 let revision=0;
@@ -53,20 +55,23 @@ async function write(d:Database,e:number){
  changed();
 }
 async function wipe(s:string){if(Platform.OS==="web"||!await SecureStore.isAvailableAsync())return;const h=await header();if(h?.scope!==s)return;await SecureStore.deleteItemAsync(KEY,opts);for(const slot of [0,1] as const){const f=fileFor(slot);if(f.exists)f.delete();}changed();}
-export function setOfflineDatabaseScope(uid:string,rid:string){const next=uid&&rid?uid+":"+rid:"";if(next===scope)return;const old=scope;scope=next;epoch++;changed();if(old)void serial(()=>wipe(old)).catch(()=>undefined);}
+export function setOfflineDatabaseScope(uid:string,rid:string){const next=uid&&rid?uid+":"+rid:"";if(next===scope)return;const old=scope;scope=next;epoch++;autoSaveEnabled=false;changed();if(old)void serial(()=>wipe(old)).catch(()=>undefined);if(next&&Platform.OS!=="web"){const e=epoch;void serial(async()=>{const d=await read(next);if(scope===next&&epoch===e){autoSaveEnabled=d.autoSave===true;changed();}}).catch(()=>undefined);}}
 export function clearOfflineDatabaseScope(){setOfflineDatabaseScope("","");}
 export function readOfflineDatabase(uid:string,rid:string){const s=uid+":"+rid,e=epoch;return serial(async()=>{assertScope(s,e);const d=await read(s);assertScope(s,e);return d;});}
-export function clearOfflineDatabase(uid:string,rid:string){const s=uid+":"+rid,e=epoch;return serial(async()=>{assertScope(s,e);await wipe(s);});}
+export function clearOfflineDatabase(uid:string,rid:string){const s=uid+":"+rid,e=epoch;return serial(async()=>{assertScope(s,e);autoSaveEnabled=false;await wipe(s);});}
 const projection=[
  ["tasks","habits","Tasks"],["rewards","rewards","Rewards"],["activity","activity","Activity"],["records","loveNotes","Love notes"],["notifications","notifications","Inbox"]
 ] as const;
 function clean(v:unknown,max:number){return typeof v==="string"?v.replace(/https?:\/\/\S+/gi,"[link omitted]").slice(0,max):"";}
-export function saveCachedDatasets(uid:string,rid:string){const s=uid+":"+rid,e=epoch;return serial(async()=>{
+export function setOfflineOptions(uid:string,rid:string,patch:{autoSave?:boolean;autoSync?:boolean}){const s=uid+":"+rid,e=epoch;return serial(async()=>{assertScope(s,e);const d=await read(s);if(patch.autoSave!==undefined)d.autoSave=patch.autoSave;if(patch.autoSync!==undefined)d.autoSync=patch.autoSync;await write(d,e);if(scope===s&&epoch===e)autoSaveEnabled=d.autoSave===true;return d;});}
+export function saveCachedDatasets(uid:string,rid:string,automatic=false){const s=uid+":"+rid,e=epoch;return serial(async()=>{
  assertScope(s,e);if(!onlineManager.isOnline())throw Error("Connect to refresh offline copies.");
  const d=await read(s),datasets:Dataset[]=[];
+ if(automatic&&d.autoSave!==true)return d;
  for(const [key,field,name] of projection){
   const q=queryClient.getQueryCache().find({queryKey:["bm",uid,rid,key],exact:true});
-  if(!q||q.state.status!=="success"||!q.state.dataUpdatedAt)continue;
+  if(!q||q.state.status!=="success"||!q.state.dataUpdatedAt||q.state.isInvalidated)continue;
+  if(d.datasets.some(old=>old.name===name&&old.savedAt>=q.state.dataUpdatedAt))continue;
   const source=q.state.data as Record<string,unknown>|undefined;
   const rows=source?.[field];if(!Array.isArray(rows))continue;
   const entries=rows.slice(0,MAX_ROWS).map((raw:unknown)=>{
@@ -78,8 +83,8 @@ export function saveCachedDatasets(uid:string,rid:string){const s=uid+":"+rid,e=
   });
   datasets.push({name,savedAt:q.state.dataUpdatedAt,rows:entries,total:rows.length});
  }
- if(!datasets.length)throw Error("Open a supported screen first so its data is loaded.");
- d.datasets=datasets;await write(d,e);return d;
+ if(!datasets.length){if(automatic||d.datasets.length)return d;throw Error("Open a supported screen first so its data is loaded.");}
+ const merged=new Map(d.datasets.map(x=>[x.name,x]));for(const item of datasets)merged.set(item.name,item);d.datasets=[...merged.values()];await write(d,e);return d;
  });}
 export function enqueueDisplayMode(uid:string,rid:string,base:DisplayMode,desired:DisplayMode){const s=uid+":"+rid,e=epoch;return serial(async()=>{
  assertScope(s,e);if(!isMode(base)||!isMode(desired))throw Error("Invalid display mode.");
@@ -93,9 +98,10 @@ export function enqueueDisplayMode(uid:string,rid:string,base:DisplayMode,desire
  });}
 export function enqueueFavourite(uid:string,rid:string,promptId:string,desired:boolean){const s=uid+":"+rid,e=epoch;return serial(async()=>{assertScope(s,e);if(!promptId||promptId.length>100)throw Error("Invalid prompt ID.");const d=await read(s);d.queue=d.queue.filter(m=>m.kind!=="favourite"||m.promptId!==promptId);if(d.queue.length>=20)throw Error("Offline queue is full.");d.queue.push({id:randomUUID(),kind:"favourite",promptId,desired,status:"pending",createdAt:Date.now()});await write(d,e);return d;});}
 export function discardOfflineMutation(uid:string,rid:string,id:string){const s=uid+":"+rid,e=epoch;return serial(async()=>{assertScope(s,e);const d=await read(s);d.queue=d.queue.filter(m=>m.id!==id);await write(d,e);return d;});}
-export function syncOfflineMutations(uid:string,rid:string){const s=uid+":"+rid,e=epoch;return serial(async()=>{
+export function syncOfflineMutations(uid:string,rid:string,automatic=false){const s=uid+":"+rid,e=epoch;return serial(async()=>{
  assertScope(s,e);if(!onlineManager.isOnline())throw Error("Reconnect before synchronizing.");
  const d=await read(s);
+ if(automatic&&d.autoSync===false)return d;
  if(!d.queue.some(m=>m.status==="pending"))return d;
  const user=await supabase.auth.getUser();assertScope(s,e);if(user.error||user.data.user?.id!==uid)throw Error("Verify your account online first.");
  const context=await supabase.rpc("bm_relationship_context");assertScope(s,e);

@@ -598,5 +598,5 @@ export function prefetchScreenData(path:string,uid:string,rid:string){
  const set=warmable[path.split("?")[0]];if(!uid||!rid||!set||!onlineManager.isOnline()||Date.now()-prefetchAt<1200)return;
  const key=dataKey(uid,rid,set),cached=queryClient.getQueryState(key);
  if(cached?.fetchStatus==="fetching"||cached?.dataUpdatedAt&&Date.now()-cached.dataUpdatedAt<45000)return;
- prefetchAt=Date.now();void queryClient.prefetchQuery({queryKey:key,queryFn:()=>FETCH[set]({uid,rid}),staleTime:45000,retry:false});
+ prefetchAt=Date.now();void queryClient.prefetchQuery<Partial<Snapshot>>({queryKey:key,queryFn:async()=>await FETCH[set]({uid,rid}),staleTime:45000,retry:false});
 }

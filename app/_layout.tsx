@@ -40,6 +40,7 @@ import { usePushTaps } from "@/lib/bm/push";
 import {OptionalHostBoundary} from "@/components/bm/optional-host-boundary";
 import {useOptionalStartupPaused} from "@/lib/bm/performance-mode";
 import {useMemoryGuardian} from "@/lib/bm/memory-guardian";
+import {OfflineSyncHost} from "@/components/bm/offline-sync-host";
 import {usePerformanceWatchdog} from "@/lib/bm/performance-watchdog";
 import { installDiagnostics } from "@/lib/bm/diagnostics";
 import { QuoteHost } from "@/components/bm/quote";
@@ -165,6 +166,7 @@ function RootContent() {
         <QueryClientProvider client={queryClient}>
           <BMProvider>
           <PushHost />
+          <OfflineSyncHost />
           <GuiCopyProvider>
           <View className="flex-1">
             <GuiCopyEditorBar />
