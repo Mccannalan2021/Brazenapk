@@ -10,7 +10,7 @@ export const UPDATES: Update[] = [
   {
     date: "2026-12-13",
     items: [
-      "When reviewing Not Completed, the task giver can choose to remove that occurrence instead of the usual approval process; the recipient is notified and repeating schedules stay intact.",
+      "When reviewing Not Completed, the task giver can choose to delete the entire recurring task and save it to the shared library. The recipient is notified; completed history and earned points stay intact.",
       "Inbox, Love notes, Photos, Our media and Profile gain customizable summary widgets and improved search or navigation tools. Essential actions stay visible.",
       "App Centre can compare two troubleshooting reports locally, flag timing regressions and show insufficient sample sizes without uploading your files.",
       "Keep up to 20 encrypted text drafts for existing notes and simple tasks. Review changed records before restoring, inspect drafts in Synchronization Centre, and explicitly resolve conflicted interface preferences.",
