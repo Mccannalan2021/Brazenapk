@@ -27,5 +27,15 @@ assert.match(ui,/\{editing&&<Sheet/);
 assert.match(ui,/useBMScope\(\)/);
 assert.match(ui,/widget.fixed\|\|id===forceVisible\?widget.content:<WidgetRecovery>/);
 assert.match(ui,/disabled=\{busy\|\|!!w.fixed\}/);
-for(const file of ["accountability","brazenverse","app-centre","us-v2","settings"])assert.match(fs.readFileSync("components/bm/"+file+".tsx","utf8"),/<WidgetDeck/);
+for(const file of ["accountability","brazenverse","app-centre","us-v2","settings","family-planning"])assert.match(fs.readFileSync("components/bm/"+file+".tsx","utf8"),/<WidgetDeck/);
 console.log("Widget layout contracts passed: stable ordering, old layouts, fixed controls, responsive widths, scoped storage and reset.");
+
+const perf={};
+vm.runInNewContext(ts.transpileModule(fs.readFileSync("lib/bm/performance-mode.ts","utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{exports:perf,require:()=>({})});
+assert.equal(perf.listBudget("Adaptive",3*1073741824).initialNumToRender,6);
+assert.equal(perf.listBudget("Adaptive",4*1073741824).initialNumToRender,8);
+assert.equal(perf.listBudget("Adaptive",null).initialNumToRender,8);
+assert.equal(perf.listBudget("Adaptive",NaN).initialNumToRender,8);
+assert.equal(perf.listBudget("Turbo",2*1073741824).initialNumToRender,12);
+assert.match(fs.readFileSync("components/bm/family-planning.tsx","utf8"),/id:"family-navigation",title:"Family planning navigation",fixed:true/);
+console.log("Adaptive list budgets and essential family navigation checks passed.");
