@@ -109,12 +109,11 @@ class SentryModule : Module() {
     AsyncFunction("unpair") {
       val store = store()
       val owner = store.owner()
+      val pairing = store.pairing(owner)
       try {
-        if (store.pairing() != null) SentryRelay(store).call("revoke")
+        if (pairing != null) SentryRelay.revoke(pairing)
       } finally {
-        if (store.owner() == owner) {
-          store.prefs.edit().remove("pairing").remove("stopBoth").remove("outbox").commit()
-        }
+        store.clearPairing(owner, pairing?.optString("secret"))
       }
       Unit
     }

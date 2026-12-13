@@ -117,3 +117,5 @@ assert.match(sentryProvider,/prepareSentryAccount\(next\?\.user.id/);
 const sentryModule = fs.readFileSync(path.join(path.dirname(configPath),"modules/brazen-sentry/android/src/main/java/expo/modules/brazensentry/SentryModule.kt"),"utf8");
 assert.match(sentryModule,/store.savePairing\(owner, pairing, stopBoth\)/);
 assert.match(sentryModule,/SentryRelay.revoke\(pairing\)/);
+
+assert.match(sentryModule,/store.clearPairing\(owner, pairing\?\.optString\("secret"\)\)/);

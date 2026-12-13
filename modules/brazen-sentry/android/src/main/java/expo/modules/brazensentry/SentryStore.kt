@@ -30,8 +30,13 @@ internal class SentryStore(context: Context) {
 
   fun savePairing(expectedOwner: String, value: JSONObject, stopBoth: Boolean): Boolean = synchronized(lock) {
     if (owner() != expectedOwner) return@synchronized false
-    write("pairing", value.toString())
-    check(prefs.edit().putBoolean("stopBoth", stopBoth).commit())
+    check(prefs.edit().putString("pairing", encrypt("pairing", value.toString())).putBoolean("stopBoth", stopBoth).commit())
+    true
+  }
+
+  fun clearPairing(expectedOwner: String?, expectedSecret: String?): Boolean = synchronized(lock) {
+    if (owner() != expectedOwner || pairing()?.optString("secret") != expectedSecret) return@synchronized false
+    check(prefs.edit().remove("pairing").remove("stopBoth").remove("outbox").commit())
     true
   }
 
@@ -67,11 +72,14 @@ internal class SentryStore(context: Context) {
   }
 
   fun write(key: String, plaintext: String) = synchronized(lock) {
+    check(prefs.edit().putString(key, encrypt(key, plaintext)).commit()) { "Sentry settings could not be saved." }
+  }
+
+  private fun encrypt(key: String, plaintext: String): String {
     val cipher = Cipher.getInstance("AES/GCM/NoPadding")
     cipher.init(Cipher.ENCRYPT_MODE, secretKey())
     cipher.updateAAD((owner().orEmpty() + ":" + key).toByteArray(UTF_8))
-    val value = encode(cipher.iv) + "." + encode(cipher.doFinal(plaintext.toByteArray(UTF_8)))
-    check(prefs.edit().putString(key, value).commit()) { "Sentry settings could not be saved." }
+    return encode(cipher.iv) + "." + encode(cipher.doFinal(plaintext.toByteArray(UTF_8)))
   }
 
   private fun read(key: String): String? = synchronized(lock) {
