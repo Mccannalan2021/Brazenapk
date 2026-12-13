@@ -47,3 +47,5 @@ draftbit-component-preview.tsx
 .pnp.*
 
 .audit/
+
+/artifacts/performance/
