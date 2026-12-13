@@ -60,7 +60,7 @@ export function clearOfflineDatabaseScope(){setOfflineDatabaseScope("","");}
 export function readOfflineDatabase(uid:string,rid:string){const s=uid+":"+rid,e=epoch;return serial(async()=>{assertScope(s,e);const d=await read(s);assertScope(s,e);return d;});}
 export function clearOfflineDatabase(uid:string,rid:string){const s=uid+":"+rid,e=epoch;return serial(async()=>{assertScope(s,e);autoSaveEnabled=false;await wipe(s);});}
 const projection=[
- ["tasks","habits","Tasks"],["rewards","rewards","Rewards"],["activity","activity","Activity"],["records","loveNotes","Love notes"],["notifications","notifications","Inbox"]
+ ["tasks","habits","Tasks"],["rewards","rewards","Rewards"],["penance","punishments","Penance"],["activity","activity","Activity"],["records","loveNotes","Love notes"],["notifications","notifications","Inbox"]
 ] as const;
 function clean(v:unknown,max:number){return typeof v==="string"?v.replace(/https?:\/\/\S+/gi,"[link omitted]").slice(0,max):"";}
 export function setOfflineOptions(uid:string,rid:string,patch:{autoSave?:boolean;autoSync?:boolean}){const s=uid+":"+rid,e=epoch;return serial(async()=>{assertScope(s,e);const d=await read(s);if(patch.autoSave!==undefined)d.autoSave=patch.autoSave;if(patch.autoSync!==undefined)d.autoSync=patch.autoSync;await write(d,e);if(scope===s&&epoch===e)autoSaveEnabled=d.autoSave===true;return d;});}
