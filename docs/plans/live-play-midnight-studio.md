@@ -10,3 +10,5 @@
 The proposed migration is kept in `docs/plans/sql/live-play-private-prompt-preferences.sql` until approved and applied in a verified environment. Do not add it to the active migration inventory before then.
 
 Phase 2 adds 10 built-in editable sequences, favourites and partner filters, private sequence storage proposal, randomization, optional vibration, 50 original ambient loop choices and local narration attachments. These recordings are session-only, not uploaded. Device tests are still required. Full AI narration, dual-device sync, secure offline private data and remaining app-wide performance upgrades are not complete.
+
+Phase 3 expands the catalogue to 300 distinct original non-explicit activities (900 partner-specific entries, preserving prior IDs). Adds bulk imports, compact editors, optional transition confirmations, timeline repeat, narrator metadata override, random ambient selection and memoized playback/filter work. No manual verification was performed on these changes at the user's request. Automatic paid AI speech, database activation and dual-device control remain pending.
