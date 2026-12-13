@@ -10,6 +10,7 @@ import {useBMScope} from "~/lib/bm/provider";
 import {openLivePlayDraft,writeLivePlayDraft} from "~/lib/bm/live-play-draft";
 import {saveOfflineStudio,loadOfflineStudio,eraseOfflineStudio} from "~/lib/bm/live-play-offline";
 import {SharedTimer} from "./shared-live-timer";
+import {trackIdForName} from "./shared-ambient-player";
 import {CountdownBeeps} from "./countdown-beeps";
 import {ambientGroups,generatedMusic} from "~/lib/bm/live-play-music";
 import {prepareAmbient} from "~/lib/bm/live-play-music-cache";
@@ -232,6 +233,7 @@ function ScopedStudio({rid,uid,libraryOnly,onClose}:{rid:string;uid:string;libra
   const total=useMemo(()=>steps.reduce((n,p)=>n+p.seconds,0),[steps]);
   const syncDurations=useMemo(()=>steps.every(validPrompt)?steps.map(p=>p.seconds):[],[steps]);
   const syncBeeps=useMemo(()=>steps.map(p=>p.countdownBeep??0),[steps]);
+  const sharedSteps=useMemo(()=>steps.map(p=>({text:p.text,seconds:p.seconds,partner:p.partner,countdownBeep:p.countdownBeep??0})),[steps]);
   const futureSeconds=useMemo(()=>remainingTimeline(steps,index,0),[steps,index]);
   const beginStep=useCallback((i:number)=>{
     const p=steps[i];
@@ -287,7 +289,7 @@ function ScopedStudio({rid,uid,libraryOnly,onClose}:{rid:string;uid:string;libra
   const clipId=active?current?.id:previewClip;
   const selectedClip=clipId&&phase!=="between"?clips[clipId]:undefined;
   const readiness=<Row><Chip label={solo?"I am ready":"Partner 1 ready"} active={ready1} onPress={()=>setReady1(v=>!v)}/>{!solo&&<Chip label="Partner 2 ready" active={ready2} onPress={()=>setReady2(v=>!v)}/>}</Row>;
-  if(sharedOpen)return <SharedTimer rid={rid} uid={uid} durations={syncDurations} beepWindows={syncBeeps} beepVolume={beepVolume} onClose={()=>{setSharedOpen(false);resetReady();}}/>;
+  if(sharedOpen)return <SharedTimer rid={rid} uid={uid} durations={syncDurations} beepWindows={syncBeeps} beepVolume={beepVolume} sharedSteps={sharedSteps} trackId={music?trackIdForName(music.name):null} musicVolume={volume} onClose={()=>{setSharedOpen(false);resetReady();}}/>;
   return <Card><View className="gap-4 rounded-3xl p-4" style={{backgroundColor:"#170d14"}}>
     <Text className="text-h3" style={{color:gold}}>{libraryOnly?"Live Play Prompts":"Custom Guided Play"}</Text>
     {!active&&<Action secondary label="Back" onPress={close}/>}

@@ -527,6 +527,10 @@
     {
       "version": "20261213042347",
       "name": "live_play_shared_timer"
+    },
+    {
+      "version": "20261213043852",
+      "name": "live_play_shared_timeline_ambient"
     }
   ],
   "production_applied_versions": [
@@ -798,6 +802,10 @@
     {
       "version": "20261213042347",
       "name": "live_play_shared_timer"
+    },
+    {
+      "version": "20261213043852",
+      "name": "live_play_shared_timeline_ambient"
     }
   ],
   "production_only_hotfixes": [
@@ -899,21 +907,26 @@
     {
       "version": "20261213042347",
       "reason": "Test two-account membership and timer concurrency, disconnect and readiness lifecycle, account deletion and RLS before production."
+    },
+    {
+      "version": "20261213043852",
+      "name": "live_play_shared_timeline_ambient",
+      "reason": "Test explicit sharing, two-account isolation, expiry, stop cleanup and audio drift before production."
     }
   ],
   "migration_counts": {
-    "development": 131,
+    "development": 132,
     "production": 91,
-    "development_missing_in_production": 44,
+    "development_missing_in_production": 45,
     "production_only_hotfixes": 4,
-    "active_files": 135
+    "active_files": 136
   },
   "security_definer_inventory": {
     "development": {
-      "total": 188,
+      "total": 189,
       "anon_executable": 0,
-      "authenticated_executable": 172,
-      "empty_search_path": 188
+      "authenticated_executable": 173,
+      "empty_search_path": 189
     },
     "production": {
       "total": 169,

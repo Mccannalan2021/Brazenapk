@@ -1,7 +1,13 @@
 import {assertResult} from "./client";
 import {experienceClient} from "./couple-experience";
 export type SharedAction="create"|"read"|"ready"|"unready"|"start"|"pause"|"skip"|"advance"|"stop";
-export type SharedTimerRow={relationship_id:string;session_id:string;host_id:string;guest_id:string;durations:number[];step_index:number;state:"waiting"|"running"|"paused"|"ended";host_ready:boolean;guest_ready:boolean;remaining_ms:number;deadline_at:string|null;server_now:string;revision:number};
+export type SharedStep={text:string;seconds:number;partner:"wife"|"husband"|"both";countdownBeep:number};
+export type SharedTimerRow={relationship_id:string;session_id:string;host_id:string;guest_id:string;durations:number[];step_index:number;state:"waiting"|"running"|"paused"|"ended";host_ready:boolean;guest_ready:boolean;remaining_ms:number;deadline_at:string|null;server_now:string;revision:number;shared_steps?:SharedStep[];ambient_track?:number|null};
+export async function createSharedTimeline(rid:string,steps:SharedStep[],track:number|null):Promise<SharedTimerRow>{
+ const result=assertResult(await experienceClient.rpc("bm_live_play_create_shared",{p_relationship_id:rid,p_steps:steps,...(track===null?{}:{p_ambient_track:track})}));
+ if(!result||typeof result!=="object"||Array.isArray(result))throw new Error("Shared timeline could not be created.");
+ return result as unknown as SharedTimerRow;
+}
 export async function sharedCommand(rid:string,action:SharedAction,id?:string,durations?:number[]):Promise<SharedTimerRow|null>{
  const result=assertResult(await experienceClient.rpc("bm_live_play_sync_command",{p_relationship_id:rid,p_action:action,...(id?{p_session_id:id}:{}),...(durations?{p_durations:durations}:{})}));
  if(result===null)return null;

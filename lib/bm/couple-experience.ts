@@ -21,6 +21,7 @@ type FeatureDatabase = Omit<Database, "public"> & {
       bm_deadline_lock_sync: { Args: Record<string, never>; Returns: Json };
       bm_deadline_lock_manual: { Args: Record<string, never>; Returns: Json };
       bm_deadline_lock_emergency_exit: { Args: Record<string, never>; Returns: boolean };
+      bm_live_play_create_shared: {Args:{p_relationship_id:string;p_steps:Json;p_ambient_track?:number};Returns:Json};
       bm_live_play_sync_command: { Args: { p_relationship_id:string; p_action:string; p_session_id?:string; p_durations?:number[] }; Returns: Json };
       bm_couple_preferences_merge: { Args: { p_relationship_id: string; p_user_id: string; p_settings: Json }; Returns: Json };
     };

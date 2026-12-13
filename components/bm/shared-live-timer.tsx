@@ -2,13 +2,14 @@ import React,{useCallback,useEffect,useRef,useState} from "react";
 import {AppState,View} from "react-native";
 import {useNavigation} from "expo-router";
 import {supabase} from "~/lib/bm/client";
-import {sharedCommand,sharedRemaining,type SharedAction,type SharedTimerRow} from "~/lib/bm/live-play-sync";
+import {sharedCommand,createSharedTimeline,sharedRemaining,type SharedAction,type SharedTimerRow,type SharedStep} from "~/lib/bm/live-play-sync";
 import {durationLabel} from "~/lib/bm/live-play-prompts";
 import {Action,Card,Choice,Hint,Text} from "./ui";
 import {CountdownBeeps} from "./countdown-beeps";
+import {prepareSharedTrack,SharedAmbientPlayer} from "./shared-ambient-player";
 
 type Snapshot={row:SharedTimerRow|null;received:number};
-export function SharedTimer({rid,uid,durations,beepWindows,beepVolume,onClose}:{rid:string;uid:string;durations:number[];beepWindows:number[];beepVolume:number;onClose:()=>void}){
+export function SharedTimer({rid,uid,durations,beepWindows,beepVolume,sharedSteps,trackId,musicVolume,onClose}:{rid:string;uid:string;durations:number[];beepWindows:number[];beepVolume:number;sharedSteps:SharedStep[];trackId:number|null;musicVolume:number;onClose:()=>void}){
  const navigation=useNavigation();
  const [snapshot,setSnapshot]=useState<Snapshot>({row:null,received:0});
  const latest=useRef(snapshot);
@@ -17,6 +18,10 @@ export function SharedTimer({rid,uid,durations,beepWindows,beepVolume,onClose}:{
  const [error,setError]=useState("");
  const [hold,setHold]=useState(false);
  const [connected,setConnected]=useState(false);
+ const [shareContent,setShareContent]=useState(false);
+ const [audio,setAudio]=useState<{id:number;uri:string|number}|null>(null);
+ const [audioError,setAudioError]=useState(false);
+ const [mute,setMute]=useState(false);
  const [beepOverrides,setBeepOverrides]=useState<Record<string,number>>({});
  const alive=useRef(true);
  const pending=useRef(false);
@@ -35,7 +40,7 @@ export function SharedTimer({rid,uid,durations,beepWindows,beepVolume,onClose}:{
   pending.current=true;
   if(action!=="read"){setBusy(true);setError("");}
   try{
-    const row=await sharedCommand(rid,action,action==="read"||action==="create"?undefined:latest.current.row?.session_id,action==="create"?durations:undefined);
+    const row=action==="create"&&shareContent?await createSharedTimeline(rid,sharedSteps,trackId):await sharedCommand(rid,action,action==="read"||action==="create"?undefined:latest.current.row?.session_id,action==="create"?durations:undefined);
     install(row);
     if(alive.current){setConnected(true);setError("");}
   }catch(e){if(alive.current){setConnected(false);setError(e instanceof Error?e.message:"Shared timer could not be reached.");if(action==="stop"||action==="pause")setHold(true);}}
@@ -43,7 +48,7 @@ export function SharedTimer({rid,uid,durations,beepWindows,beepVolume,onClose}:{
    pending.current=false;
    if(alive.current){const command=queuedCommand.current;queuedCommand.current=null;if(command){void run(command);}else{setBusy(false);if(queued.current&&foreground.current){queued.current=false;void run("read");}}}
   }
- },[rid,uid,durations,install]);
+ },[rid,uid,durations,install,shareContent,sharedSteps,trackId]);
  const leaveSafely=useCallback(()=>{
    foreground.current=false;queuedCommand.current=null;setHold(true);
    const r=latest.current.row;if(!r||r.state==="ended")return;
@@ -63,6 +68,8 @@ export function SharedTimer({rid,uid,durations,beepWindows,beepVolume,onClose}:{
    return()=>{alive.current=false;clearInterval(poll);clearInterval(tick);offBlur();offFocus();app.remove();void supabase.removeChannel(channel);};
  },[rid,uid,navigation,run,leaveSafely]);
  const row=snapshot.row;
+ const ambientId=row?.ambient_track??null;
+ useEffect(()=>{let active=true;setAudio(null);setAudioError(false);if(ambientId!==null)void prepareSharedTrack(ambientId).then(uri=>{if(active)setAudio({id:ambientId,uri});}).catch(()=>{if(active)setAudioError(true);});return()=>{active=false;};},[ambientId]);
  const fresh=connected&&now-snapshot.received<12000;
  const mine=row&&(row.host_id===uid?row.host_ready:row.guest_ready);
  const partner=row&&(row.host_id===uid?row.guest_ready:row.host_ready);
@@ -71,14 +78,18 @@ export function SharedTimer({rid,uid,durations,beepWindows,beepVolume,onClose}:{
  const open=!!row&&row.state!=="ended";
  const stepKey=row?row.session_id+":"+row.step_index:"";
  const localMatch=!!row&&row.host_id===uid&&row.durations.length===durations.length&&row.durations.every((v,i)=>v===durations[i]);
- const beepWindow=beepOverrides[stepKey]??(localMatch&&row?beepWindows[row.step_index-1]??0:0);
+ const sharedStep=row?.shared_steps?.[row.step_index-1];
+ const beepWindow=beepOverrides[stepKey]??sharedStep?.countdownBeep??(localMatch&&row?beepWindows[row.step_index-1]??0:0);
  return <Card><View className="gap-3 rounded-2xl p-3" style={{backgroundColor:"#170d14"}}>
    <Text className="text-h3" style={{color:"#e8bd91"}}>Two-phone shared timer</Text>
-   <Hint>Open this panel on both phones. Only step durations and timer status are shared. Private prompt wording, narration and music stay local. No remote device control.</Hint>
+   <Hint>Open this panel on both phones. Timer-only mode is private. Choose Share timeline to send prompt wording and original ambient track to your connected partner. Imported recordings stay local. No remote device control.</Hint>
    {!!error&&<Text accessibilityRole="alert">{error}</Text>}
    <Text style={{color:fresh?"#a5ccff":"#f2a9ce"}}>{fresh?"Connected":"Not synchronized. Reconnect before continuing."}</Text>
-   {!open&&<Action label="Create shared timer from timeline" disabled={busy||!fresh||!canCreate} onPress={()=>{setHold(false);void run("create");}}/>}
+   {!open&&<Choice label="Sharing" choices={["Timer only","Share timeline"]} value={shareContent?"Share timeline":"Timer only"} onChange={v=>setShareContent(v==="Share timeline")}/>}
+   {!open&&<Action label={shareContent?"Share timeline and create timer":"Create shared timer from timeline"} disabled={busy||!fresh||!canCreate} onPress={()=>{setHold(false);void run("create");}}/>}
    {row&&open&&<>
+     {sharedStep&&<><Text style={{color:sharedStep.partner==="wife"?"#f2a9ce":sharedStep.partner==="husband"?"#a5ccff":"#d4b8ff"}}>{sharedStep.partner.toUpperCase()}</Text><Text className="text-h3">{sharedStep.text}</Text></>}
+     {ambientId!==null&&<><Hint>{audioError?"Shared audio unavailable.":audio?.id===ambientId?"Shared ambient audio ready.":"Preparing shared ambient audio…"}</Hint><Action secondary label={mute?"Enable music on this phone":"Mute music on this phone"} onPress={()=>setMute(v=>!v)}/>{audio?.id===ambientId&&<SharedAmbientPlayer key={stepKey+":"+ambientId} source={audio.uri} playing={fresh&&!hold&&!mute&&row.state==="running"&&remain>0} elapsed={Math.max(0,row.durations[row.step_index-1]-remain)} volume={musicVolume}/>}</>}
      {!!beepWindow&&<CountdownBeeps remaining={remain} window={beepWindow} active={fresh&&!hold&&row.state==="running"} version={stepKey} volume={beepVolume}/>}
      <Choice label="Countdown beeps on this phone" choices={["0","3","5","10"]} value={String(beepWindow)} display={v=>v==="0"?"Off":v+" sec"} onChange={v=>setBeepOverrides(old=>({...old,[stepKey]:Number(v)}))}/>
      <Hint>Host uses matching timeline beep settings by default. Each phone can override its own current step.</Hint>
@@ -87,7 +98,7 @@ export function SharedTimer({rid,uid,durations,beepWindows,beepVolume,onClose}:{
      {(hold||!fresh)&&<><Hint>This device is paused locally. If disconnected, the other phone might not yet have received the pause.</Hint><Action secondary label="Reconnect / view shared state" disabled={busy} onPress={()=>{setHold(false);void run("read");}}/></>}
      {!hold&&fresh&&(row.state==="waiting"||row.state==="paused")&&remain>0&&<>
        <Text>Your readiness: {mine?"Ready":"Not ready"} · Partner: {partner?"Ready":"Not ready"}</Text>
-       <Action secondary label={mine?"Withdraw my readiness":"I am ready"} disabled={busy} onPress={()=>void run(mine?"unready":"ready")}/>
+       <Action secondary label={mine?"Withdraw my readiness":"I am ready"} disabled={busy||(!mine&&ambientId!==null&&!mute&&audio?.id!==ambientId)} onPress={()=>void run(mine?"unready":"ready")}/>
        <Action label="Start / resume together" disabled={busy||!mine||!partner} onPress={()=>void run("start")}/>
      </>}
      {!hold&&fresh&&row.state==="running"&&<Action secondary label="Pause both timers" disabled={busy} onPress={()=>{setHold(true);void run("pause");}}/>}
