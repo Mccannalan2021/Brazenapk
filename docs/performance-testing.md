@@ -26,3 +26,7 @@ The flow launches and relaunches the app without clearing state. It is a narrow 
 ## Remaining acceptance
 
 Record the exact APK commit, runtime, device/OS, cold/warm conditions, before/after measurements and outcome. Extend tests for both roles, account switching, notification routing, reconnect, private media, and timers. Expo Observe, Reassure, Flashlight and Jest still require compatibility and dependency review. No new SDK, paid service, build or remote load test is introduced. No physical test has been executed by this change.
+
+## Optional preview connectivity baseline
+
+The remaining preview-only k6 harness from #47 is available at `tests/performance/preview-health.k6.js`. It is deliberately limited to ten sequential read-only requests to development auth settings, with no redirects, personal data, production target or response body capture. Install k6 locally, supply the development publishable key via the environment (never commit it), and explicitly opt in with `BRAZEN_SYNTHETIC_QA=1` before running `k6 run tests/performance/preview-health.k6.js`. No legacy JWT or secret keys are accepted. The one-second p95 threshold is an investigation target, not a measured result or app-wide performance claim. No remote test has been executed.
