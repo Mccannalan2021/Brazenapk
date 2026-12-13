@@ -75,6 +75,9 @@ function ScopedStudio({rid,uid,libraryOnly,onClose}:{rid:string;uid:string;libra
   const [sequenceName,setSequenceName]=useState("");
   const [showSequences,setShowSequences]=useState(false);
   const [vibrate,setVibrate]=useState(false);
+  const [confirmEach,setConfirmEach]=useState(false);
+  const [expanded,setExpanded]=useState<string|null>(null);
+  const [bulk,setBulk]=useState<string[]>([]);
   const [favourites,setFavourites]=useState<string[]>([]);
   const [favouritesOnly,setFavouritesOnly]=useState(false);
   const [partnerFilter,setPartnerFilter]=useState<Partner|"all">("all");
@@ -91,7 +94,7 @@ function ScopedStudio({rid,uid,libraryOnly,onClose}:{rid:string;uid:string;libra
   const deferredSearch=useDeferredValue(search);
   const [performanceMode,setPerformanceMode]=useState<"Eco"|"Adaptive"|"Turbo">("Adaptive");
   const [limit,setLimit]=useState(12);
-  const [phase,setPhase]=useState<"setup"|"active"|"paused"|"ended">("setup");
+  const [phase,setPhase]=useState<"setup"|"active"|"paused"|"between"|"ended">("setup");
   const [ready1,setReady1]=useState(false);
   const [ready2,setReady2]=useState(false);
   const [solo,setSolo]=useState(false);
@@ -174,7 +177,7 @@ function ScopedStudio({rid,uid,libraryOnly,onClose}:{rid:string;uid:string;libra
     finally{saving.current=false;setBusy(false);}
   }
   const visible=useMemo(()=>[...saved,...builtInPrompts].filter(p=>(category==="All"||p.category===category)&&(partnerFilter==="all"||p.partner===partnerFilter)&&(!favouritesOnly||favourites.includes(p.id))&&p.text.toLowerCase().includes(deferredSearch.toLowerCase())),[saved,category,deferredSearch,partnerFilter,favouritesOnly,favourites]);
-  function loadSequence(seq:LiveSequence){setSteps(seq.steps.map(p=>({...p,id:randomUUID()})));resetReady();}
+  function loadSequence(seq:LiveSequence){setSteps(seq.steps.map(p=>({...p,id:randomUUID()})));setExpanded(null);setClips({});setPreviewClip(null);resetReady();}
   function randomSequence(){const pool=builtInPrompts.filter(p=>p.partner==="both"&&!["Check-ins","Aftercare"].includes(p.category));const start=builtInPrompts.find(p=>p.category==="Check-ins"&&p.partner==="both")!;const end=builtInPrompts.find(p=>p.category==="Aftercare"&&p.partner==="both")!;loadSequence({id:"random",name:"Random",steps:[start,...shuffled(pool).slice(0,8),end]});}
   const total=steps.reduce((n,p)=>n+p.seconds,0);
   const beginStep=useCallback((i:number)=>{
@@ -185,7 +188,7 @@ function ScopedStudio({rid,uid,libraryOnly,onClose}:{rid:string;uid:string;libra
     setIndex(i);setSpan(p.seconds);setRemaining(p.seconds);deadline.current=Date.now()+p.seconds*1000;
   },[steps,vibrate]);
   const pause=useCallback(()=>{
-    setPreview(false);setPreviewClip(null);
+    setPreview(false);setPreviewClip(null);setReady1(false);setReady2(false);
     if(phase!=="active"||!deadline.current)return;
     Vibration.cancel();
     paused.current=Math.max(0,deadline.current-Date.now());
@@ -198,10 +201,11 @@ function ScopedStudio({rid,uid,libraryOnly,onClose}:{rid:string;uid:string;libra
   },[navigation,pause]);
   useEffect(()=>{
     if(phase!=="active")return;
-    const tick=()=>{if(!deadline.current)return;const n=secondsRemaining(deadline.current,Date.now());setRemaining(n);if(n===0)beginStep(index+1);};
+    const tick=()=>{if(!deadline.current)return;const n=secondsRemaining(deadline.current,Date.now());setRemaining(n);if(n===0){if(confirmEach&&index+1<steps.length){deadline.current=0;setReady1(false);setReady2(false);setPhase("between");}else beginStep(index+1);}};
     const id=setInterval(tick,performanceMode==="Eco"?500:performanceMode==="Turbo"?100:250);return()=>clearInterval(id);
-  },[phase,index,beginStep,performanceMode]);
+  },[phase,index,beginStep,performanceMode,confirmEach,steps.length]);
   function add(p:LivePrompt){setSteps(old=>[...old.filter(x=>x.text.trim()||old.length>1),{...p,id:randomUUID()}].slice(0,100));resetReady();}
+  function addSelected(){const selected=[...saved,...builtInPrompts].filter(p=>bulk.includes(p.id));setSteps(old=>[...old.filter(x=>x.text.trim()||old.length>1),...selected.map(p=>({...p,id:randomUUID()}))].slice(0,100));setBulk([]);resetReady();}
   const change=(id:string,p:LivePrompt)=>{setSteps(old=>old.map(x=>x.id===id?p:x));resetReady();};
   async function chooseAmbient(track:typeof generatedMusic[number]){
     const request=++musicRequest.current;const started=Date.now();setPreview(false);setPreparingMusic(true);setError("");resetReady();
@@ -221,9 +225,9 @@ function ScopedStudio({rid,uid,libraryOnly,onClose}:{rid:string;uid:string;libra
   }
   const close=()=>{deadline.current=0;setPreview(false);setPreviewClip(null);setPhase("ended");onClose();};
   const extend=(n:number)=>{if(phase!=="active")return;deadline.current+=n*1000;setSpan(v=>v+n);setRemaining(secondsRemaining(deadline.current,Date.now()));};
-  const active=phase==="active"||phase==="paused";
+  const active=phase==="active"||phase==="paused"||phase==="between";
   const clipId=active?current?.id:previewClip;
-  const selectedClip=clipId?clips[clipId]:undefined;
+  const selectedClip=clipId&&phase!=="between"?clips[clipId]:undefined;
   const readiness=<Row><Chip label={solo?"I am ready":"Partner 1 ready"} active={ready1} onPress={()=>setReady1(v=>!v)}/>{!solo&&<Chip label="Partner 2 ready" active={ready2} onPress={()=>setReady2(v=>!v)}/>}</Row>;
   return <Card><View className="gap-4 rounded-3xl p-4" style={{backgroundColor:"#170d14"}}>
     <Text className="text-h3" style={{color:gold}}>{libraryOnly?"Live Play Prompts":"Custom Guided Play"}</Text>
@@ -233,15 +237,15 @@ function ScopedStudio({rid,uid,libraryOnly,onClose}:{rid:string;uid:string;libra
     {selectedClip&&<NarrationPlayer key={String(clipId)+":"+clipVersion} uri={selectedClip.uri} playing={phase==="active"||!!previewClip} volume={voiceVolume} onSpeaking={setSpeaking} onError={setError}/>} 
     {!libraryOnly&&phase==="setup"&&<>
       <Text style={{color:gold}}>{steps.length} prompts · {durationLabel(total)}</Text>
-      <Row><Chip label="Session templates" active={showSequences} onPress={()=>setShowSequences(v=>!v)}/><Chip label="Random session" onPress={randomSequence}/><Chip label="Shuffle timeline" onPress={()=>{setSteps(old=>shuffled(old));resetReady();}}/><Chip label="Transition vibration" active={vibrate} onPress={()=>{setVibrate(v=>!v);resetReady();}}/></Row>
+      <Row><Chip label="Session templates" active={showSequences} onPress={()=>setShowSequences(v=>!v)}/><Chip label="Random session" onPress={randomSequence}/><Chip label="Shuffle timeline" onPress={()=>{setSteps(old=>shuffled(old));resetReady();}}/><Chip label="Transition vibration" active={vibrate} onPress={()=>{setVibrate(v=>!v);resetReady();}}/><Chip label="Confirm each transition" active={confirmEach} onPress={()=>{setConfirmEach(v=>!v);resetReady();}}/></Row>
       {showSequences&&<View className="gap-2">{[...sequences,...builtInSequences].map(seq=><View key={seq.id} className="gap-1 rounded-xl border p-3" style={{borderColor:"#654054",backgroundColor:"#281d36"}}><Text style={{color:gold}}>{seq.name}</Text><Text>{seq.steps.length} prompts · {durationLabel(seq.steps.reduce((n,p)=>n+p.seconds,0))}</Text><Action secondary label="Replace timeline with template" onPress={()=>loadSequence(seq)}/></View>)}</View>}
       <TextInput accessibilityLabel="Sequence name" value={sequenceName} onChangeText={setSequenceName} placeholder="Name this reusable sequence" placeholderTextColor="#b894a5" maxLength={60} style={inputStyle}/>
       <Action secondary label="Save sequence" disabled={!loaded||!rid||!uid||busy||!sequenceName.trim()||!steps.length||!steps.every(validPrompt)} onPress={()=>void saveSequence()}/>
       <Row><Chip label="Together" active={!solo} onPress={()=>{setSolo(false);resetReady();}}/><Chip label="Solo" active={solo} onPress={()=>{setSolo(true);resetReady();}}/></Row>
-      {steps.map((p,i)=><View key={p.id} className="gap-2"><Row><Text style={{color:gold}}>PROMPT {i+1}</Text><Chip label="↑" disabled={i===0} onPress={()=>{setSteps(old=>movePrompt(old,i,-1));resetReady();}}/><Chip label="↓" disabled={i===steps.length-1} onPress={()=>{setSteps(old=>movePrompt(old,i,1));resetReady();}}/><Chip label="Duplicate" disabled={steps.length>=100} onPress={()=>add(p)}/><Chip label="Remove" onPress={()=>{setSteps(old=>old.filter(x=>x.id!==p.id));resetReady();}}/></Row><PromptEditor prompt={p} voices={voices} onChange={v=>change(p.id,v)}/>
+      {steps.map((p,i)=><View key={p.id} className="gap-2"><Row><Text style={{color:gold}}>PROMPT {i+1}</Text><Chip label={expanded===p.id||steps.length===1?"Editing":"Edit"} active={expanded===p.id||steps.length===1} onPress={()=>setExpanded(v=>v===p.id?null:p.id)}/><Chip label="↑" disabled={i===0} onPress={()=>{setSteps(old=>movePrompt(old,i,-1));resetReady();}}/><Chip label="↓" disabled={i===steps.length-1} onPress={()=>{setSteps(old=>movePrompt(old,i,1));resetReady();}}/><Chip label="Duplicate" disabled={steps.length>=100} onPress={()=>add(p)}/><Chip label="Remove" onPress={()=>{setSteps(old=>old.filter(x=>x.id!==p.id));resetReady();}}/></Row>{expanded===p.id||steps.length===1?<><PromptEditor prompt={p} voices={voices} onChange={v=>change(p.id,v)}/>
       <Row><Chip label="Attach narration recording" onPress={()=>void pickNarration(p.id)}/>{clips[p.id]&&<><Chip label={previewClip===p.id?"Stop voice preview":"Preview voice recording"} active={previewClip===p.id} onPress={()=>{setPreviewClip(v=>v===p.id?null:p.id);setClipVersion(v=>v+1);}}/><Chip label="Detach recording" onPress={()=>{setPreviewClip(null);setClips(old=>{const next={...old};delete next[p.id];return next;});resetReady();}}/></>}</Row>
-      {clips[p.id]&&<Hint>{clips[p.id].name} · this session only; not uploaded or saved to the library.</Hint>}<Action secondary disabled={!validPrompt(p)||!loaded||!rid||!uid||busy} label="Save to prompt library" onPress={()=>void persist(p)}/></View>)}
-      <Action secondary label="Add custom prompt" disabled={steps.length>=100} onPress={()=>{setSteps(old=>[...old,blank()]);resetReady();}}/>
+      {clips[p.id]&&<Hint>{clips[p.id].name} · this session only; not uploaded or saved to the library.</Hint>}<Action secondary disabled={!validPrompt(p)||!loaded||!rid||!uid||busy} label="Save to prompt library" onPress={()=>void persist(p)}/></>:<View style={{backgroundColor:partnerColors[p.partner].background,borderColor:partnerColors[p.partner].border,borderWidth:1,borderRadius:12,padding:12}}><Text style={{color:partnerColors[p.partner].accent}}>{partnerLabels[p.partner]} · {durationLabel(p.seconds)}</Text><Text>{p.text||"Empty prompt"}</Text></View>}</View>)}
+      <Action secondary label="Add custom prompt" disabled={steps.length>=100} onPress={()=>{const p=blank();setSteps(old=>[...old,p]);setExpanded(p.id);resetReady();}}/>
       <Action secondary label={showLibrary?"Hide prompt library":"Import from prompt library"} onPress={()=>setShowLibrary(v=>!v)}/>
       <Action secondary label="Open Custom Voice Studio" onPress={()=>{setPreview(false);resetReady();router.push("/voice-labs");}}/>
       <Text style={{color:gold}}>Session performance</Text>
@@ -260,21 +264,22 @@ function ScopedStudio({rid,uid,libraryOnly,onClose}:{rid:string;uid:string;libra
     </>}
     {showLibrary&&!active&&phase==="setup"&&<>
       <Text className="text-h5" style={{color:gold}}>Prompt Library · {builtInPrompts.length} built-in</Text>
+      {!libraryOnly&&<Action secondary label={"Add selected prompts ("+bulk.length+")"} disabled={!bulk.length||steps.length>=100} onPress={addSelected}/>}
       <TextInput accessibilityLabel="Search prompts" value={search} onChangeText={v=>{setSearch(v);setLimit(12);}} placeholder="Search saved prompts..." placeholderTextColor="#b894a5" style={inputStyle}/>
       <Row>{["All",...categories].map(c=><Chip key={c} label={c} active={category===c} onPress={()=>{setCategory(c);setLimit(12);}}/>)}</Row>
       <Row>{(["all","wife","husband","both"] as const).map(p=><Chip key={p} label={p==="all"?"All partners":partnerLabels[p]} active={partnerFilter===p} onPress={()=>{setPartnerFilter(p);setLimit(12);}}/>)}<Chip label="Favourites" active={favouritesOnly} onPress={()=>{setFavouritesOnly(v=>!v);setLimit(12);}}/></Row>
       <Action secondary label="Create library prompt" onPress={()=>setDraft(blank())}/>
       {draft&&<><PromptEditor prompt={draft} voices={voices} onChange={setDraft}/><Action label={busy?"Saving…":"Save prompt"} disabled={busy||!loaded||!uid||!rid||!validPrompt(draft)} onPress={()=>void persist(draft)}/><Action secondary label="Cancel" onPress={()=>setDraft(null)}/></>}
-      {visible.slice(0,limit).map(p=><View key={p.id} className="gap-2 rounded-2xl border p-3" style={{backgroundColor:partnerColors[p.partner].background,borderColor:partnerColors[p.partner].border}}><Text style={{color:partnerColors[p.partner].accent}}>{partnerLabels[p.partner]} · {durationLabel(p.seconds)} · {p.category}</Text><Text>{p.text}</Text><Row><Chip label={favourites.includes(p.id)?"♥ Favourite":"♡ Favourite"} active={favourites.includes(p.id)} disabled={!loaded||!rid||!uid||busy} onPress={()=>void toggleFavourite(p.id)}/>{!libraryOnly&&<Chip label="Add to timeline" disabled={steps.length>=100} onPress={()=>add(p)}/>}<Chip label={p.id.startsWith("builtin-")?"Customize & save":"Edit saved prompt"} onPress={()=>setDraft({...p,id:p.id.startsWith("builtin-")?randomUUID():p.id})}/></Row></View>)}
+      {visible.slice(0,limit).map(p=><View key={p.id} className="gap-2 rounded-2xl border p-3" style={{backgroundColor:partnerColors[p.partner].background,borderColor:partnerColors[p.partner].border}}><Text style={{color:partnerColors[p.partner].accent}}>{partnerLabels[p.partner]} · {durationLabel(p.seconds)} · {p.category}</Text><Text>{p.text}</Text><Row><Chip label={favourites.includes(p.id)?"♥ Favourite":"♡ Favourite"} active={favourites.includes(p.id)} disabled={!loaded||!rid||!uid||busy} onPress={()=>void toggleFavourite(p.id)}/>{!libraryOnly&&<><Chip label="Add to timeline" disabled={steps.length>=100} onPress={()=>add(p)}/><Chip label={bulk.includes(p.id)?"Selected":"Select"} active={bulk.includes(p.id)} onPress={()=>setBulk(old=>old.includes(p.id)?old.filter(id=>id!==p.id):old.length<100?[...old,p.id]:old)}/></>}<Chip label={p.id.startsWith("builtin-")?"Customize & save":"Edit saved prompt"} onPress={()=>setDraft({...p,id:p.id.startsWith("builtin-")?randomUUID():p.id})}/></Row></View>)}
       {visible.length>limit&&<Action secondary label={"Show more ("+(visible.length-limit)+")"} onPress={()=>setLimit(v=>v+12)}/>}
-      <Hint>Saved prompts are private to your account. Built-in entries are 100 original activities, each available for three partner assignments.</Hint>
+      <Hint>Saved prompts are private to your account. Built-in entries are 300 original activities, each available for three partner assignments.</Hint>
     </>}
     {active&&current&&<>
       <Text style={{color:gold}}>LIVE PLAY · PROMPT {index+1} OF {steps.length}</Text>
       <View className="items-center justify-center" style={{height:208}}><Svg width={208} height={208} viewBox="0 0 220 220"><Circle cx={110} cy={110} r={94} stroke="#382431" strokeWidth={9} fill="none"/><Circle cx={110} cy={110} r={94} stroke={partnerColors[current.partner].accent} strokeWidth={9} fill="none" strokeDasharray={[590.62*Math.max(0,Math.min(1,remaining/span)),590.62]} strokeLinecap="round" transform="rotate(-90 110 110)"/></Svg><View className="absolute items-center"><Text className="text-h1">{durationLabel(remaining)}</Text><Text style={{color:partnerColors[current.partner].accent}}>{partnerLabels[current.partner].toUpperCase()} PROMPT</Text></View></View>
       <Text className="text-h3" style={{color:"#fff0f3",textAlign:"center"}}>{current.text}</Text>
       {steps[index+1]&&<View className="gap-2 rounded-2xl p-3" style={{backgroundColor:partnerColors[steps[index+1].partner].background}}><Text style={{color:partnerColors[steps[index+1].partner].accent}}>UP NEXT · {partnerLabels[steps[index+1].partner]}</Text><Text>{steps[index+1].text}</Text><Text>{durationLabel(steps[index+1].seconds)}</Text></View>}
-      {phase==="active"?<><Row><Chip label="Restart" onPress={()=>beginStep(index)}/><Chip label="Pause" onPress={pause}/><Chip label="Skip" onPress={()=>beginStep(index+1)}/></Row><Row>{[15,30,60].map(n=><Chip key={n} label={"+"+n+" sec"} onPress={()=>extend(n)}/>)}</Row></>:<><Hint>Paused. Confirm readiness before resuming.</Hint>{readiness}<Action label="Resume" disabled={!ready} onPress={()=>{resetReady();deadline.current=Date.now()+paused.current;setPhase("active");}}/></>}
+      {phase==="active"?<><Row><Chip label="Restart" onPress={()=>beginStep(index)}/><Chip label="Pause" onPress={pause}/><Chip label="Skip" onPress={()=>{if(confirmEach&&index+1<steps.length){deadline.current=0;resetReady();setPhase("between");}else beginStep(index+1);}}/></Row><Row>{[15,30,60].map(n=><Chip key={n} label={"+"+n+" sec"} onPress={()=>extend(n)}/>)}</Row></>:phase==="between"?<><Hint>Step complete. Confirm readiness for the next optional prompt.</Hint>{readiness}<Action label="Continue" disabled={!ready} onPress={()=>{resetReady();beginStep(index+1);setPhase("active");}}/></>:<><Hint>Paused. Confirm readiness before resuming.</Hint>{readiness}<Action label="Resume" disabled={!ready} onPress={()=>{resetReady();deadline.current=Date.now()+paused.current;setPhase("active");}}/></>}
       <Action danger label="STOP SESSION" onPress={()=>{deadline.current=0;setPreview(false);resetReady();setPhase("ended");}}/>
     </>}
     {phase==="ended"&&<><Text className="text-h3">Session complete</Text><Hint>Take a moment to check in together.</Hint><Action label="Back to editor" onPress={()=>{resetReady();setPhase("setup");}}/></>}
