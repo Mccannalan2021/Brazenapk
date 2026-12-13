@@ -38,3 +38,12 @@ Advisor references:
 - https://supabase.com/docs/guides/database/database-linter?lint=0005_unused_index
 - https://supabase.com/docs/guides/database/database-linter?lint=0029_authenticated_security_definer_function_executable
 - https://supabase.com/docs/guides/auth/password-security#password-strength-and-leaked-password-protection
+
+## Follow-up live catalog review
+Development: 108 public tables, zero without RLS; 191 public definer routines, 175 authenticated-callable, zero anonymous-callable. Production: 96 public tables, zero without RLS; 169 public definer routines, 154 authenticated-callable, zero anonymous-callable. Counts are catalog results, not exploit counts, and may differ from advisor totals including private schemas.
+- Development's single-column FK checks find three missing full covering indexes: deadline_lock_sessions.punishment_id, deadline_lock_sessions.relationship_id (the existing relationship index is partial, covering active sessions only), sentry_devices.user_id (the PK starts with relationship_id). See proposed SQL outside the migrations directory. Production lacks these development tables; do not apply it to production.
+- Backup snapshot_rows has non-null snapshot_id, table_name and row_data, with a nonunique (snapshot_id,table_name) index. Multiple rows per snapshot/table are expected. A surrogate identity may be suitable after restore compatibility review; do not manufacture uniqueness by deleting duplicate rows.
+- All examined development authenticated-callable public SECURITY DEFINER routines have an explicit search_path; selected preference, relationship, and inbox routines have fixed paths. The preference merge source enforces own-user active membership and an allowlist of client keys; server-managed voice keys are excluded. Direct table grants and negative authorization tests still need review.
+- Development voice sample/greeting buckets are private; configured file-size caps are 25 MiB and 5 MiB. This is not proof of per-object authorization.
+- Sentry request-body byte limit now applies during stream reads, strict bearer parsing and unexpected RPC-response rejection are implemented in source. No deployment or real device tests.
+- Leaked-password protection is still flagged in both projects. See the password security advisor link above; confirm plan eligibility and approval before enabling.
