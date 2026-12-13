@@ -43,6 +43,7 @@ export function notesOfType<T>(
   parse: (x: Record<string, unknown>) => T | null,
 ) {
   const out: { note: Note; data: T }[] = [];
+  let ordered = true;
   for (const note of notes) {
     const cached = classifications.get(note);
     if (cached && cached.body === note.body && cached.type !== type) continue;
@@ -53,9 +54,15 @@ export function notesOfType<T>(
     if (x?.type !== type) continue;
     // Give callers fresh JSON, as before: a parser cannot mutate another caller's data.
     const data = parse(x);
-    if (data) out.push({ note, data });
+    if (data) {
+      const previous = out[out.length - 1];
+      if (previous && previous.note.created_at.localeCompare(note.created_at) < 0) ordered = false;
+      out.push({ note, data });
+    }
   }
-  return out.sort((a, b) => b.note.created_at.localeCompare(a.note.created_at));
+  // Most record snapshots arrive newest-first. Avoid a redundant sort when they do;
+  // still support mutable inputs, mixed snapshots and arbitrary caller ordering.
+  return ordered ? out : out.sort((a, b) => b.note.created_at.localeCompare(a.note.created_at));
 }
 
 /**
