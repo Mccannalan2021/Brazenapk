@@ -44,3 +44,5 @@ Matching audio and favourites: explicit optional SHA-256 manifests coordinate lo
 Offline automation: opt-in coalesced encrypted snapshots preserve earlier saved datasets, and reconnect/foreground replay is limited to user-queued own preferences/favourites with identity verification. User can pause automatic sync. Preload generic inference fixed; native album uploads precheck size before allocation where supported. No full offline authorization bypass.
 
 Final integration pass: local audio starts muted by default, foreground checks prevent pending create/start after navigating away, round-trip-aware fractional shared clock drives bounded drift correction, and online favourite writes supersede queued changes in the same local serial queue. Added shared clock and offline contract regression tests. No physical-device claims.
+
+Consolidated PR #53 Draftbit cleanup into this release candidate. Retain the newer onlineManager implementation, existing regression tests, and dependency audit scripts. Older unresolved draft PRs remain separate. Physical-device testing waived; production not approved.

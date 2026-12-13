@@ -99,7 +99,7 @@ jobs:
           corepack enable
           yarn --version
 
-      - name: Prepare Draftbit dependencies
+      - name: Verify standalone dependencies
         run: |
           mkdir -p "$HOME/.yarn"
           if [[ ! -e "$HOME/.yarn/patches" ]]; then

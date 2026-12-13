@@ -19,8 +19,6 @@
   },
   "dependencies": {
     "@babel/core": "^7.29.0",
-    "@draftbit/babel-plugin-inject-jsx-source": "file:./.draftbit/packages/babel-plugin-inject-jsx-source",
-    "@draftbit/iframe-element-picker": "file:./.draftbit/packages/iframe-element-picker",
     "@expo-google-fonts/dev": "^0.4.86",
     "@expo-google-fonts/inter": "^0.4.1",
     "@expo-google-fonts/playfair-display": "^0.4.2",
