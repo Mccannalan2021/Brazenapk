@@ -36,14 +36,14 @@ try {
   assert(production.plugins.some(plugin => typeof plugin === "function" && plugin.name === "withAndroidBuildMemory"));
   assert.equal(production.android.package, "brazen.scott");
   assert(production.plugins.includes("./plugins/withBrazenSentry"));
-  assert.equal(production.android.runtimeVersion, "6.0.56-sentry");
+  assert.equal(production.android.runtimeVersion, "6.0.58-sentry-standard");
   assert.equal(production.android.googleServicesFile, "./google-services.json");
   assert.equal(production.extra.androidRemotePushEnabled, true);
   assert.equal(production.extra.androidRemotePushDisabled, undefined);
 
   const dev = config("devapk");
   assert.equal(dev.android.package, "brazen.scott.dev");
-  assert.equal(dev.android.runtimeVersion, "6.0.57-sentry");
+  assert.equal(dev.android.runtimeVersion, "6.0.58-sentry-dev");
   assert.equal(dev.android.googleServicesFile, "./google-services.dev.json");
   assert.equal(dev.extra.androidRemotePushEnabled, true);
   assert.equal(dev.extra.androidRemotePushDisabled, undefined);
@@ -71,6 +71,20 @@ try {
   delete process.env.EAS_BUILD;
   delete process.env.BRAZEN_LEGACY_DEV_OTA;
 
+  process.env.BRAZEN_PRE_SENTRY_OTA = "1";
+  const preSentryDev = config("devapk");
+  assert.equal(preSentryDev.version, "6.0.56");
+  assert.equal(preSentryDev.android.runtimeVersion, undefined);
+  assert.equal(preSentryDev.extra.androidRemotePushEnabled, true);
+  assert(!preSentryDev.plugins.includes("./plugins/withBrazenSentry"));
+  const preSentryStandard = config();
+  assert.equal(preSentryStandard.version, "6.0.55");
+  assert.equal(preSentryStandard.android.runtimeVersion, undefined);
+  process.env.EAS_BUILD = "true";
+  assert.throws(() => config("devapk"), /Pre-Sentry OTA flag/);
+  delete process.env.EAS_BUILD;
+  delete process.env.BRAZEN_PRE_SENTRY_OTA;
+
   const registered = config("devapk", validFile);
   assert.equal(registered.android.googleServicesFile, validFile);
   assert.equal(registered.extra.androidRemotePushEnabled, true);
@@ -90,5 +104,6 @@ try {
   delete process.env.BRAZEN_DEV_GOOGLE_SERVICES_FILE;
   delete process.env.BRAZEN_DEV_GOOGLE_SERVICES;
   delete process.env.BRAZEN_LEGACY_DEV_OTA;
+  delete process.env.BRAZEN_PRE_SENTRY_OTA;
   fs.rmSync(tempDir, { recursive: true, force: true });
 }

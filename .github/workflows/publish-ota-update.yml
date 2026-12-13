@@ -163,6 +163,7 @@ jobs:
       - name: Publish Android OTA update
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          BRAZEN_PRE_SENTRY_OTA: "1"
         run: eas update --platform android --channel "$OTA_CHANNEL" --environment "$OTA_CHANNEL" --message "$OTA_MESSAGE" --non-interactive
 
       - name: Publish development APK OTA update
@@ -171,6 +172,14 @@ jobs:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
           APP_VARIANT: devapk
         run: eas update --platform android --channel devapk --environment preview --message "$OTA_MESSAGE" --non-interactive
+
+      - name: Publish compatible OTA for existing Performance 3.0 APKs
+        if: ${{ matrix.channel == 'preview' }}
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          APP_VARIANT: devapk
+          BRAZEN_PRE_SENTRY_OTA: "1"
+        run: eas update --platform android --channel devapk --environment preview --message "$OTA_MESSAGE (existing 6.0.56 APK)" --non-interactive
 
       - name: Publish compatible OTA for existing development APKs
         if: ${{ matrix.channel == 'preview' }}
