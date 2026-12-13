@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { LifeDetails } from "./life-details";
+import {WidgetDeck} from "./lair-widgets";
 import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
 import { Image } from "expo-image";
 import { randomUUID } from "expo-crypto";
@@ -1385,7 +1386,8 @@ function MyProfile({ bm, theme, intimacy, desire }: ProfileData) {
       )}
       <Action label={saveLabel} disabled={a.busy} onPress={() => void a.run(save)} />
       {!locked && <LifeDetails mode="profile" />}
-      <Section title="More about you">
+      <WidgetDeck id="profile-tools" title="Profile shortcuts" widgets={[
+        {id:"profile-navigation",title:"More about you",fixed:true,content:<Section title="More about you">
         <MenuGroup>
           <NavigationRow
             title="Your body list"
@@ -1406,7 +1408,9 @@ function MyProfile({ bm, theme, intimacy, desire }: ProfileData) {
             onPress={() => router.push(R.contraception)}
           />
         </MenuGroup>
-      </Section>
+      </Section>},
+        {id:"profile-status",title:"Profile status",halfSafe:true,content:<Card><Text className="text-h6">{dirty?"Unsaved profile edits":locked?"Profile setup required":"Profile editor"}</Text><Hint>Save changes using the main profile action. Privacy and safety settings remain in the main editor.</Hint></Card>}
+      ]}/>
       <Sheet
         open={!!current}
         onClose={() => setSheet(null)}

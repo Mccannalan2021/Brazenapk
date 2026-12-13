@@ -51,3 +51,15 @@ async function testPerformancePreference(){
  console.log("Persistent performance selection and stale read guards passed.");
 }
 testPerformancePreference().catch(e=>{console.error(e);process.exitCode=1;});
+
+for(const file of ["inbox","love-notes","albums","media","profile"])assert.match(fs.readFileSync("components/bm/"+file+".tsx","utf8"),/<WidgetDeck/);
+const inboxTools=fs.readFileSync("components/bm/inbox.tsx","utf8");
+assert.match(inboxTools,/id:"inbox-filter",title:"Find notifications",fixed:true/);
+assert.match(inboxTools,/queueSeen\(unread.map\(n=>n.id\)\)/);
+assert.match(inboxTools,/data=\{visible\}/);
+const albums=fs.readFileSync("components/bm/albums.tsx","utf8");
+assert.match(albums,/counts.get\(x.id\)\?\?0/);
+assert.match(albums,/id:"album-search",title:"Find albums",fixed:true/);
+assert.match(fs.readFileSync("components/bm/profile.tsx","utf8"),/id:"profile-navigation",title:"More about you",fixed:true/);
+assert.match(fs.readFileSync("components/bm/media.tsx","utf8"),/id:"album-navigation",title:"Photo albums",fixed:true/);
+console.log("Private screen organization and fixed navigation contracts passed.");

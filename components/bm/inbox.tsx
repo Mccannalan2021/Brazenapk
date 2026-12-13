@@ -3,7 +3,9 @@ import { Platform, Pressable, View } from "react-native";
 import {onlineManager} from "@tanstack/react-query";
 import {enqueueNotificationReads} from "~/lib/bm/offline-database";
 import { router, useLocalSearchParams } from "expo-router";
-import { ErrorBox, Heading, Hint, Text, formatWhen, useAction, plural } from "./ui";
+import { Action, Card, Choice, Field, ErrorBox, Heading, Hint, Text, formatWhen, useAction, plural } from "./ui";
+import {WidgetDeck} from "./lair-widgets";
+import {archiveMatches} from "~/lib/bm/archive-search";
 import LucideIcon from "~/lib/icons/LucideIcon";
 import { useBM } from "~/lib/bm/provider";
 import { useData, useInvalidate } from "~/lib/bm/data";
@@ -45,6 +47,12 @@ async function markSeenIndividually(list: string[]) {
 /** The inbox: conversations, then one feed of notifications, unread first, with Send on top. */
 export function InboxScreen() {
   const bm = useBM();
+  return <ScopedInbox key={JSON.stringify([bm.session?.user.id,bm.relationship?.relationship_id])}/>;
+}
+function ScopedInbox(){
+  const bm = useBM();
+  const [filter,setFilter]=useState("All");
+  const [search,setSearch]=useState("");
   const d = useData("notifications", "tasks", "penance", "rewards", "initiations");
   const invalidate = useInvalidate();
   const seen = () => invalidate("notifications", "unread");
@@ -106,6 +114,7 @@ export function InboxScreen() {
     }))
     // What still needs you comes first: unread items, then the newest.
     .sort((x, y) => Number(y.unread) - Number(x.unread) || y.at.localeCompare(x.at)),[feed]);
+  const visible=useMemo(()=>data.filter(row=>(filter==="All"||(filter==="Unread"?row.unread:!row.unread))&&archiveMatches(search,row.notice.title,row.notice.body)),[data,filter,search]);
   const subtitle = husband
     ? "What she’s done and what’s waiting on your verdict. Tap one to deal with it."
     : "New orders and reminders. Read them, then obey them.";
@@ -136,7 +145,7 @@ export function InboxScreen() {
     <FeedList<FeedItem>
       status={d}
       loadingHeader={<Heading title={title} subtitle={subtitle} />}
-      data={data}
+      data={visible}
       keyExtractor={(x) => x.key}
       onRefresh={() => void pull.run(() => bm.refresh())}
       refreshing={pull.busy}
@@ -144,12 +153,16 @@ export function InboxScreen() {
       header={
         <>
           <Heading title={title} subtitle={subtitle} />
+          <WidgetDeck id="inbox-tools" title="Inbox tools" widgets={[
+            {id:"inbox-filter",title:"Find notifications",fixed:true,content:<Card><Choice label="Show" choices={["All","Unread","Seen"]} value={filter} onChange={setFilter}/><Field label="Search notifications" value={search} onChange={setSearch} maxLength={100}/><Hint>{visible.length} of {data.length} loaded notifications · {unread.length} unread in the full inbox</Hint>{(filter!=="All"||!!search)&&<Action secondary label="Show all notifications" onPress={()=>{setFilter("All");setSearch("");}}/>}</Card>},
+            {id:"inbox-summary",title:"Inbox overview",halfSafe:true,content:<Card><Text className="text-h5">{unread.length} unread</Text><Text>{feed.length-unread.length} seen</Text><Hint>Counts include all loaded inbox notifications, not only search results.</Hint></Card>}
+          ]}/>
           {!!a.message && <Hint>{a.message}</Hint>}
           {unread.length > 1 && (
             <View className="flex-row justify-end">
               <RowButton
                 icon="CheckCheck"
-                label={"Mark all " + unread.length + " as seen"}
+                label={"Mark all " + unread.length + " as seen (entire inbox)"}
                 disabled={a.busy}
                 onPress={() =>
                   void a.run(async () => {
@@ -163,7 +176,7 @@ export function InboxScreen() {
           <ErrorBox message={d.error || bm.error || a.error} />
         </>
       }
-      empty="All caught up. Suspiciously well-behaved."
+      empty={filter!=="All"||!!search.trim()?"No matching notifications. Clear filters to view the full inbox.":"All caught up. Suspiciously well-behaved."}
       footer={null}
       renderItem={({ item: row }) => {
         const item = row.notice;
