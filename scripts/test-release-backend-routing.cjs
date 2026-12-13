@@ -105,3 +105,10 @@ assert.equal(recapExports.recentReleaseNotes([]).length,0);
 // Preserve both existing development runtimes while adding the distinct Sentry runtime.
 assert.match(ota, /name: Publish Android OTA update\s+env:[\s\S]*?BRAZEN_PRE_SENTRY_OTA: "1"\s+run: eas update/);
 assert.match(ota, /name: Publish compatible OTA for existing Performance 3\.0 APKs[\s\S]*?APP_VARIANT: devapk\s+BRAZEN_PRE_SENTRY_OTA: "1"\s+run: eas update --platform android --channel devapk --environment preview/);
+
+// Standard native runtime is distinct from the development runtime. Keep legacy mapping too.
+assert.match(ota,/name: Publish standard Sentry and guidance OTA\s+env:[\s\S]*?run: eas update --platform android --channel "\$OTA_CHANNEL" --environment "\$OTA_CHANNEL"/);
+assert.match(ota,/name: Publish compatible OTA for existing Performance 3\.0 APKs[\s\S]*?BRAZEN_PRE_SENTRY_OTA: "1"/);
+const standardStep=ota.split("name: Publish standard Sentry and guidance OTA")[1].split("      - name:")[0];
+assert.doesNotMatch(standardStep,/APP_VARIANT:|BRAZEN_PRE_SENTRY_OTA:|BRAZEN_LEGACY_DEV_OTA:/);
+console.log("Standard and development native OTA routing contracts passed.");

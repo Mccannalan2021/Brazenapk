@@ -166,6 +166,13 @@ jobs:
           BRAZEN_PRE_SENTRY_OTA: "1"
         run: eas update --platform android --channel "$OTA_CHANNEL" --environment "$OTA_CHANNEL" --message "$OTA_MESSAGE" --non-interactive
 
+      # Standard native APKs use a different runtime from devapk. Keep both
+      # legacy and new standard bundles on their own channel.
+      - name: Publish standard Sentry and guidance OTA
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: eas update --platform android --channel "$OTA_CHANNEL" --environment "$OTA_CHANNEL" --message "$OTA_MESSAGE (standard native runtime)" --non-interactive
+
       - name: Publish compatible OTA for existing Performance 3.0 APKs
         if: ${{ matrix.channel == 'preview' }}
         env:
