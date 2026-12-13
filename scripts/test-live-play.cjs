@@ -1,0 +1,32 @@
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const vm = require("node:vm");
+const ts = require("typescript");
+const source = fs.readFileSync("lib/bm/live-play-prompts.ts","utf8");
+const compiled = ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+const e = {};
+vm.runInNewContext(compiled,{exports:e});
+assert.equal(e.builtInPrompts.length,300);
+assert.equal(new Set(e.builtInPrompts.map(p=>p.id)).size,300);
+assert.equal(new Set(e.builtInPrompts.map(p=>p.text)).size,100);
+assert.ok(e.builtInPrompts.every(e.validPrompt));
+assert.equal(e.categories.length,10);
+const prompt=e.builtInPrompts[0];
+assert.equal(e.validPrompt({...prompt,seconds:0}),false);
+assert.equal(e.validPrompt({...prompt,seconds:1.5}),false);
+assert.equal(e.validPrompt({...prompt,partner:"invalid"}),false);
+assert.equal(e.validPrompt({...prompt,text:" "}),false);
+assert.equal(e.durationLabel(125),"2:05");
+assert.equal(e.secondsRemaining(5000,3999),2);
+assert.equal(e.secondsRemaining(5000,5001),0);
+assert.equal(e.movePrompt(["a","b","c"],1,-1).join(","),"b,a,c");
+assert.equal(e.movePrompt(["a","b"],0,-1).join(","),"a,b");
+for(const name of ["midnight","dark-romance","slow-connection","energy","relaxation"]){
+  const audio=fs.readFileSync("assets/live-play/"+name+".wav");
+  assert.equal(audio.toString("ascii",0,4),"RIFF");
+  assert.equal(audio.toString("ascii",8,12),"WAVE");
+  assert.equal(audio.readUInt32LE(24),16000);
+  assert.equal(audio.readUInt32LE(40),384000);
+  assert.equal(audio.length,384044);
+}
+console.log("Live Play prompt model and original audio assets verified.");

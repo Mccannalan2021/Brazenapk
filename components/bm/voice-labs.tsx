@@ -44,11 +44,31 @@ function AudioPreview({ uri, label = "Play voice preview" }: { uri: string; labe
   );
 }
 
+function VoiceChoice({label,values,value,onChange}:{label:string;values:string[];value:string;onChange:(s:string)=>void}) {
+  return <View className="gap-2"><Text style={{color:"#e8bd91"}}>{label}</Text><View className="flex-row flex-wrap gap-2">{values.map(v=><Pressable key={v} accessibilityRole="button" accessibilityState={{selected:v===value}} onPress={()=>onChange(v)} style={{padding:9,borderRadius:18,borderWidth:1,borderColor:v===value?"#e8bd91":"#654054",backgroundColor:v===value?"#6e2445":"#24151f"}}><Text>{v}</Text></Pressable>)}</View></View>;
+}
+function VoiceLevel({label,value,onChange}:{label:string;value:number;onChange:(n:number)=>void}) {
+  const [width,setWidth]=useState(1);
+  const update=(x:number)=>onChange(Math.max(0,Math.min(100,Math.round(x/width*100))));
+  return <View className="gap-2"><View className="flex-row justify-between"><Text>{label}</Text><Text style={{color:"#e8bd91"}}>{value}%</Text></View>
+    <View accessibilityRole="adjustable" accessibilityLabel={label} accessibilityValue={{min:0,max:100,now:value}} accessibilityActions={[{name:"increment"},{name:"decrement"}]} onAccessibilityAction={e=>onChange(Math.max(0,Math.min(100,value+(e.nativeEvent.actionName==="increment"?5:-5))))} onLayout={e=>setWidth(Math.max(1,e.nativeEvent.layout.width))} onStartShouldSetResponder={()=>true} onResponderGrant={e=>update(e.nativeEvent.locationX)} onResponderMove={e=>update(e.nativeEvent.locationX)} style={{height:32,justifyContent:"center"}}>
+      <View pointerEvents="none" style={{height:8,borderRadius:4,backgroundColor:"#543846"}}><View style={{height:8,borderRadius:4,width:(value+"%") as `${number}%`,backgroundColor:"#e8bd91"}}/></View>
+    </View></View>;
+}
 export function VoiceLabsScreen() {
   const bm = useBM();
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
-  const [sample, setSample] = useState("Hello. I'm here with you. Let's make tonight feel a little more special.");
+  const [voiceType,setVoiceType]=useState("Male");
+  const [accent,setAccent]=useState("British");
+  const [personality,setPersonality]=useState("Confident");
+  const [pitch,setPitch]=useState(30);
+  const [speed,setSpeed]=useState(45);
+  const [warmth,setWarmth]=useState(75);
+  const [expression,setExpression]=useState(85);
+  const voiceDescription=([voiceType+" adult fictional narrator",accent+" accent",personality+" delivery","Pitch "+pitch+"/100 from low to high","Pace "+speed+"/100 from slow to fast","Warmth "+warmth+"/100","Expression "+expression+"/100",description.trim()].join(". ")).slice(0,1000);
+
+  const [sample, setSample] = useState("Hello, welcome. Take a moment to settle in, find a comfortable place, and listen to the sound of my voice as we begin.");
   const [language, setLanguage] = useState("en");
   const [previews, setPreviews] = useState<Preview[]>([]);
   const [selected, setSelected] = useState("");
@@ -96,13 +116,12 @@ export function VoiceLabsScreen() {
   const design = async () => {
     setError(""); setNotice(""); setPreviews([]); setSelected("");
     if (!rid || !uid) return setError("Connect your partner account before creating characters.");
-    if (description.trim().length < 20) return setError("Describe the character's voice in at least 20 characters.");
     if (sample.trim().length < 100 || sample.trim().length > 1000) return setError("The preview line must be between 100 and 1,000 characters.");
     if (!/^[a-z]{2,3}(-[A-Z]{2})?$/.test(language.trim())) return setError("Use a language code such as en, fr or en-CA.");
     setBusy(true);
     try {
       const { data, error: fnError } = await supabase.functions.invoke("design-character-voice", {
-        body: { relationshipId: rid, voiceDescription: description.trim(), previewText: sample.trim(), language: language.trim() },
+        body: { relationshipId: rid, voiceDescription, previewText: sample.trim(), language: language.trim() },
       });
       if (fnError) throw fnError;
       if (!Array.isArray(data?.previews) || data.previews.length === 0) throw new Error(data?.error || "No voice previews were returned.");
@@ -120,7 +139,7 @@ export function VoiceLabsScreen() {
     setBusy(true); setError(""); setNotice("");
     try {
       const { data, error: fnError } = await supabase.functions.invoke("save-character-voice", {
-        body: { relationshipId: rid, generatedVoiceId: selected, name: name.trim() || "New character", description: description.trim(), language: language.trim() },
+        body: { relationshipId: rid, generatedVoiceId: selected, name: name.trim() || "New character", description: voiceDescription, language: language.trim() },
       });
       if (fnError) throw fnError;
       if (!data?.savedVoiceId) throw new Error(data?.error || "The voice could not be saved.");
@@ -156,6 +175,15 @@ export function VoiceLabsScreen() {
               <View className="gap-3 rounded-2xl border p-4" style={{backgroundColor:"#190e16",borderColor:"#654054"}}>
               <Text className="text-h3" style={{color:"#e8bd91"}}>Create your narrator</Text>
               <Eyebrow>CHARACTER PROFILE</Eyebrow>
+              <View className="items-center gap-2 py-3"><View className="h-20 w-20 items-center justify-center rounded-full" style={{backgroundColor:voiceType==="Male"?"#203d65":"#793651"}}><Text className="text-h2">♫</Text></View><Text className="text-h3">{name||"Unnamed voice"}</Text><Text style={{color:"#e8bd91"}}>{accent} · {personality}</Text></View>
+              <VoiceChoice label="Voice type" values={["Male","Female"]} value={voiceType} onChange={setVoiceType}/>
+              <VoiceChoice label="Accent" values={["British","American","Canadian","Scottish","Irish","Australian","French","German","Spanish","Russian"]} value={accent} onChange={setAccent}/>
+              <VoiceChoice label="Personality" values={["Confident","Commanding","Gentle","Mysterious","Romantic","Playful","Reassuring","Elegant"]} value={personality} onChange={setPersonality}/>
+              <VoiceLevel label="Voice pitch" value={pitch} onChange={setPitch}/>
+              <VoiceLevel label="Speaking speed" value={speed} onChange={setSpeed}/>
+              <VoiceLevel label="Warmth" value={warmth} onChange={setWarmth}/>
+              <VoiceLevel label="Emotional expression" value={expression} onChange={setExpression}/>
+              <Hint>These controls describe the desired fictional voice to the provider; they are not exact acoustic parameters. Creating previews may use provider credits.</Hint>
               <Text className="text-caption text-muted-foreground">Create fictional narrators, hosts and characters. Do not imitate a real person's voice or identity without permission.</Text>
               <TextInput value={name} onChangeText={setName} placeholder="Character name (e.g. Nova)" placeholderTextColor="#888" className="rounded-xl border border-border bg-background px-3 py-3 text-foreground" />
               <TextInput value={description} onChangeText={setDescription} multiline maxLength={1000} placeholder="Describe the sound: adult, warm low voice, relaxed pace, playful confidence, clear Canadian English accent…" placeholderTextColor="#888" className="min-h-24 rounded-xl border border-border bg-background px-3 py-3 text-foreground" />
