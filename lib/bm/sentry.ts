@@ -65,12 +65,9 @@ export function selectSentryAccount(owner: string | null, rid = "") {
 
 export async function requestSentryNotifications() {
   if (!sentry) return;
-  if (
-    (await Notifications.getPermissionsAsync()).granted ||
-    (await Notifications.requestPermissionsAsync()).granted
-  )
-    return;
-  await sentry.settings("notifications");
+  const permission = await Notifications.getPermissionsAsync();
+  if (!permission.granted) await Notifications.requestPermissionsAsync();
+  if (!sentry.state().notifications) await sentry.settings("notifications");
 }
 
 export async function pairSentry(relationship: string, owner: string, stopBoth: boolean) {

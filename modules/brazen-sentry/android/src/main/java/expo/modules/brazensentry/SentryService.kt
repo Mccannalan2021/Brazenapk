@@ -49,6 +49,7 @@ class SentryService : Service(), SensorEventListener {
   private var resync = false
   @Volatile private var stopping = false
   private var armedAt = 0L
+  private var monitoringExpiresAt = 0L
   private var latched: Incident? = null
   private var alarmAt = 0L
   private var owner: String? = null
@@ -64,6 +65,7 @@ class SentryService : Service(), SensorEventListener {
   private val place = Runnable { armSensors() }
   private val sound = Runnable { soundWhenDue() }
   private val poll = Runnable { syncRelay() }
+  private val overnightExpiry = Runnable { if (monitoring) { stopSensing(); recordPhase("interrupted"); updateServiceNotice("Overnight protection ended. Open Sentry to re-arm."); stopSelf() } }
 
   override fun onCreate() {
     super.onCreate()
@@ -121,9 +123,17 @@ class SentryService : Service(), SensorEventListener {
     armedAt = 0
     baseline = null
     monitoring = true
-    val motion = wakeSensor(sensors) ?: sensors.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
-    if (motion != null && sensors.registerListener(this, motion, SensorManager.SENSOR_DELAY_GAME, 0)
-      && !motion.isWakeUpSensor) sensorLock.acquire(12 * 60 * 60 * 1_000L)
+    monitoringExpiresAt = SystemClock.elapsedRealtime() + OVERNIGHT_LIMIT
+    val wake = wakeSensor(sensors)
+    var motion = wake ?: sensors.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+    var registered = motion != null && sensors.registerListener(this, motion, SensorManager.SENSOR_DELAY_GAME, 0)
+    if (!registered && wake != null) {
+      motion = sensors.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+      registered = motion != null && sensors.registerListener(this, motion, SensorManager.SENSOR_DELAY_GAME, 0)
+    }
+    if (registered && motion?.isWakeUpSensor == false) sensorLock.acquire(OVERNIGHT_LIMIT)
+    handler.removeCallbacks(overnightExpiry)
+    handler.postDelayed(overnightExpiry, OVERNIGHT_LIMIT)
     ContextCompat.registerReceiver(this, powerEvents,
       IntentFilter().apply {
         addAction(Intent.ACTION_POWER_DISCONNECTED)
@@ -131,7 +141,7 @@ class SentryService : Service(), SensorEventListener {
       }, ContextCompat.RECEIVER_EXPORTED)
     receiverRegistered = true
     recordPhase("armed")
-    updateServiceNotice("Armed for movement, wake, buttons and charger removal.")
+    updateServiceNotice(if (registered) "Armed for movement, wake and charger removal." else "Armed for wake and charger removal; motion sensor unavailable.")
   }
 
   override fun onSensorChanged(event: SensorEvent) {
@@ -147,6 +157,7 @@ class SentryService : Service(), SensorEventListener {
 
   private fun trigger(reason: String) {
     if (!monitoring || latched != null || active.isNotEmpty()) return
+    if (SystemClock.elapsedRealtime() >= monitoringExpiresAt) { overnightExpiry.run(); return }
     latched = Incident(UUID.randomUUID().toString(), reason, test = false, remote = false)
     alarmAt = SystemClock.elapsedRealtime() + TRIGGER_DELAY
     alarmLock.acquire(15_000)
@@ -210,7 +221,7 @@ class SentryService : Service(), SensorEventListener {
     stopping = true
     currentPhase = "off"
     val ids = active.values.filterNot(Incident::test).map(Incident::id)
-    store.prefs.edit().putBoolean("engaged", false).commit()
+    store.clearInterrupted(owner)
     if (stopPartner && ids.isNotEmpty() && store.prefs.getBoolean("stopBoth", false)) {
       network.execute {
         ids.forEach { runCatching { relay.call("stop", JSONObject().put("id", it)) } }
@@ -228,6 +239,7 @@ class SentryService : Service(), SensorEventListener {
     armedAt = 0
     active.clear()
     outputs.stop()
+    if (alarmLock.isHeld) alarmLock.release()
     getSystemService(NotificationManager::class.java).cancel(ALARM_NOTIFICATION)
   }
 
@@ -238,6 +250,7 @@ class SentryService : Service(), SensorEventListener {
 
   private fun syncRelay() {
     if (stopping || instance !== this) return
+    if (monitoring && SystemClock.elapsedRealtime() >= monitoringExpiresAt) { overnightExpiry.run(); return }
     handler.removeCallbacks(poll)
     if (store.pairing() == null) {
       if (!engaged()) stopSelf()
@@ -248,16 +261,24 @@ class SentryService : Service(), SensorEventListener {
       return
     }
     sending = true
-    val outbox = store.prefs.getString("outbox", null)
+    val pendingOutbox = store.prefs.getString("outbox", null)
+    val outbox = pendingOutbox?.takeIf {
+      val age = System.currentTimeMillis() - runCatching { JSONObject(it).getLong("startedAt") }.getOrDefault(0)
+      age in 0L..45_000L
+    }
+    if (pendingOutbox != null && outbox == null) {
+      store.prefs.edit().remove("outbox").putString("partnerStatus", "Partner delivery window expired").apply()
+    }
     val incidentId = active.values.firstOrNull { !it.remote }?.id
     network.execute {
-      val sent = outbox?.let { runCatching { relay.call("publish", JSONObject(it)) }.getOrNull() }
+      val sent = outbox?.takeIf { !stopping && store.owner() == owner }?.let { runCatching { relay.call("publish", JSONObject(it)) }.getOrNull() }
       val status = runCatching { relay.call("pull", JSONObject().putOpt("id", incidentId)) }.getOrNull()
       handler.post {
         sending = false
         if (stopping || instance !== this || store.owner() != owner) return@post
         if (sent != null && store.prefs.getString("outbox", null) == outbox)
           store.prefs.edit().remove("outbox").apply()
+        if (status == null && active.values.any { !it.remote }) store.prefs.edit().putString("partnerStatus", "Partner delivery unverified; checking connection").apply()
         status?.let(::applyRelay)
         if (resync) {
           resync = false
@@ -332,6 +353,8 @@ class SentryService : Service(), SensorEventListener {
 
   private fun stopSensing() {
     monitoring = false
+    monitoringExpiresAt = 0L
+    handler.removeCallbacks(overnightExpiry)
     if (receiverRegistered) {
       unregisterReceiver(powerEvents)
       receiverRegistered = false
@@ -381,6 +404,7 @@ class SentryService : Service(), SensorEventListener {
     private const val ALARM_NOTIFICATION = 802
     private const val PARTNER_NOTIFICATION = 803
     private const val TRIGGER_DELAY = 3_000L
+    private const val OVERNIGHT_LIMIT = 12 * 60 * 60 * 1_000L
     @Volatile private var instance: SentryService? = null
     @Volatile private var currentPhase = "off"
     @Volatile private var sentryScreenVisible = false
@@ -392,7 +416,12 @@ class SentryService : Service(), SensorEventListener {
     }
 
     fun stopForAccountChange() { instance?.disarm(false) }
-    internal fun stopFromPin(stopBoth: Boolean) { instance?.disarm(stopBoth) }
+    internal fun stopFromPin(store: SentryStore, expectedOwner: String?, stopBoth: Boolean) {
+      if (expectedOwner.isNullOrEmpty() || store.owner() != expectedOwner) return
+      val running = instance
+      if (running != null && running.owner == expectedOwner) running.disarm(stopBoth)
+      else store.clearInterrupted(expectedOwner)
+    }
     internal fun phase(store: SentryStore) =
       if (instance == null && store.prefs.getBoolean("engaged", false)) "interrupted" else currentPhase
 
@@ -409,8 +438,9 @@ class SentryService : Service(), SensorEventListener {
 
     fun notificationUsable(context: Context): Boolean {
       val manager = context.getSystemService(NotificationManager::class.java)
-      return manager.areNotificationsEnabled() && manager.getNotificationChannel(ALARM_CHANNEL)
-        ?.importance?.let { it > NotificationManager.IMPORTANCE_NONE } == true
+      return manager.areNotificationsEnabled() && listOf(STATUS_CHANNEL, ALARM_CHANNEL).all { channel ->
+        manager.getNotificationChannel(channel)?.importance?.let { it > NotificationManager.IMPORTANCE_NONE } == true
+      }
     }
 
     fun fullScreenAllowed(context: Context): Boolean =

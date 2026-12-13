@@ -51,7 +51,7 @@ class SentryActivity : Activity() {
   }
 
   private fun show() {
-    if (owner == null || store.owner() != owner) { finish(); return }
+    if (owner.isNullOrEmpty() || store.owner() != owner) { finish(); return }
     configuring = intent.getBooleanExtra("setup", false) && !store.pinReady()
     val layout = LinearLayout(this).apply {
       orientation = LinearLayout.VERTICAL
@@ -64,7 +64,7 @@ class SentryActivity : Activity() {
       textSize = 26f
     }
     val instructions = TextView(this).apply {
-      text = if (configuring) "Enter the same six-digit PIN on both parents’ phones."
+      text = if (configuring) "Choose a six-digit PIN for this phone. You can use Android screen-lock recovery."
         else "Enter your six-digit Sentry PIN to stop the alarm or disarm this phone."
     }
     val first = pinField("Six-digit PIN")
@@ -90,13 +90,14 @@ class SentryActivity : Activity() {
       Thread {
         val error = runCatching {
           if (store.owner() != owner) "Open Sentry Mode from the current account."
-          else if (!setup) store.verifyPin(pin)
-          else if (store.savePin(pin, confirm)) null else "Use six digits and enter the same PIN twice."
+          else if (!setup) store.verifyPin(owner, pin)
+          else if (store.savePin(owner, pin, confirm)) null else "Use six digits and enter the same PIN twice."
         }.getOrElse { "The PIN could not be verified on this phone." }
         runOnUiThread {
           if (isFinishing || isDestroyed) return@runOnUiThread
+          if (store.owner() != owner) { finish(); return@runOnUiThread }
           if (error == null) {
-            if (!setup) SentryService.stopFromPin(stopBoth)
+            if (!setup) SentryService.stopFromPin(store, owner, stopBoth)
             finish()
           } else {
             result.text = error
@@ -141,8 +142,8 @@ class SentryActivity : Activity() {
   override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
     super.onActivityResult(requestCode, resultCode, data)
     if (requestCode == RECOVERY_REQUEST && resultCode == RESULT_OK && store.owner() == owner) {
-      SentryService.stopFromPin(false)
-      store.clearPin()
+      SentryService.stopFromPin(store, owner, false)
+      store.clearPin(owner)
       finish()
     }
   }

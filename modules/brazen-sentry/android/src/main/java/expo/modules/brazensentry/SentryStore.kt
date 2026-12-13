@@ -40,14 +40,16 @@ internal class SentryStore(context: Context) {
     true
   }
 
-  fun savePin(first: String, second: String): Boolean = synchronized(lock) {
+  fun savePin(expectedOwner: String?, first: String, second: String): Boolean = synchronized(lock) {
+    if (expectedOwner.isNullOrEmpty() || owner() != expectedOwner || pinReady()) return@synchronized false
     if (first != second || !first.matches(Regex("[0-9]{6}"))) return@synchronized false
     val salt = ByteArray(16).also(SecureRandom()::nextBytes)
     write("pin", encode(salt) + "." + encode(hash(first, salt)))
     prefs.edit().remove("pinFailures").remove("retryAfter").commit()
   }
 
-  fun verifyPin(pin: String): String? = synchronized(lock) {
+  fun verifyPin(expectedOwner: String?, pin: String): String? = synchronized(lock) {
+    if (expectedOwner.isNullOrEmpty() || owner() != expectedOwner) return@synchronized "Sentry account changed."
     val now = System.currentTimeMillis()
     val remaining = (prefs.getLong("retryAfter", 0) - now).coerceIn(0, 30_000)
     if (remaining > 0) return@synchronized "Try again in ${(remaining + 999) / 1_000} seconds."
@@ -64,7 +66,15 @@ internal class SentryStore(context: Context) {
     "Incorrect PIN."
   }
 
-  fun clearPin() = prefs.edit().remove("pin").remove("pinFailures").remove("retryAfter").commit()
+  fun clearPin(expectedOwner: String?): Boolean = synchronized(lock) {
+    if (expectedOwner.isNullOrEmpty() || owner() != expectedOwner) return@synchronized false
+    prefs.edit().remove("pin").remove("pinFailures").remove("retryAfter").commit()
+  }
+
+  fun clearInterrupted(expectedOwner: String?): Boolean = synchronized(lock) {
+    if (expectedOwner.isNullOrEmpty() || owner() != expectedOwner) return@synchronized false
+    prefs.edit().putBoolean("engaged", false).remove("outbox").commit()
+  }
 
   fun pairing(expectedOwner: String? = owner()): JSONObject? = synchronized(lock) {
     if (owner() == expectedOwner) read("pairing")?.let { runCatching { JSONObject(it) }.getOrNull() }
