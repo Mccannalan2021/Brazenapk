@@ -1,4 +1,4 @@
-import React, {useCallback,useEffect,useMemo,useRef,useState} from "react";
+import React, {useCallback,useDeferredValue,useEffect,useMemo,useRef,useState} from "react";
 import {AppState,Pressable,TextInput,View,Vibration} from "react-native";
 import {router,useNavigation} from "expo-router";
 import {randomUUID} from "expo-crypto";
@@ -9,6 +9,7 @@ import {Action,Card,Hint,Text} from "./ui";
 import {useBM} from "~/lib/bm/provider";
 import {ambientGroups,generatedMusic} from "~/lib/bm/live-play-music";
 import {prepareAmbient} from "~/lib/bm/live-play-music-cache";
+import {recordPerformance} from "~/lib/bm/performance";
 import {loadCoupleSettings,saveCoupleSettings} from "~/lib/bm/couple-experience";
 import {builtInPrompts,builtInSequences,validSequence,shuffled,type LiveSequence,categories,durationLabel,movePrompt,partnerColors,partnerLabels,secondsRemaining,validPrompt,type LivePrompt,type Partner} from "~/lib/bm/live-play-prompts";
 
@@ -87,6 +88,8 @@ function ScopedStudio({rid,uid,libraryOnly,onClose}:{rid:string;uid:string;libra
   const [showLibrary,setShowLibrary]=useState(libraryOnly);
   const [category,setCategory]=useState("All");
   const [search,setSearch]=useState("");
+  const deferredSearch=useDeferredValue(search);
+  const [performanceMode,setPerformanceMode]=useState<"Eco"|"Adaptive"|"Turbo">("Adaptive");
   const [limit,setLimit]=useState(12);
   const [phase,setPhase]=useState<"setup"|"active"|"paused"|"ended">("setup");
   const [ready1,setReady1]=useState(false);
@@ -170,7 +173,7 @@ function ScopedStudio({rid,uid,libraryOnly,onClose}:{rid:string;uid:string;libra
     }catch(e){setError(e instanceof Error?e.message:"Favourite was not saved.");}
     finally{saving.current=false;setBusy(false);}
   }
-  const visible=useMemo(()=>[...saved,...builtInPrompts].filter(p=>(category==="All"||p.category===category)&&(partnerFilter==="all"||p.partner===partnerFilter)&&(!favouritesOnly||favourites.includes(p.id))&&p.text.toLowerCase().includes(search.toLowerCase())),[saved,category,search,partnerFilter,favouritesOnly,favourites]);
+  const visible=useMemo(()=>[...saved,...builtInPrompts].filter(p=>(category==="All"||p.category===category)&&(partnerFilter==="all"||p.partner===partnerFilter)&&(!favouritesOnly||favourites.includes(p.id))&&p.text.toLowerCase().includes(deferredSearch.toLowerCase())),[saved,category,deferredSearch,partnerFilter,favouritesOnly,favourites]);
   function loadSequence(seq:LiveSequence){setSteps(seq.steps.map(p=>({...p,id:randomUUID()})));resetReady();}
   function randomSequence(){const pool=builtInPrompts.filter(p=>p.partner==="both"&&!["Check-ins","Aftercare"].includes(p.category));const start=builtInPrompts.find(p=>p.category==="Check-ins"&&p.partner==="both")!;const end=builtInPrompts.find(p=>p.category==="Aftercare"&&p.partner==="both")!;loadSequence({id:"random",name:"Random",steps:[start,...shuffled(pool).slice(0,8),end]});}
   const total=steps.reduce((n,p)=>n+p.seconds,0);
@@ -196,15 +199,15 @@ function ScopedStudio({rid,uid,libraryOnly,onClose}:{rid:string;uid:string;libra
   useEffect(()=>{
     if(phase!=="active")return;
     const tick=()=>{if(!deadline.current)return;const n=secondsRemaining(deadline.current,Date.now());setRemaining(n);if(n===0)beginStep(index+1);};
-    const id=setInterval(tick,250);return()=>clearInterval(id);
-  },[phase,index,beginStep]);
+    const id=setInterval(tick,performanceMode==="Eco"?500:performanceMode==="Turbo"?100:250);return()=>clearInterval(id);
+  },[phase,index,beginStep,performanceMode]);
   function add(p:LivePrompt){setSteps(old=>[...old.filter(x=>x.text.trim()||old.length>1),{...p,id:randomUUID()}].slice(0,100));resetReady();}
   const change=(id:string,p:LivePrompt)=>{setSteps(old=>old.map(x=>x.id===id?p:x));resetReady();};
   async function chooseAmbient(track:typeof generatedMusic[number]){
-    const request=++musicRequest.current;setPreview(false);setPreparingMusic(true);setError("");resetReady();
+    const request=++musicRequest.current;const started=Date.now();setPreview(false);setPreparingMusic(true);setError("");resetReady();
     try{const uri=await prepareAmbient(track.id);if(request===musicRequest.current)setMusic({uri,name:track.name});}
     catch{if(request===musicRequest.current)setError("Could not prepare this offline ambient track.");}
-    finally{if(request===musicRequest.current)setPreparingMusic(false);}
+    finally{recordPerformance("live-play:ambient-prepare",Date.now()-started);if(request===musicRequest.current)setPreparingMusic(false);}
   }
   async function pickNarration(id:string){
     setPreviewClip(null);resetReady();
@@ -241,6 +244,9 @@ function ScopedStudio({rid,uid,libraryOnly,onClose}:{rid:string;uid:string;libra
       <Action secondary label="Add custom prompt" disabled={steps.length>=100} onPress={()=>{setSteps(old=>[...old,blank()]);resetReady();}}/>
       <Action secondary label={showLibrary?"Hide prompt library":"Import from prompt library"} onPress={()=>setShowLibrary(v=>!v)}/>
       <Action secondary label="Open Custom Voice Studio" onPress={()=>{setPreview(false);resetReady();router.push("/voice-labs");}}/>
+      <Text style={{color:gold}}>Session performance</Text>
+      <Row>{(["Eco","Adaptive","Turbo"] as const).map(mode=><Chip key={mode} label={mode} active={performanceMode===mode} onPress={()=>setPerformanceMode(mode)}/>)}</Row>
+      <Hint>Controls countdown refresh frequency. The timer uses the same deadline in every mode.</Hint>
       <Text className="text-h5" style={{color:gold}}>Live Play Audio</Text>
       <Row>{ambientGroups.map(group=><Chip key={group} label={group} active={musicGroup===group} onPress={()=>setMusicGroup(group)}/>)}</Row>
       <Row>{starterMusic.filter(track=>track.name===musicGroup).map(track=><Chip key={track.name} label={track.name} active={music?.uri===track.uri} onPress={()=>{++musicRequest.current;setPreparingMusic(false);setPreview(false);setMusic(track);resetReady();}}/>)}{generatedMusic.filter(track=>track.group===musicGroup).map(track=><Chip key={track.id} label={track.name.split(" · ")[1]} active={music?.name===track.name} onPress={()=>void chooseAmbient(track)}/>)}</Row>

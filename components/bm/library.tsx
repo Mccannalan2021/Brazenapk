@@ -1,4 +1,3 @@
-import { MidnightStudio } from "./midnight-studio";
 import React, { useEffect, useMemo, useState } from "react";
 import { FlatList, Platform, Pressable, RefreshControl, ScrollView, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
@@ -48,6 +47,8 @@ import {
   useSections,
   useToyBox,
 } from "~/lib/bm/library";
+
+const MidnightStudio = React.lazy(() => import("./midnight-studio").then(m=>({default:m.MidnightStudio})));
 
 const SHOWS: Show[] = ["", "favourites", "partner_favourites", "toy_box", "custom"];
 
@@ -276,7 +277,7 @@ export function LibraryScreen() {
     </View>
   );
 
-  if (livePromptsOpen) return <SafeAreaView className="flex-1 bg-background"><ScrollView contentContainerClassName="px-4 pb-12"><MidnightStudio libraryOnly onClose={() => setLivePromptsOpen(false)} /></ScrollView></SafeAreaView>;
+  if (livePromptsOpen) return <SafeAreaView className="flex-1 bg-background"><ScrollView contentContainerClassName="px-4 pb-12"><React.Suspense fallback={<Hint>Opening Live Play Prompts…</Hint>}><MidnightStudio libraryOnly onClose={() => setLivePromptsOpen(false)} /></React.Suspense></ScrollView></SafeAreaView>;
   return (
     <SafeAreaView edges={["top", "left", "right"]} className="flex-1 bg-background">
       <Glow />

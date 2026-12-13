@@ -1,9 +1,10 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { AppState, Linking, Platform, Pressable, TextInput, View } from "react-native";
 import { useNavigation } from "expo-router";
-import { MidnightStudio } from "./midnight-studio";
 import { promptOrder } from "~/lib/bm/prompt-order";
 import { Action, Card, Eyebrow, Hint, NavigationRow, Text } from "./ui";
+
+const MidnightStudio = React.lazy(() => import("./midnight-studio").then(m=>({default:m.MidnightStudio})));
 
 const experiences = [
   { name: "Morning Spark", emoji: "☀️", detail: "Start the day together", minutes: 10, cues: ["Share one thing you are looking forward to today.", "Make your partner a cup of their favorite drink.", "Choose a little moment to reconnect later."] },
@@ -180,7 +181,7 @@ export function GuidedExperiences() {
       {!solo && chip(secondReady ? "Partner 2 ready ✓" : "Partner 2 confirms", secondReady, () => setSecondReady(v => !v), "second")}
     </View>
   );
-  if (phase === "setup" && isCustom) return <MidnightStudio onClose={() => { select(0); setPhase("setup"); }} />;
+  if (phase === "setup" && isCustom) return <React.Suspense fallback={<Card><Hint>Opening Custom Studio…</Hint></Card>}><MidnightStudio onClose={() => { select(0); setPhase("setup"); }} /></React.Suspense>;
   if (phase === "lobby") {
     return <Card><NavigationRow icon="Heart" title="Guided experiences"
       subtitle="Choose solo or shared-device prompts." onPress={() => setPhase("setup")} /></Card>;
