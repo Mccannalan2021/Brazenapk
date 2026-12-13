@@ -23,6 +23,7 @@ import LucideIcon from "~/lib/icons/LucideIcon";
 import type { Tables } from "~/lib/bm-database";
 import { useBM } from "~/lib/bm/provider";
 import { useData, useInvalidate } from "~/lib/bm/data";
+import { useRefreshLibrary } from "~/lib/bm/library";
 import { husbandTitle, wifeTitle } from "~/lib/bm/titles";
 import {
   PETITION_LABEL,
@@ -76,6 +77,7 @@ export function DemandVerdict({
   const bm = useBM();
   const invalidate = useInvalidate();
   const a = useAction();
+  const refreshLibrary = useRefreshLibrary();
   const her = wifeTitle(bm.relationship);
   const failed = occurrence.outcome === "not_completed";
   const [words, setWords] = useState("");
@@ -102,6 +104,7 @@ export function DemandVerdict({
         setSent(null);
         throw e;
       }
+      if (approve && failed && remove) void refreshLibrary();
       void invalidate("tasks", "penance", "balances", "ledger", "needs", "activity", "pet");
     });
   }
@@ -112,9 +115,9 @@ export function DemandVerdict({
       {failed && (
         <Choice label="If approved" choices={["keep", "remove"]} value={remove ? "remove" : "keep"}
           onChange={(v) => { if (!sent && !a.busy) setRemove(v === "remove"); }}
-          display={(v) => v === "remove" ? "Remove this task" : "Keep existing approval process"} />
+          display={(v) => v === "remove" ? "Delete series & save to library" : "Keep existing approval process"} />
       )}
-      {failed && remove && <Hint>This occurrence will disappear from task lists and the other person will be notified. No points or new penance will be applied. Repeating tasks keep their future dates.</Hint>}
+      {failed && remove && <Hint>All unfinished dates, including future repeats, will be removed. The original task will be saved in your shared library and the other person notified. Completed history and earned points stay intact. No new penance or points will be applied.</Hint>}
       {failed && !remove &&
         (needsPenance ? (
           <View className="gap-3">
@@ -160,7 +163,7 @@ export function DemandVerdict({
                   ? "Approving…"
                   : "Approved"
                 : failed
-                  ? remove ? "Approve & remove" : "Approve · penance owed"
+                  ? remove ? "Approve, delete & save" : "Approve · penance owed"
                   : "Approve · +" + occurrence.points + " pts"
             }
             disabled={!!sent || a.busy}
