@@ -341,7 +341,7 @@ export function HabitsScreen({ variant = "demand" }: { variant?: "demand" | "tas
       }
     }
     await list.invalidate("tasks", "records", "needs");
-    a.setMessage("Sent to " + his + (o.outcome === "not_completed" ? ". They can choose to delete this entire recurring task and save it to the library when approving." : ". Awaiting his word.") + extra);
+    a.setMessage("Sent to " + his + (outcome === "not_completed" ? ". They can choose to delete this entire recurring task and save it to the library when approving." : ". Awaiting his word.") + extra);
   }
   async function retrySubmission(occurrenceId: string) {
     const retry = retries[occurrenceId];
