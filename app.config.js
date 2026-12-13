@@ -66,7 +66,7 @@ module.exports = {
     ...(googleServicesFile ? { googleServicesFile } : {}),
     package: isDevApk ? devAndroidPackage : "brazen.scott",
     // Sentry has a distinct native runtime; preserve legacy OTA mapping.
-    ...(!legacyDevOta && !preSentryOta ? { runtimeVersion: isDevApk ? "6.0.58-sentry-dev" : "6.0.58-sentry-standard" } : {}),
+    ...(!legacyDevOta && !preSentryOta ? { runtimeVersion: isDevApk ? "6.0.59-sentry-voice-dev" : "6.0.59-sentry-voice-standard" } : {}),
     versionCode: 131,
     allowBackup: false,
     permissions: [
