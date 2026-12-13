@@ -1,0 +1,113 @@
+import {Platform} from "react-native";
+import {File,Paths} from "expo-file-system";
+import * as SecureStore from "expo-secure-store";
+import {AESEncryptionKey,AESSealedData,aesEncryptAsync,aesDecryptAsync} from "expo-crypto";
+import {randomUUID} from "expo-crypto";
+import {supabase} from "./client";
+import {queryClient} from "./query";
+import {onlineManager} from "@tanstack/react-query";
+export type DisplayMode="original"|"arcade";
+type Entry={label:string;detail:string};
+type Dataset={name:string;savedAt:number;rows:Entry[];total:number};
+type Mutation={id:string;kind:"display-mode";base:DisplayMode;desired:DisplayMode;status:"pending"|"conflict";createdAt:number};
+type Database={version:1;scope:string;datasets:Dataset[];queue:Mutation[];lastSync:number|null};
+type Header={scope:string;slot:0|1;key:string};
+const KEY="bm.offline.database.v1";
+const MAX_BYTES=2_000_000,MAX_ROWS=300;
+const opts={keychainAccessible:SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY};
+let scope="",epoch=0;
+let tail:Promise<unknown>=Promise.resolve();
+const listeners=new Set<()=>void>();
+let revision=0;
+export function subscribeOffline(listener:()=>void){listeners.add(listener);return()=>{listeners.delete(listener);};}
+export function offlineRevision(){return revision;}
+function changed(){revision++;for(const l of listeners)l();}
+const serial=<T,>(fn:()=>Promise<T>):Promise<T>=>{const job=tail.then(fn,fn);tail=job.catch(()=>undefined);return job;};
+const fileFor=(slot:0|1)=>new File(Paths.document,"bm-offline-db-v1-"+slot+".bin");
+async function native(){if(Platform.OS==="web"||!await SecureStore.isAvailableAsync())throw Error("Encrypted offline storage requires a supported native device.");}
+async function header():Promise<Header|null>{const s=await SecureStore.getItemAsync(KEY,opts);if(!s)return null;const h=JSON.parse(s) as Header;if(typeof h.scope!=="string"||![0,1].includes(h.slot)||typeof h.key!=="string")throw Error("Invalid encrypted database metadata.");return h;}
+const empty=(s:string):Database=>({version:1,scope:s,datasets:[],queue:[],lastSync:null});
+function assertScope(s:string,e:number){if(!s||scope!==s||epoch!==e)throw Error("Offline account scope changed.");}
+function isMode(v:unknown):v is DisplayMode{return v==="original"||v==="arcade";}
+async function read(s:string):Promise<Database>{
+ await native();const h=await header();if(!h||h.scope!==s)return empty(s);
+ const file=fileFor(h.slot);if(!file.exists||file.size>MAX_BYTES+128)throw Error("Encrypted database is unavailable.");
+ const key=await AESEncryptionKey.import(h.key,"hex");
+ const data=await aesDecryptAsync(AESSealedData.fromCombined(await file.bytes()),key);
+ if(typeof data==="string")throw Error("Unexpected database format.");
+ const d=JSON.parse(new TextDecoder().decode(new Uint8Array(data))) as Database;
+ if(d.version!==1||d.scope!==s||!Array.isArray(d.datasets)||d.datasets.length>8||!Array.isArray(d.queue)||d.queue.length>20||!d.queue.every(m=>m.kind==="display-mode"&&isMode(m.base)&&isMode(m.desired)&&["pending","conflict"].includes(m.status)))throw Error("Encrypted database validation failed.");
+ return d;
+}
+async function write(d:Database,e:number){
+ assertScope(d.scope,e);await native();
+ const bytes=new TextEncoder().encode(JSON.stringify(d));if(bytes.length>MAX_BYTES)throw Error("Encrypted database size limit reached.");
+ const old=await header(),slot:0|1=old?.slot===0?1:0;
+ const key=await AESEncryptionKey.generate(),sealed=await aesEncryptAsync(bytes,key);
+ const encrypted=await sealed.combined();assertScope(d.scope,e);
+ const file=fileFor(slot);file.create({overwrite:true});file.write(encrypted);
+ const encoded=await key.encoded("hex");assertScope(d.scope,e);
+ await SecureStore.setItemAsync(KEY,JSON.stringify({scope:d.scope,slot,key:encoded}),opts);
+ const previous=fileFor(slot===0?1:0);if(previous.exists)previous.delete();
+ changed();
+}
+async function wipe(s:string){if(Platform.OS==="web"||!await SecureStore.isAvailableAsync())return;const h=await header();if(h?.scope!==s)return;await SecureStore.deleteItemAsync(KEY,opts);for(const slot of [0,1] as const){const f=fileFor(slot);if(f.exists)f.delete();}changed();}
+export function setOfflineDatabaseScope(uid:string,rid:string){const next=uid&&rid?uid+":"+rid:"";if(next===scope)return;const old=scope;scope=next;epoch++;changed();if(old)void serial(()=>wipe(old)).catch(()=>undefined);}
+export function clearOfflineDatabaseScope(){setOfflineDatabaseScope("","");}
+export function readOfflineDatabase(uid:string,rid:string){const s=uid+":"+rid,e=epoch;return serial(async()=>{assertScope(s,e);const d=await read(s);assertScope(s,e);return d;});}
+export function clearOfflineDatabase(uid:string,rid:string){const s=uid+":"+rid,e=epoch;return serial(async()=>{assertScope(s,e);await wipe(s);});}
+const projection=[
+ ["tasks","habits","Tasks"],["rewards","rewards","Rewards"],["activity","activity","Activity"],["records","loveNotes","Love notes"],["notifications","notifications","Inbox"]
+] as const;
+function clean(v:unknown,max:number){return typeof v==="string"?v.replace(/https?:\/\/\S+/gi,"[link omitted]").slice(0,max):"";}
+export function saveCachedDatasets(uid:string,rid:string){const s=uid+":"+rid,e=epoch;return serial(async()=>{
+ assertScope(s,e);if(!onlineManager.isOnline())throw Error("Connect to refresh offline copies.");
+ const d=await read(s),datasets:Dataset[]=[];
+ for(const [key,field,name] of projection){
+  const q=queryClient.getQueryCache().find({queryKey:["bm",uid,rid,key],exact:true});
+  if(!q||q.state.status!=="success"||!q.state.dataUpdatedAt)continue;
+  const source=q.state.data as Record<string,unknown>|undefined;
+  const rows=source?.[field];if(!Array.isArray(rows))continue;
+  const entries=rows.slice(0,MAX_ROWS).map((raw:unknown)=>{
+   const x=raw&&typeof raw==="object"?raw as Record<string,unknown>:{};
+   const label=clean(x.title??x.name??x.kind??x.type,120)||name+" entry";
+   // Never store raw structured JSON, storage URLs, tokens, proof images or access-control state.
+   const detail=field==="loveNotes"?clean(x.body,350):clean(x.created_at??x.updated_at??x.description,160);
+   return {label,detail};
+  });
+  datasets.push({name,savedAt:q.state.dataUpdatedAt,rows:entries,total:rows.length});
+ }
+ if(!datasets.length)throw Error("Open a supported screen first so its data is loaded.");
+ d.datasets=datasets;await write(d,e);return d;
+ });}
+export function enqueueDisplayMode(uid:string,rid:string,base:DisplayMode,desired:DisplayMode){const s=uid+":"+rid,e=epoch;return serial(async()=>{
+ assertScope(s,e);if(!isMode(base)||!isMode(desired))throw Error("Invalid display mode.");
+ const d=await read(s);const old=d.queue.find(m=>m.kind==="display-mode");
+ if(old?.status==="conflict")throw Error("Resolve the existing display-mode conflict first.");
+ d.queue=d.queue.filter(m=>m.kind!=="display-mode");
+ const original=old?.base??base;
+ if(original!==desired)d.queue.push({id:old?.id??randomUUID(),kind:"display-mode",base:original,desired,status:"pending",createdAt:Date.now()});
+ await write(d,e);return d;
+ });}
+export function discardOfflineMutation(uid:string,rid:string,id:string){const s=uid+":"+rid,e=epoch;return serial(async()=>{assertScope(s,e);const d=await read(s);d.queue=d.queue.filter(m=>m.id!==id);await write(d,e);return d;});}
+export function syncOfflineMutations(uid:string,rid:string){const s=uid+":"+rid,e=epoch;return serial(async()=>{
+ assertScope(s,e);if(!onlineManager.isOnline())throw Error("Reconnect before synchronizing.");
+ const d=await read(s);
+ if(!d.queue.some(m=>m.status==="pending"))return d;
+ const user=await supabase.auth.getUser();assertScope(s,e);if(user.error||user.data.user?.id!==uid)throw Error("Verify your account online first.");
+ const context=await supabase.rpc("bm_relationship_context");assertScope(s,e);
+ const c=context.data as unknown;const member=Array.isArray(c)?c[0]:c;
+ if(context.error||!member||typeof member!=="object"||(member as {relationship_id?:string}).relationship_id!==rid)throw Error("Verify your active relationship online first.");
+ for(const m of [...d.queue]){
+  if(m.status!=="pending")continue;
+  const current=await supabase.from("bm_profiles").select("ui_mode").eq("user_id",uid).maybeSingle();assertScope(s,e);
+  if(current.error||!current.data)throw Error("Could not read the server preference.");
+  if(current.data.ui_mode===m.desired){d.queue=d.queue.filter(x=>x.id!==m.id);continue;}
+  if(current.data.ui_mode!==m.base){m.status="conflict";continue;}
+  const result=await supabase.from("bm_profiles").update({ui_mode:m.desired}).eq("user_id",uid).eq("ui_mode",m.base).select("user_id");assertScope(s,e);
+  if(result.error)throw Error("Could not synchronize the display mode.");
+  if(!result.data?.length){m.status="conflict";continue;}
+  d.queue=d.queue.filter(x=>x.id!==m.id);
+ }
+ d.lastSync=Date.now();await write(d,e);return d;
+ });}

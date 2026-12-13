@@ -11,6 +11,7 @@ import { appInFront, pollDelay } from "./poll";
 import { lifeDraftStore } from "./life-draft-store";
 import { clearTextDrafts } from "./text-draft";
 import {clearLivePlayDraftScope,setLivePlayDraftScope} from "./live-play-draft";
+import {clearOfflineDatabaseScope,setOfflineDatabaseScope} from "./offline-database";
 import { watchReconnect } from "./reconnect";
 import {
   accountKey,
@@ -193,14 +194,14 @@ export function BMProvider({ children }: { children: React.ReactNode }) {
         return;
       }
       if(ticket!==generation.current||uid!==userRef.current)return;
-      setLivePlayDraftScope(uid,"");
+      setLivePlayDraftScope(uid,"");setOfflineDatabaseScope(uid,"");
       setRelationship(null);
       setProfile((previous) => retainUnchanged(previous, person));
       setLoaded(true);
       setError("");
       return;
     }
-    setLivePlayDraftScope(uid,context.relationship_id);
+    setLivePlayDraftScope(uid,context.relationship_id);setOfflineDatabaseScope(uid,context.relationship_id);
     setRelationship((previous) => retainUnchanged(previous, context));
     setProfile((previous) => retainUnchanged(previous, person));
     setLoaded(true);
@@ -271,7 +272,7 @@ export function BMProvider({ children }: { children: React.ReactNode }) {
       setSession(next);
       if (changed) {
         resetPushRegistration();
-        clearLivePlayDraftScope();
+        clearLivePlayDraftScope();clearOfflineDatabaseScope();
         hadRelationship.current = false;
         setInviteCode("");
         setInviteExpiresAt("");
