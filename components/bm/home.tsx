@@ -83,54 +83,57 @@ export function HomeScreen() {
     }, [refreshDesire]),
   );
   const ids = useCoupleIds();
-  const d = useData("tasks", "penance", "balances", "needs", "unread", "records");
+  const work = useData("tasks", "penance");
+  const attention = useData("needs", "records");
+  const inbox = useData("unread");
+  const balance = useData("balances");
   // Her balance: the ledger sum from the server (bm_balances).
-  const points = d.balances?.wife?.points ?? 0;
+  const points = balance.ready ? balance.balances?.wife?.points : undefined;
   // Good Girl is hers; the tasks she sets him (switched couples) are on His rewards.
-  const habitTitle = useMemo(() => new Map(d.habits.map((h) => [h.id, h.title])), [d.habits]);
-  const activeIds = useMemo(() => new Set(d.habits.filter((h) => h.active).map((h) => h.id)), [d.habits]);
+  const habitTitle = useMemo(() => new Map(work.habits.map((h) => [h.id, h.title])), [work.habits]);
+  const activeIds = useMemo(() => new Set(work.habits.filter((h) => h.active).map((h) => h.id)), [work.habits]);
   const deadlines = useMemo(() => {
     const dates: number[] = [];
-    for (const o of d.occurrences) {
+    for (const o of work.occurrences) {
       if (!o.completed_at && activeIds.has(o.habit_id) && (!o.assigned_to || o.assigned_to === ids.wifeId))
         dates.push(Date.parse(o.due_at));
     }
     return dates;
-  }, [d.occurrences, activeIds, ids.wifeId]);
+  }, [work.occurrences, activeIds, ids.wifeId]);
   const { overdue, toDo } = dueCounts(deadlines, Date.now());
   // Reviews still count when the task is on ice; she already did the work. Oldest first.
   const pendingReviews = useMemo(
-    () => d.occurrences
+    () => work.occurrences
       .filter((o) => reviewOf(o) === "pending" && (!o.assigned_to || o.assigned_to === ids.wifeId))
       .sort((a, b) => (a.completed_at ?? "").localeCompare(b.completed_at ?? "")),
-    [d.occurrences, ids.wifeId],
+    [work.occurrences, ids.wifeId],
   );
   const { toServe, penanceSentBack } = useMemo(() => {
     let toServe = 0;
     let penanceSentBack = 0;
-    const completed = new Set(d.completions.map((c) => c.punishment_id));
-    const lookup = completed.size ? indexPenanceStates(d.notes, ids.wifeId, ids.husbandId) : null;
-    for (const p of d.punishments) {
+    const completed = new Set(work.completions.map((c) => c.punishment_id));
+    const lookup = completed.size ? indexPenanceStates(attention.notes, ids.wifeId, ids.husbandId) : null;
+    for (const p of work.punishments) {
       if (completed.has(p.id)) {
         if (lookup?.(p.id, true).state === "revise") penanceSentBack++;
       } else if (p.active && p.assigned_to) toServe++;
     }
     return { toServe, penanceSentBack };
-  }, [d.punishments, d.completions, d.notes, ids.wifeId, ids.husbandId]);
+  }, [work.punishments, work.completions, attention.notes, ids.wifeId, ids.husbandId]);
   // What's waiting on me, as the server counts it (the same list as Needs you).
   const needsCounts = useMemo(() => {
     const counts = new Map<string, number>();
-    for (const item of d.needs) counts.set(item.type, (counts.get(item.type) ?? 0) + 1);
+    for (const item of attention.needs) counts.set(item.type, (counts.get(item.type) ?? 0) + 1);
     return counts;
-  }, [d.needs]);
+  }, [attention.needs]);
   const waiting = (type: string) => needsCounts.get(type) ?? 0;
   const title = wifeTitle(bm.relationship);
   const his = husbandTitle(bm.relationship);
   const joined = !!bm.relationship?.partner_joined;
   // Unread updates and permission asks show on Notify partner; the inbox counts the rest.
   const inboxOff = bm.profile?.in_app_notifications === false;
-  const threadCount = useMemo(() => d.unread.filter(isThreadNotice).length, [d.unread]);
-  const unread = inboxOff ? 0 : d.unread.length - threadCount;
+  const threadCount = useMemo(() => inbox.unread.filter(isThreadNotice).length, [inbox.unread]);
+  const unread = inboxOff ? 0 : inbox.unread.length - threadCount;
   const threadsUnread = inboxOff ? 0 : threadCount;
   const hour = new Date().getHours();
   const greeting =
@@ -143,11 +146,11 @@ export function HomeScreen() {
           : "Good evening";
   const name = bm.profile?.display_name || (husband ? husbandTitle(bm.relationship) : title);
   const myId = bm.session?.user.id;
-  const notifications = d.unread;
+  const notifications = inbox.unread;
   const liveInvite = notifications.some(
     (n) => n.item_type === "live_session" && n.kind === "live_invite",
   );
-  const questions = useMemo(() => openQuestions(d.notes, myId), [d.notes, myId]);
+  const questions = useMemo(() => openQuestions(attention.notes, myId), [attention.notes, myId]);
   // The ledger says which locked reminders already paid today.
   const reminders = useReminders(["ledger"]);
   const myReminders = todayList(
@@ -170,19 +173,32 @@ export function HomeScreen() {
   // Her own asks still waiting on him: open threads plus pending petitions.
   const asks = useThreads("waiting_on_partner", !husband);
   const petitions = useData(...((!husband ? ["petitions"] : []) as "petitions"[]));
-  const myAsks =
-    (asks.data?.length ?? 0) + (petitions.petitions ?? []).filter((p) => p.status === "pending").length;
+  const asksReady = husband || (asks.data !== undefined && petitions.ready);
+  const myAsks = !husband && asksReady
+    ? (asks.data?.length ?? 0) + petitions.petitions.filter((p) => p.status === "pending").length
+    : 0;
   // Rewards she owes him: the engine's claims (once marked done, for her feedback).
   const owed = waiting("reward_claim");
-  const rewardsDone = d.needs.some((x) => x.type === "reward_claim" && !!x.stage);
+  const rewardsDone = attention.needs.some((x) => x.type === "reward_claim" && !!x.stage);
   // His Good Girl reviews render inline (a few at most); the rest are one tap away.
   const INLINE_REVIEWS = 3;
-  const inlineReviews = husband ? pendingReviews.slice(0, INLINE_REVIEWS) : [];
-  const ready = d.ready && reminders.loaded;
+  const reviewsReady = work.ready && attention.ready && !work.error && !attention.error;
+  const inlineReviews = husband && reviewsReady ? pendingReviews.slice(0, INLINE_REVIEWS) : [];
+  const summaryError = work.error || attention.error || inbox.error ||
+    (!husband && (petitions.error || (asks.isError ? "Your requests could not load." : ""))) || "";
+  const summaryReady = work.ready && attention.ready && inbox.ready && asksReady && !summaryError;
+  const remindersReady = reminders.loaded && !reminders.error;
+  const ready = summaryReady && remindersReady && balance.ready && !balance.error;
   useEffect(() => { if (ready) markHomeDataReady(); }, [ready]);
-  const retry = async () => {
-    await Promise.all([d.retry(), reminders.retry()]);
-  };
+  async function retrySummary() {
+    await Promise.all([
+      work.error && work.retry(),
+      attention.error && attention.retry(),
+      inbox.error && inbox.retry(),
+      !husband && petitions.error && petitions.retry(),
+      !husband && asks.isError && asks.refetch(),
+    ]);
+  }
   const todos: React.ComponentProps<typeof TodoRow>[] = [];
   if (liveInvite)
     todos.push({
@@ -236,7 +252,7 @@ export function HomeScreen() {
         count: toDo - overdue,
         href: to(R.habits, { filter: "Today" }),
       });
-    if (penanceSentBack)
+    if (work.ready && attention.ready && penanceSentBack)
       todos.push({
         icon: "Undo2",
         label: his + " wants more penance",
@@ -322,13 +338,16 @@ export function HomeScreen() {
   const herUrgent = todos.filter((t) => t.urgent && !LISTED.includes(t.label));
   const herRest = todos.filter((t) => !t.urgent && !LISTED.includes(t.label) && t.label !== ASKS);
   const herAsks = todos.filter((t) => t.label === ASKS);
+  const balanceUnavailable = balance.error || balance.ready;
+  const balanceLabel = points !== undefined ? points + " points" : balanceUnavailable ? "unavailable" : "loading";
+  const balanceValue = points ?? (balanceUnavailable ? "—" : "…");
   const balanceChip = (
     // The balance is a one-line chip in the header (README decision 1) that opens the ledger in
     // System log → Points. It is always her balance; his own points sit on his Us screen.
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={
-        (husband ? title + "’s balance: " : "Your balance: ") + points + " points. Open System log"
+        (husband ? title + "’s balance: " : "Your balance: ") + balanceLabel + ". Open System log"
       }
       onPress={() => router.push(to(R.systemLog, { category: "points" }))}
       className="h-11 flex-shrink flex-row items-center gap-1.5 rounded-full border border-tertiary/40 bg-secondary px-3 active:opacity-80 web:focus-visible:outline-none web:focus-visible:ring-2 web:focus-visible:ring-ring"
@@ -339,7 +358,7 @@ export function HomeScreen() {
           {title}
         </Text>
       )}
-      <Figure value={d.balances ? points : "…"} size={15} className="text-secondary-foreground" />
+      <Figure value={balanceValue} size={15} className="text-secondary-foreground" />
       <Text className="text-caption text-secondary-foreground">pts</Text>
     </Pressable>
   );
@@ -357,7 +376,7 @@ export function HomeScreen() {
           </MenuGroup>
         )}
       </Section>
-    ) : (
+    ) : !summaryReady ? null : (
       <View className="flex-row items-center gap-2">
         <LucideIcon name="CircleCheck" className="h-4 w-4 text-success" />
         <Text className="flex-1 text-caption text-muted-foreground">
@@ -501,7 +520,7 @@ export function HomeScreen() {
     <NavigationRow title="Accountability" subtitle="Progress, tasks, skips, penance, rewards and points for both of you" icon="ClipboardCheck" onPress={() => router.push(R.accountability)} />
     <NavigationRow title="Good Boy Duties" subtitle="His duties, rewards and points" icon="Gift" onPress={() => router.push(R.favours)} />
   </MenuGroup> : null;
-  const asksWidget = joined ? <Section title="Your asks & to-dos" action={{ label: "See all", onPress: () => router.push(R.approvals) }}>
+  const asksWidget = joined && (summaryReady || herAsks.length || herRest.length) ? <Section title="Your asks & to-dos" action={{ label: "See all", onPress: () => router.push(R.approvals) }}>
     {herAsks.length || herRest.length ? <MenuGroup>{[...herAsks, ...herRest].map(t => <TodoRow key={t.label} {...t} />)}</MenuGroup> : <Hint>{"Nothing waiting on " + his + ", and nothing waiting on you."}</Hint>}
   </Section> : null;
   const arcadeBoard = <><Section title="Arcade board">
@@ -511,13 +530,13 @@ export function HomeScreen() {
             <View className="gap-1">
               <Text className="text-caption text-muted-foreground">Shared journey, your own view</Text>
               <View className="flex-row items-baseline gap-1">
-                <Figure value={ready ? points : "…"} size={30} />
+                <Figure value={balanceValue} size={30} />
                 <Text className="text-caption text-muted-foreground">points</Text>
               </View>
             </View>
             <View className="items-end gap-1">
               <Text className="text-caption text-muted-foreground">On your board</Text>
-              <Text className="text-h3">{toDo + toServe}</Text>
+              <Text className="text-h3">{work.ready ? toDo + toServe : "…"}</Text>
               <Text className="text-caption text-muted-foreground">active tasks</Text>
             </View>
           </View>
@@ -528,9 +547,9 @@ export function HomeScreen() {
       <Section title="Choose your next quest">
         <TileGrid
           tiles={[
-            { icon: "Sparkles", label: "Daily challenges", href: to(R.habits, { filter: "Today" }), badge: toDo ? String(toDo) : undefined },
+            { icon: "Sparkles", label: "Daily challenges", href: to(R.habits, { filter: "Today" }), badge: work.ready && toDo ? String(toDo) : undefined },
             { icon: "Gift", label: "Reward shop", href: husband ? R.favours : R.rewards },
-            { icon: "Gavel", label: "Penance trials", href: R.punishments, badge: toServe ? String(toServe) : undefined },
+            { icon: "Gavel", label: "Penance trials", href: R.punishments, badge: work.ready && toServe ? String(toServe) : undefined },
             { icon: "Trophy", label: "Points & history", href: to(R.systemLog, { category: "points" }) },
             { icon: "BookHeart", label: "Your story", href: R.history },
             { icon: "Users", label: "Play together", href: R.dateNight },
@@ -540,12 +559,16 @@ export function HomeScreen() {
   const common = [
     { id: "accountability", title: "Accountability & Good Boy Duties", content: accountability },
     { id: "focus", title: "Focus", fixed:true, content: joined ? <><FocusPin /><HerFocusPin compact={husband || arcade} /></> : null },
-    { id:"brazenverse",title:"Brazenverse",halfSafe:true,content:joined&&VERSE_TESTING?<MenuGroup><NavigationRow icon="Sparkles" title="Brazenverse · In testing" onPress={()=>router.push(R.brazenverse)}/></MenuGroup>:null },
+    { id:"brazenverse",title:"Brazenverse",halfSafe:true,content:joined && VERSE_TESTING ?<MenuGroup><NavigationRow icon="Sparkles" title="Brazenverse · In testing" onPress={()=>router.push(R.brazenverse)}/></MenuGroup>:null },
     { id:"app-centre",title:"App centre",halfSafe:true,content:joined?<MenuGroup><NavigationRow icon="Search" title="App centre" onPress={()=>router.push(R.appCentre)}/></MenuGroup>:null },
     { id: "demands", title: "Today's demands", content: joined ? <TodayDemands /> : null },
     { id: "moment", title: "In the moment", content: momentBlock },
     { id: "together", title: "Start something together", content: joined ? workflowBlock : null },
-    { id: "reminders", title: "Reminders", content: remindersBlock },
+    { id: "reminders", title: "Reminders", content: remindersReady ? remindersBlock : (
+      <Section title={husband ? title + "’s reminders" : "Today’s reminders"}>
+        <Loading error={reminders.error} onRetry={reminders.retry} rows={1} />
+      </Section>
+    ) },
   ];
   const husbandWidgets = [
     { id: "needs", title: "Needs you", fixed:true, content: joined ? needsBlock : null },
@@ -623,10 +646,11 @@ export function HomeScreen() {
       />
       {joined && <PartnerLastActive />}
       {myId && <UpdateNotice key={myId} uid={myId} />}
-      <ErrorBox message={bm.error || (ready ? d.error : "")} />
-      {/* Navigation does not depend on the full dashboard snapshot. Never present
-          missing task, reminder or approval data as an empty completed list. */}
-      {!ready ? (
+      <ErrorBox message={bm.error} />
+      {!!balance.error && <Loading error={balance.error} onRetry={balance.retry} rows={1} />}
+      {/* Keep shortcuts available while the summary is incomplete. Widgets with
+          their own data can load immediately, including partner setup and reminders. */}
+      {!summaryReady && (
         <>
           {joined && <Section title="Quick access">
             <TileGrid tiles={[
@@ -637,12 +661,10 @@ export function HomeScreen() {
               {icon:"ListTodo",label:"Reminders",href:R.reminders},
               {icon:"Search",label:"App centre",href:R.appCentre},
             ]}/></Section>}
-          {joined && VERSE_TESTING && <MenuGroup><NavigationRow icon="Sparkles" title="Brazenverse · In testing" onPress={()=>router.push(R.brazenverse)}/></MenuGroup>}
-          <Loading error={d.error || reminders.error} onRetry={retry} />
+          <Loading error={summaryError} onRetry={retrySummary} rows={1} />
         </>
-      ) : (
-        body
       )}
+      {body}
       <Sheet
         open={afterDarkOpen}
         onClose={() => setAfterDarkOpen(false)}
