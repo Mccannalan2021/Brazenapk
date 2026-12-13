@@ -8,6 +8,8 @@ import { markDirty } from "~/lib/bm/records";
 import { BasicFields, EditorShell, useEditor } from "./editor-parts";
 import {Action,Hint} from "./ui";
 import {onlineManager} from "@tanstack/react-query";
+import {RecordDraftControls} from "./record-draft-controls";
+import {discardRecordDraft} from "~/lib/bm/offline-database";
 
 /** Love note editor (bm_notes); only the author may edit. */
 export function NoteEditor() {
@@ -43,6 +45,7 @@ export function NoteEditor() {
       }else assertResult(result);
       await clearTextDraft("note",author,relationship.relationship_id).catch(()=>undefined);
     }
+    if(editId)await discardRecordDraft(author,relationship.relationship_id,"note",editId).catch(()=>undefined);
     markDirty("bm_notes");
     await finish("");
   }
@@ -65,6 +68,7 @@ export function NoteEditor() {
         onDescription={setDescription}
         descriptionLabel="Your note"
       />
+      {id&&item&&allowed&&baseline.current&&<RecordDraftControls kind="note" recordId={id} baseline={baseline.current} title={title} detail={description} disabled={a.busy} onRestore={draft=>{setTitle(draft.title);setDescription(draft.detail);}}/>}
       {!id&&<TextDraftControls kind="note" title={title} detail={description} disabled={a.busy} onRestore={draft=>{setTitle(draft.title);setDescription(draft.detail);}}/>}
     </EditorShell>
   );

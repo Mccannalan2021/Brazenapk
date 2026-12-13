@@ -1,10 +1,12 @@
 import React,{useEffect,useMemo,useState,useSyncExternalStore} from "react";
 import {Platform,View} from "react-native";
+import * as Clipboard from "expo-clipboard";
 import {onlineManager} from "@tanstack/react-query";
 import {useBM,useBMScope} from "~/lib/bm/provider";
-import {readOfflineDatabase,saveCachedDatasets,clearOfflineDatabase,enqueueDisplayMode,discardOfflineMutation,syncOfflineMutations,subscribeOffline,offlineRevision,setOfflineOptions} from "~/lib/bm/offline-database";
+import {readOfflineDatabase,saveCachedDatasets,clearOfflineDatabase,enqueueDisplayMode,discardOfflineMutation,syncOfflineMutations,subscribeOffline,offlineRevision,setOfflineOptions,discardRecordDraft,retryDisplayConflict} from "~/lib/bm/offline-database";
 import {Action,Card,Field,Hint,Text} from "./ui";
 import {offlineBrowsePage} from "~/lib/bm/offline-browse";
+import {TextDraftControls} from "./text-draft";
 function ScopedOfflinePanel({uid,rid}:{uid:string;rid:string}){
  const bm=useBM();
  const online=useSyncExternalStore(listener=>onlineManager.subscribe(listener),()=>onlineManager.isOnline(),()=>true);
@@ -12,6 +14,9 @@ function ScopedOfflinePanel({uid,rid}:{uid:string;rid:string}){
  const [db,setDb]=useState<Awaited<ReturnType<typeof readOfflineDatabase>>|null>(null);
  const [busy,setBusy]=useState(false);const [error,setError]=useState("");const [expanded,setExpanded]=useState<string|null>(null);
  const [confirmClear,setConfirmClear]=useState(false);
+ const [reviewConflict,setReviewConflict]=useState<string|null>(null);
+ const [reviewDraft,setReviewDraft]=useState<string|null>(null);
+ const [compose,setCompose]=useState(false);
  const [search,setSearch]=useState("");const [page,setPage]=useState(0);
  const activeSet=db?.datasets.find(set=>set.name===expanded);
  const browse=useMemo(()=>offlineBrowsePage(activeSet?.rows??[],search,page),[activeSet,search,page]);
@@ -38,13 +43,45 @@ function ScopedOfflinePanel({uid,rid}:{uid:string;rid:string}){
      {browse.pages>1&&<><Text>Page {browse.page+1} of {browse.pages}</Text><Action secondary label="Previous page" disabled={browse.page===0} onPress={()=>setPage(browse.page-1)}/><Action secondary label="Next page" disabled={browse.page+1>=browse.pages} onPress={()=>setPage(browse.page+1)}/></>}
    </>}
  </View>)}
+ <Action secondary label={compose?"Hide offline writing desk":"Open offline writing desk"} disabled={!uid||!rid} onPress={()=>setCompose(v=>!v)}/>
+ {compose&&<OfflineWritingDesk/>}
+ <Text className="text-h5">Saved editing drafts · {db?.drafts?.length??0}</Text>
+ <Hint>These are private text drafts, not queued server edits. Open the original item online to restore against its saved revision. Review or copy the text here if the original changed. No automatic sending.</Hint>
+ {db?.drafts?.map(d=>{const key=d.kind+":"+d.recordId;return <View key={key} className="gap-2 rounded-xl bg-muted p-3">
+  <Text>{d.kind==="note"?"Note":"Task"} · {d.title||"Untitled"}</Text><Hint>Kept {new Date(d.savedAt).toLocaleString()}</Hint>
+  <Action secondary label={reviewDraft===key?"Hide draft text":"Review draft text"} onPress={()=>setReviewDraft(v=>v===key?null:key)}/>
+  {reviewDraft===key&&<><Text>{d.detail}</Text><Action secondary label="Copy draft text" disabled={busy} onPress={()=>void run(()=>Clipboard.setStringAsync(d.title+"\\n"+d.detail))}/><Hint>Clipboard contents may be accessible to other apps.</Hint><Action secondary label="Discard this saved draft" disabled={busy} onPress={()=>void run(()=>discardRecordDraft(uid,rid,d.kind,d.recordId,d.savedAt))}/></>}
+ </View>;})}
  <Text className="text-h5">Offline mutation queue</Text>
  <Action secondary label={"Queue interface change to "+(mode==="arcade"?"Original":"Arcade")} disabled={busy||!uid||!rid||!bm.profile} onPress={()=>void run(()=>enqueueDisplayMode(uid,rid,mode,mode==="arcade"?"original":"arcade"))}/>
- {db?.queue.map(m=><View key={m.id} className="gap-2"><Text>{m.kind==="display-mode"?m.desired+" interface":m.kind==="notification-read"?"Mark inbox notification as seen":m.desired?"Add favourite":"Remove favourite"} · {m.status}</Text><Action secondary label="Discard queued change" disabled={busy} onPress={()=>void run(()=>discardOfflineMutation(uid,rid,m.id))}/></View>)}
+ {db?.queue.map(m=><View key={m.id} className="gap-2"><Text>{m.kind==="display-mode"?m.desired+" interface":m.kind==="notification-read"?"Mark inbox notification as seen":m.desired?"Add favourite":"Remove favourite"} · {m.status}</Text><Action secondary label={m.status==="conflict"?"Keep server state / discard queued change":"Discard queued change"} disabled={busy} onPress={()=>void run(()=>discardOfflineMutation(uid,rid,m.id))}/>{m.kind==="display-mode"&&m.status==="conflict"&&<><Action secondary label="Review conflict" disabled={busy||!online} onPress={()=>{setReviewConflict(m.id);void run(()=>bm.refresh());}}/>{reviewConflict===m.id&&<><Hint>Current loaded server setting: {mode}. Your queued choice: {m.desired}. Reapply only if you still want it. We verify the server value again before requeueing.</Hint><Action secondary label={"Requeue my "+m.desired+" preference"} disabled={busy||!online||!bm.profile} onPress={()=>void run(async()=>{await retryDisplayConflict(uid,rid,m.id,mode);setReviewConflict(null);})}/></>}</>}</View>)}
  <Action label="Synchronize eligible changes" disabled={busy||!db?.queue.some(m=>m.status==="pending")||!online} onPress={()=>void run(async()=>{await syncOfflineMutations(uid,rid);await bm.refresh();})}/>
  <Hint>Your own display preference, private prompt favourites and inbox read acknowledgements can be replayed offline. Display preference conflicts are flagged; favourite writes are atomic and idempotent. When enabled, queued changes are retried on reconnect after account and relationship verification. Nothing is sent while offline.</Hint>
- <Action secondary label={confirmClear?"Confirm clear encrypted copies and queue":"Clear encrypted offline data"} disabled={busy||!uid||!rid} onPress={()=>{if(!confirmClear){setConfirmClear(true);return;}setConfirmClear(false);void run(()=>clearOfflineDatabase(uid,rid));}}/>
+ <Action secondary label={confirmClear?"Confirm clear copies, drafts and queue":"Clear encrypted offline data"} disabled={busy||!uid||!rid} onPress={()=>{if(!confirmClear){setConfirmClear(true);return;}setConfirmClear(false);void run(()=>clearOfflineDatabase(uid,rid));}}/>
  {!!error&&<Text accessibilityRole="alert">{error}</Text>}
  </Card>;
 }
 export function OfflinePanel(){const {uid,rid}=useBMScope();return <ScopedOfflinePanel key={uid+":"+rid} uid={uid} rid={rid}/>;}
+
+function OfflineWritingDesk(){
+ const [kind,setKind]=useState<"note"|"task">("note");
+ const [title,setTitle]=useState("");
+ const [detail,setDetail]=useState("");
+ const bm=useBM();
+ const canDraftTask=bm.relationship?.role==="husband";
+ const select=(next:"note"|"task")=>{
+  if(title.trim()||detail.trim())return;
+  setKind(next);
+ };
+ return <View className="gap-2 rounded-xl border border-border p-3">
+  <Text className="text-h6">Offline writing desk</Text>
+  <Hint>Compose a new note or ordinary task idea without loading any live records. Keep the text, then restore it in the appropriate new editor when online. Nothing is sent, assigned or scheduled here.</Hint>
+  <Action secondary label="New note draft" disabled={kind==="note"||!!title.trim()||!!detail.trim()} onPress={()=>select("note")}/>
+  {canDraftTask&&<Action secondary label="New simple task draft" disabled={kind==="task"||!!title.trim()||!!detail.trim()} onPress={()=>select("task")}/>}
+  <Text>{kind==="note"?"Note":"Task"} draft</Text>
+  <Field label="Draft title" value={title} onChange={setTitle} maxLength={150}/>
+  <Field label="Draft text" value={detail} onChange={setDetail} multiline maxLength={4000}/>
+  <TextDraftControls key={kind} kind={kind} title={title} detail={detail} onRestore={draft=>{setTitle(draft.title);setDetail(draft.detail);}}/>
+  <Action secondary label="Clear this form (kept draft remains)" onPress={()=>{setTitle("");setDetail("");}}/>
+ </View>;
+}

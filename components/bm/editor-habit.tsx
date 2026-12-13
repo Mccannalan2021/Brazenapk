@@ -5,6 +5,9 @@ import {matchesSavedFields} from "~/lib/bm/editor-conflict";
 import { Choice, Field, Hint, Text, Toggle } from "./ui";
 import { View } from "react-native";
 import { TextDraftControls } from "./text-draft";
+import {RecordDraftControls} from "./record-draft-controls";
+import {discardRecordDraft} from "~/lib/bm/offline-database";
+import {onlineManager} from "@tanstack/react-query";
 import { clearTextDraft } from "~/lib/bm/text-draft";
 import { TIERS, tierLabel } from "~/lib/bm/demands";
 import type { Idea } from "./ideas";
@@ -74,6 +77,7 @@ export function HabitEditor() {
     setPicked(true);
   };
   async function save() {
+    if(!d.ready||!onlineManager.isOnline())throw Error("Keep a local text draft and reconnect before saving.");
     const { relationship, uid, editId, clean } = begin(allowed, !!item, title);
     const due = parseDue(schedule.date, schedule.time);
     const remind =
@@ -129,6 +133,7 @@ export function HabitEditor() {
           : null,
       ),
     );
+    if(id&&task)await discardRecordDraft(uid,relationship.relationship_id,"task",id).catch(()=>undefined);
   }
   return (
     <EditorShell
@@ -139,6 +144,7 @@ export function HabitEditor() {
       denied={"Only your " + husbandTitle(bm.relationship) + (task ? " sets tasks." : " sets Good Girl tasks.")}
       action={a}
       onSave={save}
+      saveDisabled={!d.ready}
     >
       {!task && (
         <FromLibrary
@@ -154,6 +160,7 @@ export function HabitEditor() {
         onDescription={setDescription}
         descriptionLabel={task ? "What she does (keep it cute)" : "Her instructions (leave nothing to the imagination)"}
       />
+      {id&&item&&task&&allowed&&baseline.current&&<RecordDraftControls kind="task" recordId={id} baseline={baseline.current} title={title} detail={description} disabled={a.busy} onRestore={draft=>{setTitle(draft.title);setDescription(draft.detail);}}/>}
       {!id&&task&&<TextDraftControls kind="task" title={title} detail={description} disabled={a.busy} onRestore={draft=>{setTitle(draft.title);setDescription(draft.detail);}}/>}
       <PrivacyCard />
       <ScheduleFields label="Starts" schedule={schedule} />

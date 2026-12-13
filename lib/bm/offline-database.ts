@@ -5,13 +5,14 @@ import {AESEncryptionKey,AESSealedData,aesEncryptAsync,aesDecryptAsync} from "ex
 import {randomUUID} from "expo-crypto";
 import {supabase} from "./client";
 import {setPrivateFavourite} from "./couple-experience";
-import {queryClient} from "./query";
+import {queryClient,invalidateCoalesced} from "./query";
 import {onlineManager} from "@tanstack/react-query";
 export type DisplayMode="original"|"arcade";
 type Entry={label:string;detail:string};
 type Dataset={name:string;savedAt:number;rows:Entry[];total:number};
 type Mutation={id:string;status:"pending"|"conflict";createdAt:number}&({kind:"display-mode";base:DisplayMode;desired:DisplayMode}|{kind:"favourite";promptId:string;desired:boolean}|{kind:"notification-read";notificationId:string});
-type Database={version:1;scope:string;datasets:Dataset[];queue:Mutation[];lastSync:number|null;autoSave?:boolean;autoSync?:boolean};
+export type RecordTextDraft={kind:"note"|"task";recordId:string;baseline:string;title:string;detail:string;savedAt:number};
+type Database={version:1;drafts?:RecordTextDraft[];scope:string;datasets:Dataset[];queue:Mutation[];lastSync:number|null;autoSave?:boolean;autoSync?:boolean};
 type Header={scope:string;slot:0|1;key:string};
 const KEY="bm.offline.database.v1";
 const MAX_BYTES=2_000_000,MAX_ROWS=300;
@@ -32,6 +33,11 @@ async function header():Promise<Header|null>{const s=await SecureStore.getItemAs
 const empty=(s:string):Database=>({version:1,scope:s,datasets:[],queue:[],lastSync:null});
 function assertScope(s:string,e:number){if(!s||scope!==s||epoch!==e)throw Error("Offline account scope changed.");}
 const notificationIdValid=(v:unknown):v is string=>typeof v==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
+function validRecordDraft(v:unknown):v is RecordTextDraft{
+ if(!v||typeof v!=="object")return false;
+ const x=v as RecordTextDraft;
+ return (x.kind==="note"||x.kind==="task")&&notificationIdValid(x.recordId)&&typeof x.baseline==="string"&&x.baseline.length<=64&&Number.isFinite(Date.parse(x.baseline))&&typeof x.title==="string"&&x.title.length<=150&&typeof x.detail==="string"&&x.detail.length<=4000&&Number.isFinite(x.savedAt);
+}
 function isMode(v:unknown):v is DisplayMode{return v==="original"||v==="arcade";}
 async function read(s:string):Promise<Database>{
  await native();const h=await header();if(!h||h.scope!==s)return empty(s);
@@ -40,6 +46,7 @@ async function read(s:string):Promise<Database>{
  const data=await aesDecryptAsync(AESSealedData.fromCombined(await file.bytes()),key);
  if(typeof data==="string")throw Error("Unexpected database format.");
  const d=JSON.parse(new TextDecoder().decode(new Uint8Array(data))) as Database;
+ if(d.drafts!==undefined&&(!Array.isArray(d.drafts)||d.drafts.length>20||!d.drafts.every(validRecordDraft)))throw Error("Encrypted draft validation failed.");
  if(d.version!==1||d.scope!==s||!Array.isArray(d.datasets)||d.datasets.length>8||!Array.isArray(d.queue)||d.queue.length>20||!d.queue.every(m=>["pending","conflict"].includes(m.status)&&(m.kind==="display-mode"?isMode(m.base)&&isMode(m.desired):m.kind==="notification-read"?notificationIdValid(m.notificationId):m.kind==="favourite"&&typeof m.promptId==="string"&&m.promptId.length>0&&m.promptId.length<=100&&typeof m.desired==="boolean")))throw Error("Encrypted database validation failed.");
  return d;
 }
@@ -124,6 +131,49 @@ export function enqueueNotificationReads(uid:string,rid:string,ids:readonly stri
   return d;
  });
 }
+/** Record-specific text only, not cached authorization or an automatically replayed mutation. */
+export function saveRecordDraft(uid:string,rid:string,draft:Omit<RecordTextDraft,"savedAt">){
+ const s=uid+":"+rid,e=epoch;
+ return serial(async()=>{
+  assertScope(s,e);
+  const next={...draft,savedAt:Date.now()};
+  if(!validRecordDraft(next))throw Error("Invalid or oversized draft.");
+  const d=await read(s);assertScope(s,e);
+  const old=d.drafts??[];
+  const retained=old.filter(x=>x.kind!==next.kind||x.recordId!==next.recordId);
+  if(retained.length>=20)throw Error("Keep at most 20 saved record drafts. Review or discard one first.");
+  d.drafts=[...retained,next];await write(d,e);return next;
+ });
+}
+export function discardRecordDraft(uid:string,rid:string,kind:RecordTextDraft["kind"],recordId:string,expectedSavedAt?:number){
+ const s=uid+":"+rid,e=epoch;
+ return serial(async()=>{
+  assertScope(s,e);const d=await read(s);assertScope(s,e);
+  const old=d.drafts??[];
+  d.drafts=old.filter(x=>x.kind!==kind||x.recordId!==recordId||(expectedSavedAt!==undefined&&x.savedAt!==expectedSavedAt));
+  if(d.drafts.length!==old.length)await write(d,e);
+ });
+}
+/** User explicitly chooses to reapply a conflicted own preference against a fresh server value. */
+export function retryDisplayConflict(uid:string,rid:string,id:string,reviewed:DisplayMode){
+ const s=uid+":"+rid,e=epoch;
+ return serial(async()=>{
+  assertScope(s,e);if(!onlineManager.isOnline()||!isMode(reviewed))throw Error("Reconnect and review the current setting.");
+  const d=await read(s);assertScope(s,e);
+  const m=d.queue.find(x=>x.id===id);
+  if(!m||m.kind!=="display-mode"||m.status!=="conflict")throw Error("This conflict changed. Refresh and review again.");
+  const user=await supabase.auth.getUser();assertScope(s,e);
+  if(user.error||user.data.user?.id!==uid)throw Error("Verify your account online first.");
+  const context=await supabase.rpc("bm_relationship_context");assertScope(s,e);
+  const value=context.data as unknown;const member=Array.isArray(value)?value[0]:value;
+  if(context.error||!member||typeof member!=="object"||(member as {relationship_id?:string}).relationship_id!==rid)throw Error("Verify your relationship online first.");
+  const current=await supabase.from("bm_profiles").select("ui_mode").eq("user_id",uid).maybeSingle();assertScope(s,e);
+  if(current.error||!current.data||current.data.ui_mode!==reviewed)throw Error("The server setting changed. Refresh and review the latest value.");
+  if(reviewed===m.desired)d.queue=d.queue.filter(x=>x.id!==id);
+  else{m.base=reviewed;m.status="pending";}
+  await write(d,e);return d;
+ });
+}
 export function discardOfflineMutation(uid:string,rid:string,id:string){const s=uid+":"+rid,e=epoch;return serial(async()=>{assertScope(s,e);const d=await read(s);d.queue=d.queue.filter(m=>m.id!==id);await write(d,e);return d;});}
 export function syncOfflineMutations(uid:string,rid:string,automatic=false){const s=uid+":"+rid,e=epoch;return serial(async()=>{
  assertScope(s,e);if(!onlineManager.isOnline())throw Error("Reconnect before synchronizing.");
@@ -136,6 +186,8 @@ export function syncOfflineMutations(uid:string,rid:string,automatic=false){cons
  if(context.error||!member||typeof member!=="object"||(member as {relationship_id?:string}).relationship_id!==rid)throw Error("Verify your active relationship online first.");
  const pendingCount=()=>d.queue.filter(item=>item.status==="pending").length;
  const initialPending=pendingCount();
+ let inboxChanged=false;
+ const refreshInbox=()=>{if(inboxChanged&&scope===s&&epoch===e)void invalidateCoalesced(q=>q.queryKey[0]==="bm"&&q.queryKey[1]===uid&&q.queryKey[2]===rid&&["notifications","unread"].includes(String(q.queryKey[3]))).catch(()=>undefined);};
  try {
   for(const m of [...d.queue]){
    if(m.status!=="pending")continue;
@@ -147,7 +199,7 @@ export function syncOfflineMutations(uid:string,rid:string,automatic=false){cons
      if(result.error.code==="42501"||result.error.code==="P0002"){m.status="conflict";continue;}
      throw Error("Could not synchronize the notification acknowledgement.");
     }
-    d.queue=d.queue.filter(x=>x.id!==m.id);continue;
+    inboxChanged=true;d.queue=d.queue.filter(x=>x.id!==m.id);continue;
    }
    const current=await supabase.from("bm_profiles").select("ui_mode").eq("user_id",uid).maybeSingle();assertScope(s,e);
    if(current.error||!current.data)throw Error("Could not read the server preference.");
@@ -163,7 +215,7 @@ export function syncOfflineMutations(uid:string,rid:string,automatic=false){cons
   // Only a fully completed batch advances lastSync.
   assertScope(s,e);
   if(pendingCount()<initialPending)await write(d,e);
-  throw error;
+  refreshInbox();throw error;
  }
- d.lastSync=Date.now();await write(d,e);return d;
+ d.lastSync=Date.now();await write(d,e);refreshInbox();return d;
  });}
