@@ -6,3 +6,5 @@
 - Performance: filtered library is memoized and rendered in pages; deadline-derived countdown updates only while active; audio mounted only when selected. The wider Performance 3.0 plan is not complete.
 - No native dependency changes, build or deployment. Proposed migration needs review; do not apply to production automatically.
 - Device acceptance: import an audio file and verify play/pause/volume, timer auto advances, background/blur stops playback, both partners can pause/stop, solo readiness works, switch accounts and ensure private library is isolated. Verify migration and RLS using non-production accounts.
+
+The proposed migration is kept in `docs/plans/sql/live-play-private-prompt-preferences.sql` until approved and applied in a verified environment. Do not add it to the active migration inventory before then.
