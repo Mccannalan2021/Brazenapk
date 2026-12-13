@@ -1,0 +1,1 @@
+Five original programmatically synthesized 12-second seamless PCM WAV ambient loops. No third-party recordings or samples used. These are simple starter soundscapes, not licensed commercial songs. Device playback verification pending.

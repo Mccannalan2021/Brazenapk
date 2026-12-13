@@ -11,6 +11,14 @@ import {loadCoupleSettings,saveCoupleSettings} from "~/lib/bm/couple-experience"
 import {builtInPrompts,categories,durationLabel,movePrompt,partnerColors,partnerLabels,secondsRemaining,validPrompt,type LivePrompt,type Partner} from "~/lib/bm/live-play-prompts";
 
 const gold="#e8bd91";
+// Original synthesized ambient starter loops, bundled for offline playback.
+const starterMusic=[
+  {name:"Midnight",uri:require("../../assets/live-play/midnight.wav") as number},
+  {name:"Dark Romance",uri:require("../../assets/live-play/dark-romance.wav") as number},
+  {name:"Slow Connection",uri:require("../../assets/live-play/slow-connection.wav") as number},
+  {name:"Energy",uri:require("../../assets/live-play/energy.wav") as number},
+  {name:"Relaxation",uri:require("../../assets/live-play/relaxation.wav") as number},
+];
 const inputStyle={color:"#fff0f3",borderWidth:1,borderColor:"#654054",borderRadius:12,padding:12} as const;
 const blank=():LivePrompt=>({id:randomUUID(),text:"",seconds:30,partner:"both",narrator:"silent",category:"Connection"});
 type SavedVoice={voiceId:string;name:string;createdBy:string};
@@ -32,7 +40,7 @@ function PromptEditor({prompt,onChange,voices}:{prompt:LivePrompt;onChange:(p:Li
     <Text style={{color:gold}}>Category</Text><Row>{categories.map(category=><Chip key={category} label={category} active={prompt.category===category} onPress={()=>onChange({...prompt,category})}/>)}</Row>
   </View>;
 }
-function LocalMusic({uri,playing,volume}:{uri:string;playing:boolean;volume:number}) {
+function LocalMusic({uri,playing,volume}:{uri:string|number;playing:boolean;volume:number}) {
   const player=useVideoPlayer(uri,p=>{p.loop=true;});
   useEffect(()=>{player.volume=volume/100;},[player,volume]);
   useEffect(()=>{if(playing)player.play();else player.pause();return()=>{player.pause();};},[player,playing]);
@@ -51,7 +59,7 @@ function ScopedStudio({rid,uid,libraryOnly,onClose}:{rid:string;uid:string;libra
   const [loaded,setLoaded]=useState(false);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
-  const [steps,setSteps]=useState<LivePrompt[]>([blank()]);
+  const [steps,setSteps]=useState<LivePrompt[]>(()=>[blank()]);
   const [draft,setDraft]=useState<LivePrompt|null>(null);
   const [showLibrary,setShowLibrary]=useState(libraryOnly);
   const [category,setCategory]=useState("All");
@@ -66,7 +74,7 @@ function ScopedStudio({rid,uid,libraryOnly,onClose}:{rid:string;uid:string;libra
   const [span,setSpan]=useState(1);
   const deadline=useRef(0);
   const paused=useRef(0);
-  const [music,setMusic]=useState<{uri:string;name:string}|null>(null);
+  const [music,setMusic]=useState<{uri:string|number;name:string}|null>(null);
   const [volume,setVolume]=useState(60);
   const [preview,setPreview]=useState(false);
   const current=steps[index];
@@ -107,7 +115,7 @@ function ScopedStudio({rid,uid,libraryOnly,onClose}:{rid:string;uid:string;libra
   },[steps]);
   const pause=useCallback(()=>{
     setPreview(false);
-    if(phase!=="active")return;
+    if(phase!=="active"||!deadline.current)return;
     paused.current=Math.max(0,deadline.current-Date.now());
     deadline.current=0;setRemaining(Math.ceil(paused.current/1000));setReady1(false);setReady2(false);setPhase("paused");
   },[phase]);
@@ -135,7 +143,7 @@ function ScopedStudio({rid,uid,libraryOnly,onClose}:{rid:string;uid:string;libra
     <Text className="text-h3" style={{color:gold}}>{libraryOnly?"Live Play Prompts":"Custom Guided Play"}</Text>
     {!active&&<Action secondary label="Back" onPress={close}/>}
     {error?<Text accessibilityRole="alert" style={{color:"#f2a9ce"}}>{error}</Text>:null}
-    {music&&<LocalMusic key={music.uri} uri={music.uri} playing={phase==="active"||preview} volume={volume}/>}
+    {music&&<LocalMusic key={String(music.uri)} uri={music.uri} playing={phase==="active"||preview} volume={volume}/>}
     {!libraryOnly&&phase==="setup"&&<>
       <Text style={{color:gold}}>{steps.length} prompts · {durationLabel(total)}</Text>
       <Row><Chip label="Together" active={!solo} onPress={()=>{setSolo(false);resetReady();}}/><Chip label="Solo" active={solo} onPress={()=>{setSolo(true);resetReady();}}/></Row>
@@ -144,9 +152,10 @@ function ScopedStudio({rid,uid,libraryOnly,onClose}:{rid:string;uid:string;libra
       <Action secondary label={showLibrary?"Hide prompt library":"Import from prompt library"} onPress={()=>setShowLibrary(v=>!v)}/>
       <Action secondary label="Open Custom Voice Studio" onPress={()=>{setPreview(false);resetReady();router.push("/voice-labs");}}/>
       <Text className="text-h5" style={{color:gold}}>Live Play Audio</Text>
+      <Row>{starterMusic.map(track=><Chip key={track.name} label={track.name} active={music?.uri===track.uri} onPress={()=>{setPreview(false);setMusic(track);resetReady();}}/>)}</Row>
       <Action secondary label="Import music from this device" onPress={()=>void pickMusic()}/>
       {music&&<><Text>{music.name}</Text><Row><Chip label={preview?"Stop preview":"Preview music"} active={preview} onPress={()=>setPreview(v=>!v)}/><Chip label="Remove music" onPress={()=>{setPreview(false);setMusic(null);resetReady();}}/></Row><Row><Chip label="−" disabled={volume===0} onPress={()=>setVolume(v=>Math.max(0,v-10))}/><Text>Music volume {volume}%</Text><Chip label="+" disabled={volume===100} onPress={()=>setVolume(v=>Math.min(100,v+10))}/></Row></>}
-      <Hint>Imported music plays in the app. Built-in voice and music downloads are not yet available.</Hint>
+      <Hint>Five original bundled ambient loops or your own imported music. Narration downloads are not yet available.</Hint>
       {readiness}
       <Action label="Begin experience" disabled={!ready||!steps.length||!steps.every(validPrompt)} onPress={()=>{setPreview(false);resetReady();beginStep(0);setPhase("active");}}/>
     </>}
