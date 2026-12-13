@@ -42,8 +42,33 @@ async function wakePhone(target: string) {
 
 Deno.serve(async (request) => {
   if (request.method !== "POST") return json({ error: "POST required" }, 405);
-  const raw = await request.text().catch(() => "");
-  if (raw.length > 4096) return json({ error: "Invalid Sentry request" }, 400);
+  // Enforce a byte cap before allocating the full request, including chunked requests.
+  const declared = request.headers.get("content-length");
+  if (declared !== null && (!/^\d+$/.test(declared) || Number(declared) > 4096))
+    return json({ error: "Invalid Sentry request" }, 413);
+  let raw: string;
+  try {
+    const reader = request.body?.getReader();
+    if (!reader) return json({ error: "Invalid Sentry request" }, 400);
+    const decoder = new TextDecoder("utf-8", { fatal: true });
+    let size = 0;
+    raw = "";
+    try {
+      for (;;) {
+        const chunk = await reader.read();
+        if (chunk.done) break;
+        size += chunk.value.byteLength;
+        if (size > 4096) {
+          void reader.cancel().catch(() => undefined);
+          return json({ error: "Invalid Sentry request" }, 413);
+        }
+        raw += decoder.decode(chunk.value, { stream: true });
+      }
+      raw += decoder.decode();
+    } finally { reader.releaseLock(); }
+  } catch {
+    return json({ error: "Invalid Sentry request" }, 400);
+  }
   let body;
   try {
     body = JSON.parse(raw);
@@ -51,7 +76,7 @@ Deno.serve(async (request) => {
     return json({ error: "Invalid Sentry request" }, 400);
   }
   if (
-    !body ||
+    !body || typeof body !== "object" || Array.isArray(body) ||
     !operations.has(body.action) ||
     typeof body.deviceSecret !== "string" ||
     !secret.test(body.deviceSecret)
@@ -62,7 +87,7 @@ Deno.serve(async (request) => {
   let relationship: string | null = null;
   const data: Record<string, unknown> = {};
   if (body.action === "register") {
-    const jwt = request.headers.get("Authorization")?.match(/^Bearer (.+)$/i)?.[1];
+    const jwt = request.headers.get("Authorization")?.match(/^Bearer\s+(\S+)$/i)?.[1];
     if (
       !jwt ||
       typeof body.relationship !== "string" ||
@@ -108,6 +133,8 @@ Deno.serve(async (request) => {
     const status = result.error.code === "42501" ? 403 : result.error.code === "P0001" ? 429 : 503;
     return json({ error: "Sentry request could not be completed" }, status);
   }
+  if (!result.data || typeof result.data !== "object" || Array.isArray(result.data))
+    return json({ error: "Sentry request could not be completed" }, 503);
   const { wakeToken, ...publicData } = result.data;
   if (typeof wakeToken === "string") await wakePhone(wakeToken);
   return json(publicData);

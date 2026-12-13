@@ -58,3 +58,11 @@ async function testReadBatches() {
   console.log("Inbox batching, partial fallback and error handling passed.");
 }
 testReadBatches().catch(error => { console.error(error); process.exitCode = 1; });
+
+const sentryEdge=fs.readFileSync("supabase/functions/bm-sentry/index.ts","utf8");
+assert.match(sentryEdge,/request.body\?\.getReader\(\)/);
+assert.match(sentryEdge,/size \+= chunk.value.byteLength/);
+assert.match(sentryEdge,/if \(size > 4096\)/);
+assert.doesNotMatch(sentryEdge,/await request.text\(\)/);
+assert.match(sentryEdge,/Array.isArray\(result.data\)/);
+console.log("Sentry request-size and response-shape hardening contracts passed.");
