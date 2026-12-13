@@ -138,6 +138,7 @@ class SentryModule : Module() {
     check(SentryService.phase(store) in listOf("off", "interrupted")) { "Disarm Sentry first." }
     check(!partner || store.pairing() != null) { "Connect partner alarms first." }
     check(SentryService.notificationUsable(ctx)) { "Allow Sentry alarm notifications first." }
+    check(ctx.getSystemService(AudioManager::class.java).getStreamVolume(AudioManager.STREAM_ALARM) > 0) { "Set a comfortable Android alarm volume first." }
     store.prefs.edit().putBoolean("strobe", strobe).commit()
     ContextCompat.startForegroundService(ctx, Intent(ctx, SentryService::class.java)
       .setAction(action).putExtra("partner", partner))

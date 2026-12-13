@@ -119,3 +119,17 @@ assert.match(sentryModule,/store.savePairing\(owner, pairing, stopBoth\)/);
 assert.match(sentryModule,/SentryRelay.revoke\(pairing\)/);
 
 assert.match(sentryModule,/store.clearPairing\(owner, pairing\?\.optString\("secret"\)\)/);
+
+const sentryRoot=path.join(path.dirname(configPath),"modules/brazen-sentry/android/src/main/java/expo/modules/brazensentry/");
+const sentryService=fs.readFileSync(path.join(sentryRoot,"SentryService.kt"),"utf8");
+const sentryActivity=fs.readFileSync(path.join(sentryRoot,"SentryActivity.kt"),"utf8");
+const sentryStore=fs.readFileSync(path.join(sentryRoot,"SentryStore.kt"),"utf8");
+assert.match(sentryActivity,/store.verifyPin\(owner, pin\)/);
+assert.match(sentryActivity,/store.savePin\(owner, pin, confirm\)/);
+assert.match(sentryActivity,/SentryService.stopFromPin\(store, owner, stopBoth\)/);
+assert.match(sentryStore,/fun clearInterrupted\(expectedOwner: String\?\)/);
+assert.match(sentryService,/else store.clearInterrupted\(expectedOwner\)/);
+assert.match(sentryService,/age in 0\.\.45_000/);
+assert.match(sentryService,/listOf\(STATUS_CHANNEL, ALARM_CHANNEL\).all/);
+assert.match(sentryService,/handler.removeCallbacks\(overnightExpiry\)/);
+console.log("Sentry scoped recovery, stale delivery and notification readiness contracts passed.");

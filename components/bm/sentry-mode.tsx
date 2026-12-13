@@ -1,5 +1,5 @@
 import { useFocusEffect } from "expo-router";
-import React, { useCallback, useState } from "react";
+import React, { useCallback, useRef, useState } from "react";
 import { AppState, Platform } from "react-native";
 import { Action, Card, ErrorBox, Heading, Hint, Page, Section, Text, Toggle } from "./ui";
 import { useBM } from "~/lib/bm/provider";
@@ -35,6 +35,7 @@ function ScopedSentry() {
   const { session, relationship } = useBM();
   const [state, setState] = useState<SentryState | null>(null);
   const [working, setWorking] = useState(false);
+  const actionLock = useRef(false);
   const [peerReady, setPeerReady] = useState<boolean | null>(null);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
@@ -70,7 +71,7 @@ function ScopedSentry() {
       void native
         .selectOwner(sentryScope(owner, rid ?? ""))
         .then(() => { if (live) { scopeReady = true; check(); } })
-        .catch(() => undefined);
+        .catch(() => { if (live) setError("Could not initialize this phone’s Sentry settings. Reopen the screen to retry."); });
       const subscription = AppState.addEventListener("change", (next) => {
         if (next === "active" && scopeReady) check();
       });
@@ -85,7 +86,8 @@ function ScopedSentry() {
   );
 
   async function run(action: () => Promise<void>) {
-    if (working) return;
+    if (actionLock.current) return;
+    actionLock.current = true;
     setWorking(true);
     setError("");
     setMessage("");
@@ -95,6 +97,7 @@ function ScopedSentry() {
     } catch (problem) {
       setError(problem instanceof Error ? problem.message : "Could not update Sentry Mode.");
     } finally {
+      actionLock.current = false;
       setWorking(false);
     }
   }
@@ -140,7 +143,7 @@ function ScopedSentry() {
         <Text accessibilityLiveRegion="polite" className="text-h4">
           {state ? PHASE[state.phase] : "Checking this phone…"}
         </Text>
-        {state?.phase === "interrupted" && <Hint>Arm Sentry again to resume protection.</Hint>}
+        {state?.phase === "interrupted" && <Hint>Protection ended or was interrupted. Re-arm it or enter your PIN to clear the interrupted state.</Hint>}
         {!state?.pinReady && state && (
           <Action
             label="Set six-digit PIN"
@@ -156,7 +159,7 @@ function ScopedSentry() {
             onPress={() => void run(() => native.arm(flashEnabled))}
           />
         )}
-        {idle === false && state?.pinReady && (
+        {state?.phase !== "off" && state?.pinReady && (
           <Action
             label="Enter PIN to disarm"
             icon="Lock"
@@ -255,7 +258,7 @@ function ScopedSentry() {
       {idle && state && (
         <Section title="Partner alarm">
           <Hint>
-            Each parent must enable partner alarms on their own phone and set the same PIN. Your own
+            Each phone owner must enable partner alarms on their own phone. PINs may be different and are never shared by the app. Your own
             alarm works offline.
           </Hint>
           {state.paired && (
@@ -311,7 +314,7 @@ function ScopedSentry() {
         <Hint>
           Movement, charger removal, phone wake, and presses or touches Android delivers to the
           visible Sentry screen start one three-second countdown. Setting the phone back down or
-          reconnecting the charger leaves the countdown running.
+          reconnecting the charger leaves the countdown running. The overnight protection window is 12 hours; re-arm when needed.
         </Hint>
       </Section>
     </Page>
