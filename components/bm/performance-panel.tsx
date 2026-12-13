@@ -5,6 +5,7 @@ import {onlineManager} from "@tanstack/react-query";
 import {Action,Card,Choice,Hint,Text} from "./ui";
 import {queryClient} from "~/lib/bm/query";
 import {getPerformanceMode,setPerformanceMode,usePerformanceMode,useOptionalStartupPaused,setOptionalStartupPaused,type AppPerformanceMode} from "~/lib/bm/performance-mode";
+import {releaseUnusedQueryMemory} from "~/lib/bm/memory-guardian";
 import {recentPerformance} from "~/lib/bm/performance";
 import {saveJsonFile} from "~/lib/bm/json-file";
 function collect(){
@@ -31,6 +32,7 @@ export function PerformancePanel(){
     <Text>{report.queries} cached queries · {report.stale} stale</Text>
     <Text>Device RAM capacity: {report.deviceRamBytes?(report.deviceRamBytes/1073741824).toFixed(1)+" GiB":"Unavailable"} (not live process memory)</Text>
     {report.performance.slice(0,16).map(m=><View key={m.metric} className="gap-1 rounded-xl bg-muted p-2"><Text>{m.metric}</Text><Text className="text-caption">{m.count} samples · average {m.averageMs} ms · p95 {m.p95Ms} ms · max {m.maxMs} ms</Text></View>)}
+    <Action secondary label="Release unused query memory" onPress={()=>{const count=releaseUnusedQueryMemory();setNotice("Released "+count+" unused in-memory queries.");refresh();}}/>
     <Action secondary label="Refresh metrics" onPress={refresh}/>
     <Action secondary label="Export anonymous performance report" onPress={()=>{void (async()=>{try{const text=JSON.stringify(collect(),null,2);if(Platform.OS==="web"){const url=URL.createObjectURL(new Blob([text],{type:"application/json"}));try{const link=document.createElement("a");link.href=url;link.download="brazen-performance.json";link.click();}finally{setTimeout(()=>URL.revokeObjectURL(url),1000);}}else await saveJsonFile("brazen-performance.json",text);setNotice("Report export requested.");}catch{setNotice("Report export failed.");}})();}}/>
     {!!notice&&<Hint>{notice}</Hint>}

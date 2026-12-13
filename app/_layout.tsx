@@ -39,6 +39,7 @@ import { queryClient } from "@/lib/bm/query";
 import { usePushTaps } from "@/lib/bm/push";
 import {OptionalHostBoundary} from "@/components/bm/optional-host-boundary";
 import {useOptionalStartupPaused} from "@/lib/bm/performance-mode";
+import {useMemoryGuardian} from "@/lib/bm/memory-guardian";
 import {usePerformanceWatchdog} from "@/lib/bm/performance-watchdog";
 import { installDiagnostics } from "@/lib/bm/diagnostics";
 import { QuoteHost } from "@/components/bm/quote";
@@ -73,6 +74,7 @@ function PushHost() {
 
 function RootContent() {
   usePerformanceWatchdog();
+  useMemoryGuardian();
   const optionalPaused=useOptionalStartupPaused();
   const [optionalReady,setOptionalReady]=React.useState(false);
   React.useEffect(()=>{const id=setTimeout(()=>setOptionalReady(true),800);return()=>clearTimeout(id);},[]);
