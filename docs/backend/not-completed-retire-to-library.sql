@@ -68,4 +68,21 @@ end;
 $$;
 revoke all on function public.bm_remove_unfinished_occurrence(uuid,text) from public, anon;
 grant execute on function public.bm_remove_unfinished_occurrence(uuid,text) to authenticated;
+-- Old app versions must not restore a series that has been retired to the library.
+-- The reusable copy is a separate assignment when explicitly assigned again.
+create or replace function bm_private.guard_retired_task()
+returns trigger language plpgsql security invoker set search_path = ''
+as $
+begin
+  if not old.active and old.library_entry_id=old.id
+    and (new.active or new.library_entry_id is distinct from old.library_entry_id) then
+    raise exception 'This task was retired. Assign a new copy from the library.' using errcode='22023';
+  end if;
+  return new;
+end;
+$;
+revoke all on function bm_private.guard_retired_task() from public, anon, authenticated;
+drop trigger if exists bm_guard_retired_task on public.bm_habits;
+create trigger bm_guard_retired_task before update of active, library_entry_id on public.bm_habits
+for each row execute function bm_private.guard_retired_task();
 commit;
