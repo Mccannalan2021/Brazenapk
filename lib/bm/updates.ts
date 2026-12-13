@@ -11,6 +11,7 @@ export const UPDATES: Update[] = [
     date: "2026-12-13",
     items: [
       "Sentry Mode adds Android overnight phone protection, offline PIN disarm and optional paired alarms on a compatible new APK. Flashing light starts off unless enabled.",
+      "Synchronization Centre now searches and browses every saved offline summary, not just the first 40, and can save Penance summaries when that screen is loaded.",
       "A failed full refresh now retries the complete data check, web reconnects trigger recovery, and oversized alert photos are rejected before loading when their size is known.",
       "Optional widgets wait for your saved layout, and a widget that fails can be reloaded without closing the other sections. App Centre Health now ranks recorded slowdowns against investigation targets.",
       "Home opens each section as it loads. If one section fails, you can retry it while using the rest.",

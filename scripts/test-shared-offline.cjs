@@ -188,3 +188,16 @@ async function testStudioVault() {
   console.log("Studio draft preservation and account changes passed.");
 }
 testStudioVault().catch(error => { console.error(error); process.exitCode = 1; });
+
+const browser={};
+vm.runInNewContext(ts.transpileModule(fs.readFileSync("lib/bm/offline-browse.ts","utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{exports:browser});
+const savedRows=Array.from({length:300},(_,i)=>({label:"Item "+i,detail:i===299?"Last saved entry":"Other"}));
+assert.equal(browser.offlineBrowsePage(savedRows,"",0).rows.length,30);
+assert.equal(browser.offlineBrowsePage(savedRows,"",100).page,9);
+assert.equal(browser.offlineBrowsePage(savedRows,"",9).rows.at(-1).label,"Item 299");
+assert.equal(browser.offlineBrowsePage(savedRows,"  LAST   SAVED ",9).rows[0].label,"Item 299");
+assert.equal(browser.offlineBrowsePage(savedRows,"no match",2).total,0);
+assert.equal(browser.offlineBrowsePage(savedRows,"",NaN).page,0);
+assert.equal(browser.offlineBrowsePage(savedRows,"", -1).page,0);
+assert.match(vault,/\["penance","punishments","Penance"\]/);
+console.log("Offline browsing, bounded pagination and search checks passed.");
