@@ -11,7 +11,7 @@ import {ambientGroups,generatedMusic} from "~/lib/bm/live-play-music";
 import {prepareAmbient} from "~/lib/bm/live-play-music-cache";
 import {recordPerformance} from "~/lib/bm/performance";
 import {loadCoupleSettings,saveCoupleSettings} from "~/lib/bm/couple-experience";
-import {builtInPrompts,builtInSequences,validSequence,shuffled,type LiveSequence,categories,durationLabel,movePrompt,partnerColors,partnerLabels,secondsRemaining,validPrompt,type LivePrompt,type Partner} from "~/lib/bm/live-play-prompts";
+import {builtInPrompts,builtInSequences,validSequence,shuffled,type LiveSequence,categories,durationLabel,movePrompt,partnerColors,partnerLabels,secondsRemaining,scaleTimeline,remainingTimeline,validPrompt,type LivePrompt,type Partner} from "~/lib/bm/live-play-prompts";
 
 const gold="#e8bd91";
 // Original synthesized ambient starter loops, bundled for offline playback.
@@ -88,6 +88,9 @@ function ScopedStudio({rid,uid,libraryOnly,onClose}:{rid:string;uid:string;libra
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
   const [steps,setSteps]=useState<LivePrompt[]>(()=>[blank()]);
+  const [removed,setRemoved]=useState<{prompt:LivePrompt;index:number}|null>(null);
+  const [showReview,setShowReview]=useState(false);
+  const [timelineScale,setTimelineScale]=useState(100);
   const [draft,setDraft]=useState<LivePrompt|null>(null);
   const [showLibrary,setShowLibrary]=useState(libraryOnly);
   const [category,setCategory]=useState("All");
@@ -181,9 +184,10 @@ function ScopedStudio({rid,uid,libraryOnly,onClose}:{rid:string;uid:string;libra
   const favouriteSet=useMemo(()=>new Set(favourites),[favourites]);
   const bulkSet=useMemo(()=>new Set(bulk),[bulk]);
   const visible=useMemo(()=>{const term=deferredSearch.trim().toLowerCase();return [...saved,...builtInPrompts].filter(p=>(category==="All"||p.category===category)&&(partnerFilter==="all"||p.partner===partnerFilter)&&(!favouritesOnly||favouriteSet.has(p.id))&&p.text.toLowerCase().includes(term));},[saved,category,deferredSearch,partnerFilter,favouritesOnly,favouriteSet]);
-  function loadSequence(seq:LiveSequence){setSteps(seq.steps.map(p=>({...p,id:randomUUID()})));setExpanded(null);setClips({});setPreviewClip(null);resetReady();}
+  function loadSequence(seq:LiveSequence){setRemoved(null);setShowReview(false);setSteps(seq.steps.map(p=>({...p,id:randomUUID()})));setExpanded(null);setClips({});setPreviewClip(null);resetReady();}
   function randomSequence(){const pool=builtInPrompts.filter(p=>p.partner==="both"&&!["Check-ins","Aftercare"].includes(p.category));const start=builtInPrompts.find(p=>p.category==="Check-ins"&&p.partner==="both")!;const end=builtInPrompts.find(p=>p.category==="Aftercare"&&p.partner==="both")!;loadSequence({id:"random",name:"Random",steps:[start,...shuffled(pool).slice(0,8),end]});}
   const total=useMemo(()=>steps.reduce((n,p)=>n+p.seconds,0),[steps]);
+  const futureSeconds=useMemo(()=>remainingTimeline(steps,index,0),[steps,index]);
   const beginStep=useCallback((i:number)=>{
     const p=steps[i];
     if(!p){deadline.current=0;setPhase("ended");return;}
@@ -198,6 +202,7 @@ function ScopedStudio({rid,uid,libraryOnly,onClose}:{rid:string;uid:string;libra
     paused.current=Math.max(0,deadline.current-Date.now());
     deadline.current=0;setRemaining(Math.ceil(paused.current/1000));setReady1(false);setReady2(false);setPhase("paused");
   },[phase]);
+  useEffect(()=>()=>{++musicRequest.current;Vibration.cancel();},[]);
   useEffect(()=>{
     const blur=navigation.addListener("blur",pause);
     const app=AppState.addEventListener("change",s=>{if(s!=="active")pause();});
@@ -209,7 +214,9 @@ function ScopedStudio({rid,uid,libraryOnly,onClose}:{rid:string;uid:string;libra
     const id=setInterval(tick,performanceMode==="Eco"?500:performanceMode==="Turbo"?100:250);return()=>clearInterval(id);
   },[phase,index,beginStep,performanceMode,confirmEach,steps.length]);
   function add(p:LivePrompt){setSteps(old=>[...old.filter(x=>x.text.trim()||old.length>1),{...p,id:randomUUID()}].slice(0,100));resetReady();}
-  function addSelected(){const selected=[...saved,...builtInPrompts].filter(p=>bulkSet.has(p.id));setSteps(old=>[...old.filter(x=>x.text.trim()||old.length>1),...selected.map(p=>({...p,id:randomUUID()}))].slice(0,100));setBulk([]);resetReady();}
+  function addSelected(){const catalogue=new Map([...builtInPrompts,...saved].map(p=>[p.id,p]));const selected=bulk.map(id=>catalogue.get(id)).filter((p):p is LivePrompt=>!!p);setSteps(old=>[...old.filter(x=>x.text.trim()||old.length>1),...selected.map(p=>({...p,id:randomUUID()}))].slice(0,100));setBulk([]);resetReady();}
+  function removeStep(p:LivePrompt,i:number){setRemoved({prompt:p,index:i});setSteps(old=>old.filter(x=>x.id!==p.id));if(previewClip===p.id)setPreviewClip(null);resetReady();}
+  function undoRemove(){if(!removed||steps.length>=100)return;setSteps(old=>{const next=[...old];next.splice(Math.min(removed.index,next.length),0,removed.prompt);return next;});setRemoved(null);resetReady();}
   const change=useCallback((id:string,p:LivePrompt)=>{setSteps(old=>old.map(x=>x.id===id?p:x));resetReady();},[resetReady]);
   async function chooseAmbient(track:typeof generatedMusic[number]){
     const request=++musicRequest.current;const started=Date.now();setPreview(false);setPreparingMusic(true);setError("");resetReady();
@@ -228,8 +235,8 @@ function ScopedStudio({rid,uid,libraryOnly,onClose}:{rid:string;uid:string;libra
     try{const result=await DocumentPicker.getDocumentAsync({type:"audio/*",copyToCacheDirectory:true});if(!result.canceled&&result.assets[0]){setPreview(false);setMusic({uri:result.assets[0].uri,name:result.assets[0].name});resetReady();}}
     catch{setError("Could not import this audio file.");}
   }
-  const close=()=>{deadline.current=0;setPreview(false);setPreviewClip(null);setPhase("ended");onClose();};
-  const extend=(n:number)=>{if(phase!=="active")return;deadline.current+=n*1000;setSpan(v=>v+n);setRemaining(secondsRemaining(deadline.current,Date.now()));};
+  const close=()=>{++musicRequest.current;deadline.current=0;setPreview(false);setPreviewClip(null);setPhase("ended");onClose();};
+  const extend=(n:number)=>{if(phase!=="active"||!deadline.current)return;deadline.current+=n*1000;setSpan(v=>v+n);setRemaining(secondsRemaining(deadline.current,Date.now()));};
   const active=phase==="active"||phase==="paused"||phase==="between";
   const clipId=active?current?.id:previewClip;
   const selectedClip=clipId&&phase!=="between"?clips[clipId]:undefined;
@@ -245,10 +252,12 @@ function ScopedStudio({rid,uid,libraryOnly,onClose}:{rid:string;uid:string;libra
       <Row><Chip label="Session templates" active={showSequences} onPress={()=>setShowSequences(v=>!v)}/><Chip label="Random session" onPress={randomSequence}/><Chip label="Shuffle timeline" onPress={()=>{setSteps(old=>shuffled(old));resetReady();}}/><Chip label="Transition vibration" active={vibrate} onPress={()=>{setVibrate(v=>!v);resetReady();}}/><Chip label="Confirm each transition" active={confirmEach} onPress={()=>{setConfirmEach(v=>!v);resetReady();}}/></Row>
       {showSequences&&<View className="gap-2">{[...sequences,...builtInSequences].map(seq=><View key={seq.id} className="gap-1 rounded-xl border p-3" style={{borderColor:"#654054",backgroundColor:"#281d36"}}><Text style={{color:gold}}>{seq.name}</Text><Text>{seq.steps.length} prompts · {durationLabel(seq.steps.reduce((n,p)=>n+p.seconds,0))}</Text><Action secondary label="Replace timeline with template" onPress={()=>loadSequence(seq)}/></View>)}</View>}
       <Row><Text>Repeat timeline</Text>{[2,3,4].map(n=><Chip key={n} label={n+"×"} active={repeatCount===n} onPress={()=>setRepeatCount(n)}/>)}<Chip label="Apply" disabled={!steps.length||steps.length*repeatCount>100||!steps.every(validPrompt)} onPress={()=>{setSteps(old=>[...old,...Array.from({length:repeatCount-1},()=>old.map(p=>({...p,id:randomUUID()}))).flat()]);resetReady();}}/></Row>
+      <Row><Text>Adjust all durations</Text>{[50,75,100,125,150,200].map(n=><Chip key={n} label={n+"%"} active={timelineScale===n} onPress={()=>setTimelineScale(n)}/>)}<Chip label="Apply duration change" disabled={timelineScale===100||!steps.length} onPress={()=>{setSteps(old=>scaleTimeline(old,timelineScale/100));setTimelineScale(100);resetReady();}}/></Row>
+      {removed&&<Action secondary label="Undo last removed prompt" disabled={steps.length>=100} onPress={undoRemove}/>}
       <TextInput accessibilityLabel="Sequence name" value={sequenceName} onChangeText={setSequenceName} placeholder="Name this reusable sequence" placeholderTextColor="#b894a5" maxLength={60} style={inputStyle}/>
       <Action secondary label="Save sequence" disabled={!loaded||!rid||!uid||busy||!sequenceName.trim()||!steps.length||!steps.every(validPrompt)} onPress={()=>void saveSequence()}/>
       <Row><Chip label="Together" active={!solo} onPress={()=>{setSolo(false);resetReady();}}/><Chip label="Solo" active={solo} onPress={()=>{setSolo(true);resetReady();}}/></Row>
-      {steps.map((p,i)=><View key={p.id} className="gap-2"><Row><Text style={{color:gold}}>PROMPT {i+1}</Text><Chip label={expanded===p.id||steps.length===1?"Editing":"Edit"} active={expanded===p.id||steps.length===1} onPress={()=>setExpanded(v=>v===p.id?null:p.id)}/><Chip label="↑" disabled={i===0} onPress={()=>{setSteps(old=>movePrompt(old,i,-1));resetReady();}}/><Chip label="↓" disabled={i===steps.length-1} onPress={()=>{setSteps(old=>movePrompt(old,i,1));resetReady();}}/><Chip label="Duplicate" disabled={steps.length>=100} onPress={()=>add(p)}/><Chip label="Remove" onPress={()=>{setSteps(old=>old.filter(x=>x.id!==p.id));resetReady();}}/></Row>{expanded===p.id||steps.length===1?<><PromptEditor prompt={p} voices={voices} onChange={v=>change(p.id,v)}/>
+      {steps.map((p,i)=><View key={p.id} className="gap-2"><Row><Text style={{color:gold}}>PROMPT {i+1}</Text><Chip label={expanded===p.id||steps.length===1?"Editing":"Edit"} active={expanded===p.id||steps.length===1} onPress={()=>setExpanded(v=>v===p.id?null:p.id)}/><Chip label="↑" disabled={i===0} onPress={()=>{setSteps(old=>movePrompt(old,i,-1));resetReady();}}/><Chip label="↓" disabled={i===steps.length-1} onPress={()=>{setSteps(old=>movePrompt(old,i,1));resetReady();}}/><Chip label="Duplicate" disabled={steps.length>=100} onPress={()=>add(p)}/><Chip label="Remove" onPress={()=>removeStep(p,i)}/></Row>{expanded===p.id||steps.length===1?<><PromptEditor prompt={p} voices={voices} onChange={v=>change(p.id,v)}/>
       <Row><Chip label="Attach narration recording" onPress={()=>void pickNarration(p.id)}/>{clips[p.id]&&<><Chip label={previewClip===p.id?"Stop voice preview":"Preview voice recording"} active={previewClip===p.id} onPress={()=>{setPreviewClip(v=>v===p.id?null:p.id);setClipVersion(v=>v+1);}}/><Chip label="Detach recording" onPress={()=>{setPreviewClip(null);setClips(old=>{const next={...old};delete next[p.id];return next;});resetReady();}}/></>}</Row>
       {clips[p.id]&&<Hint>{clips[p.id].name} · this session only; not uploaded or saved to the library.</Hint>}<Action secondary disabled={!validPrompt(p)||!loaded||!rid||!uid||busy} label="Save to prompt library" onPress={()=>void persist(p)}/></>:<View style={{backgroundColor:partnerColors[p.partner].background,borderColor:partnerColors[p.partner].border,borderWidth:1,borderRadius:12,padding:12}}><Text style={{color:partnerColors[p.partner].accent}}>{partnerLabels[p.partner]} · {durationLabel(p.seconds)}</Text><Text>{p.text||"Empty prompt"}</Text></View>}</View>)}
       <Action secondary label="Add custom prompt" disabled={steps.length>=100} onPress={()=>{const p=blank();setSteps(old=>[...old,p]);setExpanded(p.id);resetReady();}}/>
@@ -270,6 +279,8 @@ function ScopedStudio({rid,uid,libraryOnly,onClose}:{rid:string;uid:string;libra
       {music&&<><Text>{music.name}</Text><Row><Chip label={preview?"Stop preview":"Preview music"} active={preview} onPress={()=>setPreview(v=>!v)}/><Chip label="Remove music" onPress={()=>{setPreview(false);setMusic(null);resetReady();}}/></Row><Row><Chip label="−" disabled={volume===0} onPress={()=>setVolume(v=>Math.max(0,v-10))}/><Text>Music volume {volume}%</Text><Chip label="+" disabled={volume===100} onPress={()=>setVolume(v=>Math.min(100,v+10))}/></Row></>}
       <Hint>50 original ambient loops: five bundled, 45 prepared offline on selection and cached. You can also import music. Narration downloads are not yet available.</Hint>
       <Row><Chip label="−" disabled={voiceVolume===0} onPress={()=>setVoiceVolume(v=>Math.max(0,v-10))}/><Text>Narrator volume {voiceVolume}%</Text><Chip label="+" disabled={voiceVolume===100} onPress={()=>setVoiceVolume(v=>Math.min(100,v+10))}/><Chip label="Lower music during voice" active={duckMusic} onPress={()=>setDuckMusic(v=>!v)}/></Row>
+      <Action secondary label={showReview?"Hide session review":"Review full session"} onPress={()=>setShowReview(v=>!v)}/>
+      {showReview&&<View className="gap-2 rounded-xl border p-3" style={{borderColor:"#654054"}}><Text style={{color:gold}}>Session review · {durationLabel(total)}</Text>{steps.map((p,i)=><Text key={p.id}>{i+1}. {partnerLabels[p.partner]} · {durationLabel(p.seconds)} · {p.text||"Empty prompt"}</Text>)}<Hint>All activities are optional. Either participant may pause or end the session.</Hint></View>}
       {readiness}
       <Action label="Begin experience" disabled={!ready||preparingMusic||!steps.length||!steps.every(validPrompt)} onPress={()=>{setPreview(false);setPreviewClip(null);resetReady();beginStep(0);setPhase("active");}}/>
     </>}
@@ -281,12 +292,12 @@ function ScopedStudio({rid,uid,libraryOnly,onClose}:{rid:string;uid:string;libra
       <Row>{(["all","wife","husband","both"] as const).map(p=><Chip key={p} label={p==="all"?"All partners":partnerLabels[p]} active={partnerFilter===p} onPress={()=>{setPartnerFilter(p);setLimit(12);}}/>)}<Chip label="Favourites" active={favouritesOnly} onPress={()=>{setFavouritesOnly(v=>!v);setLimit(12);}}/></Row>
       <Action secondary label="Create library prompt" onPress={()=>setDraft(blank())}/>
       {draft&&<><PromptEditor prompt={draft} voices={voices} onChange={setDraft}/><Action label={busy?"Saving…":"Save prompt"} disabled={busy||!loaded||!uid||!rid||!validPrompt(draft)} onPress={()=>void persist(draft)}/><Action secondary label="Cancel" onPress={()=>setDraft(null)}/></>}
-      {visible.slice(0,limit).map(p=><View key={p.id} className="gap-2 rounded-2xl border p-3" style={{backgroundColor:partnerColors[p.partner].background,borderColor:partnerColors[p.partner].border}}><Text style={{color:partnerColors[p.partner].accent}}>{partnerLabels[p.partner]} · {durationLabel(p.seconds)} · {p.category}</Text><Text>{p.text}</Text><Row><Chip label={favouriteSet.has(p.id)?"♥ Favourite":"♡ Favourite"} active={favouriteSet.has(p.id)} disabled={!loaded||!rid||!uid||busy} onPress={()=>void toggleFavourite(p.id)}/>{!libraryOnly&&<><Chip label="Add to timeline" disabled={steps.length>=100} onPress={()=>add(p)}/><Chip label={bulk.includes(p.id)?"Selected":"Select"} active={bulk.includes(p.id)} onPress={()=>setBulk(old=>old.includes(p.id)?old.filter(id=>id!==p.id):old.length<100?[...old,p.id]:old)}/></>}<Chip label={p.id.startsWith("builtin-")?"Customize & save":"Edit saved prompt"} onPress={()=>setDraft({...p,id:p.id.startsWith("builtin-")?randomUUID():p.id})}/></Row></View>)}
+      {visible.slice(0,limit).map(p=><View key={p.id} className="gap-2 rounded-2xl border p-3" style={{backgroundColor:partnerColors[p.partner].background,borderColor:partnerColors[p.partner].border}}><Text style={{color:partnerColors[p.partner].accent}}>{partnerLabels[p.partner]} · {durationLabel(p.seconds)} · {p.category}</Text><Text>{p.text}</Text><Row><Chip label={favouriteSet.has(p.id)?"♥ Favourite":"♡ Favourite"} active={favouriteSet.has(p.id)} disabled={!loaded||!rid||!uid||busy} onPress={()=>void toggleFavourite(p.id)}/>{!libraryOnly&&<><Chip label="Add to timeline" disabled={steps.length>=100} onPress={()=>add(p)}/><Chip label={bulkSet.has(p.id)?"Selected":"Select"} active={bulkSet.has(p.id)} onPress={()=>setBulk(old=>old.includes(p.id)?old.filter(id=>id!==p.id):old.length<100?[...old,p.id]:old)}/></>}<Chip label={p.id.startsWith("builtin-")?"Customize & save":"Edit saved prompt"} onPress={()=>setDraft({...p,id:p.id.startsWith("builtin-")?randomUUID():p.id})}/></Row></View>)}
       {visible.length>limit&&<Action secondary label={"Show more ("+(visible.length-limit)+")"} onPress={()=>setLimit(v=>v+12)}/>}
       <Hint>Saved prompts are private to your account. Built-in entries are 300 original activities, each available for three partner assignments.</Hint>
     </>}
     {active&&current&&<>
-      <Text style={{color:gold}}>LIVE PLAY · PROMPT {index+1} OF {steps.length}</Text>
+      <Text style={{color:gold}}>LIVE PLAY · PROMPT {index+1} OF {steps.length}</Text><Text style={{color:"#d4b8ff"}}>Total remaining · {durationLabel(remaining+futureSeconds)}</Text>
       <View className="items-center justify-center" style={{height:208}}><Svg width={208} height={208} viewBox="0 0 220 220"><Circle cx={110} cy={110} r={94} stroke="#382431" strokeWidth={9} fill="none"/><Circle cx={110} cy={110} r={94} stroke={partnerColors[current.partner].accent} strokeWidth={9} fill="none" strokeDasharray={[590.62*Math.max(0,Math.min(1,remaining/span)),590.62]} strokeLinecap="round" transform="rotate(-90 110 110)"/></Svg><View className="absolute items-center"><Text className="text-h1">{durationLabel(remaining)}</Text><Text style={{color:partnerColors[current.partner].accent}}>{partnerLabels[current.partner].toUpperCase()} PROMPT</Text></View></View>
       <Text className="text-h3" style={{color:"#fff0f3",textAlign:"center"}}>{current.text}</Text>
       {steps[index+1]&&<View className="gap-2 rounded-2xl p-3" style={{backgroundColor:partnerColors[steps[index+1].partner].background}}><Text style={{color:partnerColors[steps[index+1].partner].accent}}>UP NEXT · {partnerLabels[steps[index+1].partner]}</Text><Text>{steps[index+1].text}</Text><Text>{durationLabel(steps[index+1].seconds)}</Text></View>}
