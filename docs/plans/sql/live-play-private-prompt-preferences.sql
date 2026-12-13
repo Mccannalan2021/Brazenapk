@@ -24,7 +24,9 @@ declare
     'quietEnd',
     'voiceGreetingEnabled',
     'notifications',
-    'livePlayPrompts'
+    'livePlayPrompts',
+    'livePlaySequences',
+    'livePlayFavourites'
   ];
 begin
   if p_relationship_id is null or p_user_id is null then
@@ -52,6 +54,14 @@ begin
     end if;
   end if;
 
+  if p_settings ? 'livePlaySequences' then
+    if jsonb_typeof(p_settings->'livePlaySequences') <> 'array' then raise exception 'Sequence collection must be an array'; end if;
+    if jsonb_array_length(p_settings->'livePlaySequences') > 20 or octet_length((p_settings->'livePlaySequences')::text) > 500000 then raise exception 'Sequence collection exceeds its size limit'; end if;
+  end if;
+  if p_settings ? 'livePlayFavourites' then
+    if jsonb_typeof(p_settings->'livePlayFavourites') <> 'array' then raise exception 'Favourites must be an array'; end if;
+    if jsonb_array_length(p_settings->'livePlayFavourites') > 400 or octet_length((p_settings->'livePlayFavourites')::text) > 50000 then raise exception 'Favourite collection exceeds its size limit'; end if;
+  end if;
   if not exists (
     select 1
     from public.bm_members m

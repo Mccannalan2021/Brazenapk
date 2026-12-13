@@ -27,3 +27,32 @@ export function movePrompt<T>(items: T[], index: number, delta: number) {
   const next = [...items]; [next[index], next[target]] = [next[target], next[index]]; return next;
 }
 export function secondsRemaining(deadline: number, now: number) { return Math.max(0, Math.ceil((deadline-now)/1000)); }
+
+export type LiveSequence = { id:string; name:string; steps:LivePrompt[] };
+export function validSequence(p:unknown):p is LiveSequence {
+  if(!p||typeof p!=="object")return false;
+  const v=p as LiveSequence;
+  return typeof v.id==="string"&&v.id.length<=100&&typeof v.name==="string"&&!!v.name.trim()&&v.name.length<=60&&Array.isArray(v.steps)&&v.steps.length>0&&v.steps.length<=100&&v.steps.every(validPrompt)&&new Set(v.steps.map(s=>s.id)).size===v.steps.length;
+}
+const templateSpecs: [string,number,string[]][]=[
+ ["Morning connection",10,["Atmosphere","Connection","Romance","Connection","Aftercare"]],
+ ["Romantic evening",30,["Atmosphere","Romance","Connection","Sensory","Romance","Aftercare"]],
+ ["After-work relaxation",20,["Check-ins","Relaxation","Connection","Relaxation","Aftercare"]],
+ ["Mystery date night",45,["Atmosphere","Challenges","Romance","Sensory","Challenges","Connection","Aftercare"]],
+ ["Sensory discovery",30,["Check-ins","Sensory","Relaxation","Sensory","Transitions","Aftercare"]],
+ ["Playful couples challenge",20,["Check-ins","Challenges","Challenges","Connection","Aftercare"]],
+ ["Reconnecting together",25,["Atmosphere","Trust","Connection","Romance","Check-ins","Aftercare"]],
+ ["Slow and relaxing",60,["Atmosphere","Relaxation","Sensory","Relaxation","Connection","Transitions","Aftercare"]],
+ ["Bedtime connection",15,["Atmosphere","Connection","Relaxation","Romance","Aftercare"]],
+ ["Shared discoveries",20,["Check-ins","Connection","Challenges","Sensory","Aftercare"]]
+];
+export const builtInSequences:LiveSequence[]=templateSpecs.map(([name,minutes,cats],i)=>{
+ const base=Math.floor(minutes*60/cats.length);
+ return {id:"sequence-"+i,name,steps:cats.map((cat,j)=>{
+   const choices=builtInPrompts.filter(p=>p.category===cat&&p.partner==="both");
+   return {...choices[(i+j*3)%choices.length],id:"sequence-"+i+"-"+j,seconds:base+(j===cats.length-1?minutes*60-base*cats.length:0)};
+ })};
+});
+export function shuffled<T>(items:readonly T[], random:()=>number=Math.random):T[]{
+ const result=[...items];for(let i=result.length-1;i>0;i--){const j=Math.floor(random()*(i+1));[result[i],result[j]]=[result[j],result[i]];}return result;
+}

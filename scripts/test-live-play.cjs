@@ -30,3 +30,13 @@ for(const name of ["midnight","dark-romance","slow-connection","energy","relaxat
   assert.equal(audio.length,384044);
 }
 console.log("Live Play prompt model and original audio assets verified.");
+
+assert.equal(e.builtInSequences.length,10);
+assert.ok(e.builtInSequences.every(e.validSequence));
+assert.equal(e.builtInSequences[0].steps.reduce((n,p)=>n+p.seconds,0),600);
+assert.equal(e.builtInSequences[3].steps.reduce((n,p)=>n+p.seconds,0),2700);
+assert.equal(e.validSequence({...e.builtInSequences[0],steps:[]}),false);
+assert.equal(e.validSequence({...e.builtInSequences[0],steps:[prompt,prompt]}),false);
+const original=["a","b","c"];const shuffled=e.shuffled(original,()=>0);
+assert.equal(original.join(","),"a,b,c");
+assert.equal(shuffled.join(","),"b,c,a");

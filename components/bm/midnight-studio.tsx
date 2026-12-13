@@ -1,5 +1,5 @@
 import React, {useCallback,useEffect,useMemo,useRef,useState} from "react";
-import {AppState,Pressable,TextInput,View} from "react-native";
+import {AppState,Pressable,TextInput,View,Vibration} from "react-native";
 import {router,useNavigation} from "expo-router";
 import {randomUUID} from "expo-crypto";
 import * as DocumentPicker from "expo-document-picker";
@@ -8,7 +8,7 @@ import Svg,{Circle} from "react-native-svg";
 import {Action,Card,Hint,Text} from "./ui";
 import {useBM} from "~/lib/bm/provider";
 import {loadCoupleSettings,saveCoupleSettings} from "~/lib/bm/couple-experience";
-import {builtInPrompts,categories,durationLabel,movePrompt,partnerColors,partnerLabels,secondsRemaining,validPrompt,type LivePrompt,type Partner} from "~/lib/bm/live-play-prompts";
+import {builtInPrompts,builtInSequences,validSequence,shuffled,type LiveSequence,categories,durationLabel,movePrompt,partnerColors,partnerLabels,secondsRemaining,validPrompt,type LivePrompt,type Partner} from "~/lib/bm/live-play-prompts";
 
 const gold="#e8bd91";
 // Original synthesized ambient starter loops, bundled for offline playback.
@@ -55,6 +55,14 @@ export function MidnightStudio({libraryOnly=false,onClose}:{libraryOnly?:boolean
 function ScopedStudio({rid,uid,libraryOnly,onClose}:{rid:string;uid:string;libraryOnly:boolean;onClose:()=>void}) {
   const navigation=useNavigation();
   const [saved,setSaved]=useState<LivePrompt[]>([]);
+  const [sequences,setSequences]=useState<LiveSequence[]>([]);
+  const [sequenceName,setSequenceName]=useState("");
+  const [showSequences,setShowSequences]=useState(false);
+  const [vibrate,setVibrate]=useState(false);
+  const [favourites,setFavourites]=useState<string[]>([]);
+  const [favouritesOnly,setFavouritesOnly]=useState(false);
+  const [partnerFilter,setPartnerFilter]=useState<Partner|"all">("all");
+  const saving=useRef(false);
   const [voices,setVoices]=useState<SavedVoice[]>([]);
   const [loaded,setLoaded]=useState(false);
   const [busy,setBusy]=useState(false);
@@ -87,13 +95,16 @@ function ScopedStudio({rid,uid,libraryOnly,onClose}:{rid:string;uid:string;libra
       if(!alive)return;
       const s=raw&&typeof raw==="object"?raw as Record<string,unknown>:{};
       setSaved(Array.isArray(s.livePlayPrompts)?s.livePlayPrompts.filter(validPrompt):[]);
+      setSequences(Array.isArray(s.livePlaySequences)?s.livePlaySequences.filter(validSequence):[]);
+      setFavourites(Array.isArray(s.livePlayFavourites)?s.livePlayFavourites.filter((x):x is string=>typeof x==="string"):[]);
       setVoices(Array.isArray(s.voiceLabCharacters)?s.voiceLabCharacters.filter((v):v is SavedVoice=>!!v&&typeof v==="object"&&v.createdBy===uid&&typeof v.voiceId==="string"&&typeof v.name==="string"):[]);
       setLoaded(true);
     }).catch(()=>{if(alive)setError("Private library could not load. Built-in prompts are still available.");});
     return()=>{alive=false;};
   },[rid,uid]);
   async function persist(prompt:LivePrompt) {
-    if(!validPrompt(prompt)||!loaded||!rid||!uid||busy)return;
+    if(!validPrompt(prompt)||!loaded||!rid||!uid||saving.current)return;
+    saving.current=true;
     setBusy(true);setError("");
     try {
       const latest=await loadCoupleSettings(rid,uid);
@@ -104,18 +115,51 @@ function ScopedStudio({rid,uid,libraryOnly,onClose}:{rid:string;uid:string;libra
       await saveCoupleSettings(rid,uid,{livePlayPrompts:next});
       setSaved(next);setDraft(null);
     }catch(e){setError(e instanceof Error?e.message:"Save failed. The prompt has not been saved.");}
-    finally{setBusy(false);}
+    finally{saving.current=false;setBusy(false);}
   }
-  const visible=useMemo(()=>[...saved,...builtInPrompts].filter(p=>(category==="All"||p.category===category)&&p.text.toLowerCase().includes(search.toLowerCase())),[saved,category,search]);
+  async function saveSequence(){
+    const seq={id:randomUUID(),name:sequenceName.trim(),steps:steps.map(p=>({...p}))};
+    if(!validSequence(seq)||!rid||!uid||!loaded||saving.current)return;
+    saving.current=true;setBusy(true);setError("");
+    try{
+      const raw=await loadCoupleSettings(rid,uid);
+      const existing=raw&&typeof raw==="object"?(raw as Record<string,unknown>).livePlaySequences:null;
+      const next=Array.isArray(existing)?existing.filter(validSequence):[];
+      if(next.length>=20)throw new Error("Private sequence limit is 20.");
+      next.push(seq);
+      await saveCoupleSettings(rid,uid,{livePlaySequences:next});
+      setSequences(next);setSequenceName("");
+    }catch(e){setError(e instanceof Error?e.message:"Sequence was not saved.");}
+    finally{saving.current=false;setBusy(false);}
+  }
+  async function toggleFavourite(id:string){
+    if(!rid||!uid||!loaded||saving.current)return;
+    saving.current=true;setBusy(true);setError("");
+    try{
+      const raw=await loadCoupleSettings(rid,uid);
+      const existing=raw&&typeof raw==="object"?(raw as Record<string,unknown>).livePlayFavourites:null;
+      const ids=Array.isArray(existing)?existing.filter((v):v is string=>typeof v==="string"):[];
+      const next=ids.includes(id)?ids.filter(v=>v!==id):[...ids,id];
+      if(next.length>400)throw new Error("Favourite limit is 400.");
+      await saveCoupleSettings(rid,uid,{livePlayFavourites:next});
+      setFavourites(next);
+    }catch(e){setError(e instanceof Error?e.message:"Favourite was not saved.");}
+    finally{saving.current=false;setBusy(false);}
+  }
+  const visible=useMemo(()=>[...saved,...builtInPrompts].filter(p=>(category==="All"||p.category===category)&&(partnerFilter==="all"||p.partner===partnerFilter)&&(!favouritesOnly||favourites.includes(p.id))&&p.text.toLowerCase().includes(search.toLowerCase())),[saved,category,search,partnerFilter,favouritesOnly,favourites]);
+  function loadSequence(seq:LiveSequence){setSteps(seq.steps.map(p=>({...p,id:randomUUID()})));resetReady();}
+  function randomSequence(){const pool=builtInPrompts.filter(p=>p.partner==="both"&&!["Check-ins","Aftercare"].includes(p.category));const start=builtInPrompts.find(p=>p.category==="Check-ins"&&p.partner==="both")!;const end=builtInPrompts.find(p=>p.category==="Aftercare"&&p.partner==="both")!;loadSequence({id:"random",name:"Random",steps:[start,...shuffled(pool).slice(0,8),end]});}
   const total=steps.reduce((n,p)=>n+p.seconds,0);
   const beginStep=useCallback((i:number)=>{
     const p=steps[i];
     if(!p){deadline.current=0;setPhase("ended");return;}
+    if(vibrate&&i>0)Vibration.vibrate(100);
     setIndex(i);setSpan(p.seconds);setRemaining(p.seconds);deadline.current=Date.now()+p.seconds*1000;
-  },[steps]);
+  },[steps,vibrate]);
   const pause=useCallback(()=>{
     setPreview(false);
     if(phase!=="active"||!deadline.current)return;
+    Vibration.cancel();
     paused.current=Math.max(0,deadline.current-Date.now());
     deadline.current=0;setRemaining(Math.ceil(paused.current/1000));setReady1(false);setReady2(false);setPhase("paused");
   },[phase]);
@@ -146,6 +190,10 @@ function ScopedStudio({rid,uid,libraryOnly,onClose}:{rid:string;uid:string;libra
     {music&&<LocalMusic key={String(music.uri)} uri={music.uri} playing={phase==="active"||preview} volume={volume}/>}
     {!libraryOnly&&phase==="setup"&&<>
       <Text style={{color:gold}}>{steps.length} prompts · {durationLabel(total)}</Text>
+      <Row><Chip label="Session templates" active={showSequences} onPress={()=>setShowSequences(v=>!v)}/><Chip label="Random session" onPress={randomSequence}/><Chip label="Shuffle timeline" onPress={()=>{setSteps(old=>shuffled(old));resetReady();}}/><Chip label="Transition vibration" active={vibrate} onPress={()=>{setVibrate(v=>!v);resetReady();}}/></Row>
+      {showSequences&&<View className="gap-2">{[...sequences,...builtInSequences].map(seq=><View key={seq.id} className="gap-1 rounded-xl border p-3" style={{borderColor:"#654054",backgroundColor:"#281d36"}}><Text style={{color:gold}}>{seq.name}</Text><Text>{seq.steps.length} prompts · {durationLabel(seq.steps.reduce((n,p)=>n+p.seconds,0))}</Text><Action secondary label="Replace timeline with template" onPress={()=>loadSequence(seq)}/></View>)}</View>}
+      <TextInput accessibilityLabel="Sequence name" value={sequenceName} onChangeText={setSequenceName} placeholder="Name this reusable sequence" placeholderTextColor="#b894a5" maxLength={60} style={inputStyle}/>
+      <Action secondary label="Save sequence" disabled={!loaded||!rid||!uid||busy||!sequenceName.trim()||!steps.length||!steps.every(validPrompt)} onPress={()=>void saveSequence()}/>
       <Row><Chip label="Together" active={!solo} onPress={()=>{setSolo(false);resetReady();}}/><Chip label="Solo" active={solo} onPress={()=>{setSolo(true);resetReady();}}/></Row>
       {steps.map((p,i)=><View key={p.id} className="gap-2"><Row><Text style={{color:gold}}>PROMPT {i+1}</Text><Chip label="↑" disabled={i===0} onPress={()=>{setSteps(old=>movePrompt(old,i,-1));resetReady();}}/><Chip label="↓" disabled={i===steps.length-1} onPress={()=>{setSteps(old=>movePrompt(old,i,1));resetReady();}}/><Chip label="Duplicate" disabled={steps.length>=100} onPress={()=>add(p)}/><Chip label="Remove" onPress={()=>{setSteps(old=>old.filter(x=>x.id!==p.id));resetReady();}}/></Row><PromptEditor prompt={p} voices={voices} onChange={v=>change(p.id,v)}/><Action secondary disabled={!validPrompt(p)||!loaded||!rid||!uid||busy} label="Save to prompt library" onPress={()=>void persist(p)}/></View>)}
       <Action secondary label="Add custom prompt" disabled={steps.length>=100} onPress={()=>{setSteps(old=>[...old,blank()]);resetReady();}}/>
@@ -163,9 +211,10 @@ function ScopedStudio({rid,uid,libraryOnly,onClose}:{rid:string;uid:string;libra
       <Text className="text-h5" style={{color:gold}}>Prompt Library · {builtInPrompts.length} built-in</Text>
       <TextInput accessibilityLabel="Search prompts" value={search} onChangeText={v=>{setSearch(v);setLimit(12);}} placeholder="Search saved prompts..." placeholderTextColor="#b894a5" style={inputStyle}/>
       <Row>{["All",...categories].map(c=><Chip key={c} label={c} active={category===c} onPress={()=>{setCategory(c);setLimit(12);}}/>)}</Row>
+      <Row>{(["all","wife","husband","both"] as const).map(p=><Chip key={p} label={p==="all"?"All partners":partnerLabels[p]} active={partnerFilter===p} onPress={()=>{setPartnerFilter(p);setLimit(12);}}/>)}<Chip label="Favourites" active={favouritesOnly} onPress={()=>{setFavouritesOnly(v=>!v);setLimit(12);}}/></Row>
       <Action secondary label="Create library prompt" onPress={()=>setDraft(blank())}/>
       {draft&&<><PromptEditor prompt={draft} voices={voices} onChange={setDraft}/><Action label={busy?"Saving…":"Save prompt"} disabled={busy||!loaded||!uid||!rid||!validPrompt(draft)} onPress={()=>void persist(draft)}/><Action secondary label="Cancel" onPress={()=>setDraft(null)}/></>}
-      {visible.slice(0,limit).map(p=><View key={p.id} className="gap-2 rounded-2xl border p-3" style={{backgroundColor:partnerColors[p.partner].background,borderColor:partnerColors[p.partner].border}}><Text style={{color:partnerColors[p.partner].accent}}>{partnerLabels[p.partner]} · {durationLabel(p.seconds)} · {p.category}</Text><Text>{p.text}</Text><Row>{!libraryOnly&&<Chip label="Add to timeline" disabled={steps.length>=100} onPress={()=>add(p)}/>}<Chip label={p.id.startsWith("builtin-")?"Customize & save":"Edit saved prompt"} onPress={()=>setDraft({...p,id:p.id.startsWith("builtin-")?randomUUID():p.id})}/></Row></View>)}
+      {visible.slice(0,limit).map(p=><View key={p.id} className="gap-2 rounded-2xl border p-3" style={{backgroundColor:partnerColors[p.partner].background,borderColor:partnerColors[p.partner].border}}><Text style={{color:partnerColors[p.partner].accent}}>{partnerLabels[p.partner]} · {durationLabel(p.seconds)} · {p.category}</Text><Text>{p.text}</Text><Row><Chip label={favourites.includes(p.id)?"♥ Favourite":"♡ Favourite"} active={favourites.includes(p.id)} disabled={!loaded||!rid||!uid||busy} onPress={()=>void toggleFavourite(p.id)}/>{!libraryOnly&&<Chip label="Add to timeline" disabled={steps.length>=100} onPress={()=>add(p)}/>}<Chip label={p.id.startsWith("builtin-")?"Customize & save":"Edit saved prompt"} onPress={()=>setDraft({...p,id:p.id.startsWith("builtin-")?randomUUID():p.id})}/></Row></View>)}
       {visible.length>limit&&<Action secondary label={"Show more ("+(visible.length-limit)+")"} onPress={()=>setLimit(v=>v+12)}/>}
       <Hint>Saved prompts are private to your account. Built-in entries are 100 original activities, each available for three partner assignments.</Hint>
     </>}
