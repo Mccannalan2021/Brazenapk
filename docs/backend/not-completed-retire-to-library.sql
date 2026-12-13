@@ -72,7 +72,7 @@ grant execute on function public.bm_remove_unfinished_occurrence(uuid,text) to a
 -- The reusable copy is a separate assignment when explicitly assigned again.
 create or replace function bm_private.guard_retired_task()
 returns trigger language plpgsql security invoker set search_path = ''
-as $
+as $guard$
 begin
   if not old.active and old.library_entry_id=old.id
     and (new.active or new.library_entry_id is distinct from old.library_entry_id) then
@@ -80,7 +80,7 @@ begin
   end if;
   return new;
 end;
-$;
+$guard$;
 revoke all on function bm_private.guard_retired_task() from public, anon, authenticated;
 drop trigger if exists bm_guard_retired_task on public.bm_habits;
 create trigger bm_guard_retired_task before update of active, library_entry_id on public.bm_habits
