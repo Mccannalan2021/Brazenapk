@@ -1,0 +1,173 @@
+import React, {useCallback,useEffect,useMemo,useRef,useState} from "react";
+import {AppState,Pressable,TextInput,View} from "react-native";
+import {router,useNavigation} from "expo-router";
+import {randomUUID} from "expo-crypto";
+import * as DocumentPicker from "expo-document-picker";
+import {VideoView,useVideoPlayer} from "expo-video";
+import Svg,{Circle} from "react-native-svg";
+import {Action,Card,Hint,Text} from "./ui";
+import {useBM} from "~/lib/bm/provider";
+import {loadCoupleSettings,saveCoupleSettings} from "~/lib/bm/couple-experience";
+import {builtInPrompts,categories,durationLabel,movePrompt,partnerColors,partnerLabels,secondsRemaining,validPrompt,type LivePrompt,type Partner} from "~/lib/bm/live-play-prompts";
+
+const gold="#e8bd91";
+const inputStyle={color:"#fff0f3",borderWidth:1,borderColor:"#654054",borderRadius:12,padding:12} as const;
+const blank=():LivePrompt=>({id:randomUUID(),text:"",seconds:30,partner:"both",narrator:"silent",category:"Connection"});
+type SavedVoice={voiceId:string;name:string;createdBy:string};
+function Chip({label,active,onPress,disabled=false}:{label:string;active?:boolean;onPress:()=>void;disabled?:boolean}) {
+  return <Pressable accessibilityRole="button" accessibilityState={{selected:!!active,disabled}} disabled={disabled} onPress={onPress} style={{borderRadius:20,borderWidth:1,borderColor:active?gold:"#654054",backgroundColor:active?"#6e2445":"#24151f",paddingHorizontal:12,paddingVertical:8,opacity:disabled?0.4:1}}><Text style={{color:"#fff0f3"}}>{label}</Text></Pressable>;
+}
+const Row=({children}:{children:React.ReactNode})=><View className="flex-row flex-wrap items-center gap-2">{children}</View>;
+function PromptEditor({prompt,onChange,voices}:{prompt:LivePrompt;onChange:(p:LivePrompt)=>void;voices:SavedVoice[]}) {
+  const colors=partnerColors[prompt.partner];
+  return <View className="gap-3 rounded-2xl border p-3" style={{backgroundColor:colors.background,borderColor:colors.border}}>
+    <TextInput accessibilityLabel="Prompt wording" value={prompt.text} onChangeText={text=>onChange({...prompt,text})} maxLength={250} multiline placeholder="Enter your prompt" placeholderTextColor="#b894a5" style={inputStyle}/>
+    <Text style={{color:colors.accent}}>Who performs it?</Text>
+    <Row>{(["wife","husband","both"] as Partner[]).map(partner=><Chip key={partner} label={partnerLabels[partner]} active={prompt.partner===partner} onPress={()=>onChange({...prompt,partner})}/>)}</Row>
+    <Row><View className="flex-1 gap-1"><Text>Minutes</Text><TextInput accessibilityLabel="Minutes" keyboardType="number-pad" value={String(Math.floor(prompt.seconds/60))} onChangeText={v=>onChange({...prompt,seconds:Math.min(10800,(Number(v.replace(/[^0-9]/g,""))||0)*60+prompt.seconds%60)})} maxLength={3} style={inputStyle}/></View>
+    <View className="flex-1 gap-1"><Text>Seconds</Text><TextInput accessibilityLabel="Seconds" keyboardType="number-pad" value={String(prompt.seconds%60)} onChangeText={v=>onChange({...prompt,seconds:Math.min(10800,Math.floor(prompt.seconds/60)*60+Math.min(59,Number(v.replace(/[^0-9]/g,""))||0))})} maxLength={2} style={inputStyle}/></View></Row>
+    <Text style={{color:gold}}>Narrator preference</Text>
+    <Row>{[{voiceId:"silent",name:"Silent"},{voiceId:"female",name:"Female"},{voiceId:"male",name:"Male"},...voices].map(v=><Chip key={v.voiceId} label={v.name} active={prompt.narrator===v.voiceId} onPress={()=>onChange({...prompt,narrator:v.voiceId})}/>)}</Row>
+    <Hint>Voice preferences are saved; spoken narration is not connected yet.</Hint>
+    <Text style={{color:gold}}>Category</Text><Row>{categories.map(category=><Chip key={category} label={category} active={prompt.category===category} onPress={()=>onChange({...prompt,category})}/>)}</Row>
+  </View>;
+}
+function LocalMusic({uri,playing,volume}:{uri:string;playing:boolean;volume:number}) {
+  const player=useVideoPlayer(uri,p=>{p.loop=true;});
+  useEffect(()=>{player.volume=volume/100;},[player,volume]);
+  useEffect(()=>{if(playing)player.play();else player.pause();return()=>{player.pause();};},[player,playing]);
+  return <VideoView player={player} nativeControls={false} style={{width:1,height:1,opacity:0}}/>;
+}
+export function MidnightStudio({libraryOnly=false,onClose}:{libraryOnly?:boolean;onClose:()=>void}) {
+  const bm=useBM();
+  const rid=bm.relationship?.relationship_id??"";
+  const uid=bm.session?.user.id??"";
+  return <ScopedStudio key={rid+":"+uid} rid={rid} uid={uid} libraryOnly={libraryOnly} onClose={onClose}/>;
+}
+function ScopedStudio({rid,uid,libraryOnly,onClose}:{rid:string;uid:string;libraryOnly:boolean;onClose:()=>void}) {
+  const navigation=useNavigation();
+  const [saved,setSaved]=useState<LivePrompt[]>([]);
+  const [voices,setVoices]=useState<SavedVoice[]>([]);
+  const [loaded,setLoaded]=useState(false);
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState("");
+  const [steps,setSteps]=useState<LivePrompt[]>([blank()]);
+  const [draft,setDraft]=useState<LivePrompt|null>(null);
+  const [showLibrary,setShowLibrary]=useState(libraryOnly);
+  const [category,setCategory]=useState("All");
+  const [search,setSearch]=useState("");
+  const [limit,setLimit]=useState(12);
+  const [phase,setPhase]=useState<"setup"|"active"|"paused"|"ended">("setup");
+  const [ready1,setReady1]=useState(false);
+  const [ready2,setReady2]=useState(false);
+  const [solo,setSolo]=useState(false);
+  const [index,setIndex]=useState(0);
+  const [remaining,setRemaining]=useState(0);
+  const [span,setSpan]=useState(1);
+  const deadline=useRef(0);
+  const paused=useRef(0);
+  const [music,setMusic]=useState<{uri:string;name:string}|null>(null);
+  const [volume,setVolume]=useState(60);
+  const [preview,setPreview]=useState(false);
+  const current=steps[index];
+  const resetReady=()=>{setReady1(false);setReady2(false);};
+  const ready=ready1&&(solo||ready2);
+  useEffect(()=>{
+    let alive=true;
+    if(!rid||!uid){setLoaded(true);return;}
+    void loadCoupleSettings(rid,uid).then(raw=>{
+      if(!alive)return;
+      const s=raw&&typeof raw==="object"?raw as Record<string,unknown>:{};
+      setSaved(Array.isArray(s.livePlayPrompts)?s.livePlayPrompts.filter(validPrompt):[]);
+      setVoices(Array.isArray(s.voiceLabCharacters)?s.voiceLabCharacters.filter((v):v is SavedVoice=>!!v&&typeof v==="object"&&v.createdBy===uid&&typeof v.voiceId==="string"&&typeof v.name==="string"):[]);
+      setLoaded(true);
+    }).catch(()=>{if(alive)setError("Private library could not load. Built-in prompts are still available.");});
+    return()=>{alive=false;};
+  },[rid,uid]);
+  async function persist(prompt:LivePrompt) {
+    if(!validPrompt(prompt)||!loaded||!rid||!uid||busy)return;
+    setBusy(true);setError("");
+    try {
+      const latest=await loadCoupleSettings(rid,uid);
+      const values=latest&&typeof latest==="object"?(latest as Record<string,unknown>).livePlayPrompts:null;
+      const next=(Array.isArray(values)?values.filter(validPrompt):[]).filter(p=>p.id!==prompt.id);
+      if(next.length>=100)throw new Error("Private library limit is 100 saved prompts.");
+      next.push(prompt);
+      await saveCoupleSettings(rid,uid,{livePlayPrompts:next});
+      setSaved(next);setDraft(null);
+    }catch(e){setError(e instanceof Error?e.message:"Save failed. The prompt has not been saved.");}
+    finally{setBusy(false);}
+  }
+  const visible=useMemo(()=>[...saved,...builtInPrompts].filter(p=>(category==="All"||p.category===category)&&p.text.toLowerCase().includes(search.toLowerCase())),[saved,category,search]);
+  const total=steps.reduce((n,p)=>n+p.seconds,0);
+  const beginStep=useCallback((i:number)=>{
+    const p=steps[i];
+    if(!p){deadline.current=0;setPhase("ended");return;}
+    setIndex(i);setSpan(p.seconds);setRemaining(p.seconds);deadline.current=Date.now()+p.seconds*1000;
+  },[steps]);
+  const pause=useCallback(()=>{
+    setPreview(false);
+    if(phase!=="active")return;
+    paused.current=Math.max(0,deadline.current-Date.now());
+    deadline.current=0;setRemaining(Math.ceil(paused.current/1000));setReady1(false);setReady2(false);setPhase("paused");
+  },[phase]);
+  useEffect(()=>{
+    const blur=navigation.addListener("blur",pause);
+    const app=AppState.addEventListener("change",s=>{if(s!=="active")pause();});
+    return()=>{blur();app.remove();};
+  },[navigation,pause]);
+  useEffect(()=>{
+    if(phase!=="active")return;
+    const tick=()=>{if(!deadline.current)return;const n=secondsRemaining(deadline.current,Date.now());setRemaining(n);if(n===0)beginStep(index+1);};
+    const id=setInterval(tick,250);return()=>clearInterval(id);
+  },[phase,index,beginStep]);
+  function add(p:LivePrompt){setSteps(old=>[...old.filter(x=>x.text.trim()||old.length>1),{...p,id:randomUUID()}].slice(0,100));resetReady();}
+  const change=(id:string,p:LivePrompt)=>{setSteps(old=>old.map(x=>x.id===id?p:x));resetReady();};
+  async function pickMusic(){
+    try{const result=await DocumentPicker.getDocumentAsync({type:"audio/*",copyToCacheDirectory:true});if(!result.canceled&&result.assets[0]){setPreview(false);setMusic({uri:result.assets[0].uri,name:result.assets[0].name});resetReady();}}
+    catch{setError("Could not import this audio file.");}
+  }
+  const close=()=>{deadline.current=0;setPreview(false);setPhase("ended");onClose();};
+  const extend=(n:number)=>{if(phase!=="active")return;deadline.current+=n*1000;setSpan(v=>v+n);setRemaining(secondsRemaining(deadline.current,Date.now()));};
+  const active=phase==="active"||phase==="paused";
+  const readiness=<Row><Chip label={solo?"I am ready":"Partner 1 ready"} active={ready1} onPress={()=>setReady1(v=>!v)}/>{!solo&&<Chip label="Partner 2 ready" active={ready2} onPress={()=>setReady2(v=>!v)}/>}</Row>;
+  return <Card><View className="gap-4 rounded-3xl p-4" style={{backgroundColor:"#170d14"}}>
+    <Text className="text-h3" style={{color:gold}}>{libraryOnly?"Live Play Prompts":"Custom Guided Play"}</Text>
+    {!active&&<Action secondary label="Back" onPress={close}/>}
+    {error?<Text accessibilityRole="alert" style={{color:"#f2a9ce"}}>{error}</Text>:null}
+    {music&&<LocalMusic key={music.uri} uri={music.uri} playing={phase==="active"||preview} volume={volume}/>}
+    {!libraryOnly&&phase==="setup"&&<>
+      <Text style={{color:gold}}>{steps.length} prompts · {durationLabel(total)}</Text>
+      <Row><Chip label="Together" active={!solo} onPress={()=>{setSolo(false);resetReady();}}/><Chip label="Solo" active={solo} onPress={()=>{setSolo(true);resetReady();}}/></Row>
+      {steps.map((p,i)=><View key={p.id} className="gap-2"><Row><Text style={{color:gold}}>PROMPT {i+1}</Text><Chip label="↑" disabled={i===0} onPress={()=>{setSteps(old=>movePrompt(old,i,-1));resetReady();}}/><Chip label="↓" disabled={i===steps.length-1} onPress={()=>{setSteps(old=>movePrompt(old,i,1));resetReady();}}/><Chip label="Duplicate" disabled={steps.length>=100} onPress={()=>add(p)}/><Chip label="Remove" onPress={()=>{setSteps(old=>old.filter(x=>x.id!==p.id));resetReady();}}/></Row><PromptEditor prompt={p} voices={voices} onChange={v=>change(p.id,v)}/><Action secondary disabled={!validPrompt(p)||!loaded||!rid||!uid||busy} label="Save to prompt library" onPress={()=>void persist(p)}/></View>)}
+      <Action secondary label="Add custom prompt" disabled={steps.length>=100} onPress={()=>{setSteps(old=>[...old,blank()]);resetReady();}}/>
+      <Action secondary label={showLibrary?"Hide prompt library":"Import from prompt library"} onPress={()=>setShowLibrary(v=>!v)}/>
+      <Action secondary label="Open Custom Voice Studio" onPress={()=>{setPreview(false);resetReady();router.push("/voice-labs");}}/>
+      <Text className="text-h5" style={{color:gold}}>Live Play Audio</Text>
+      <Action secondary label="Import music from this device" onPress={()=>void pickMusic()}/>
+      {music&&<><Text>{music.name}</Text><Row><Chip label={preview?"Stop preview":"Preview music"} active={preview} onPress={()=>setPreview(v=>!v)}/><Chip label="Remove music" onPress={()=>{setPreview(false);setMusic(null);resetReady();}}/></Row><Row><Chip label="−" disabled={volume===0} onPress={()=>setVolume(v=>Math.max(0,v-10))}/><Text>Music volume {volume}%</Text><Chip label="+" disabled={volume===100} onPress={()=>setVolume(v=>Math.min(100,v+10))}/></Row></>}
+      <Hint>Imported music plays in the app. Built-in voice and music downloads are not yet available.</Hint>
+      {readiness}
+      <Action label="Begin experience" disabled={!ready||!steps.length||!steps.every(validPrompt)} onPress={()=>{setPreview(false);resetReady();beginStep(0);setPhase("active");}}/>
+    </>}
+    {showLibrary&&!active&&phase==="setup"&&<>
+      <Text className="text-h5" style={{color:gold}}>Prompt Library · {builtInPrompts.length} built-in</Text>
+      <TextInput accessibilityLabel="Search prompts" value={search} onChangeText={v=>{setSearch(v);setLimit(12);}} placeholder="Search saved prompts..." placeholderTextColor="#b894a5" style={inputStyle}/>
+      <Row>{["All",...categories].map(c=><Chip key={c} label={c} active={category===c} onPress={()=>{setCategory(c);setLimit(12);}}/>)}</Row>
+      <Action secondary label="Create library prompt" onPress={()=>setDraft(blank())}/>
+      {draft&&<><PromptEditor prompt={draft} voices={voices} onChange={setDraft}/><Action label={busy?"Saving…":"Save prompt"} disabled={busy||!loaded||!uid||!rid||!validPrompt(draft)} onPress={()=>void persist(draft)}/><Action secondary label="Cancel" onPress={()=>setDraft(null)}/></>}
+      {visible.slice(0,limit).map(p=><View key={p.id} className="gap-2 rounded-2xl border p-3" style={{backgroundColor:partnerColors[p.partner].background,borderColor:partnerColors[p.partner].border}}><Text style={{color:partnerColors[p.partner].accent}}>{partnerLabels[p.partner]} · {durationLabel(p.seconds)} · {p.category}</Text><Text>{p.text}</Text><Row>{!libraryOnly&&<Chip label="Add to timeline" disabled={steps.length>=100} onPress={()=>add(p)}/>}<Chip label={p.id.startsWith("builtin-")?"Customize & save":"Edit saved prompt"} onPress={()=>setDraft({...p,id:p.id.startsWith("builtin-")?randomUUID():p.id})}/></Row></View>)}
+      {visible.length>limit&&<Action secondary label={"Show more ("+(visible.length-limit)+")"} onPress={()=>setLimit(v=>v+12)}/>}
+      <Hint>Saved prompts are private to your account. Built-in entries are 100 original activities, each available for three partner assignments.</Hint>
+    </>}
+    {active&&current&&<>
+      <Text style={{color:gold}}>LIVE PLAY · PROMPT {index+1} OF {steps.length}</Text>
+      <View className="items-center justify-center" style={{height:208}}><Svg width={208} height={208} viewBox="0 0 220 220"><Circle cx={110} cy={110} r={94} stroke="#382431" strokeWidth={9} fill="none"/><Circle cx={110} cy={110} r={94} stroke={partnerColors[current.partner].accent} strokeWidth={9} fill="none" strokeDasharray={[590.62*Math.max(0,Math.min(1,remaining/span)),590.62]} strokeLinecap="round" transform="rotate(-90 110 110)"/></Svg><View className="absolute items-center"><Text className="text-h1">{durationLabel(remaining)}</Text><Text style={{color:partnerColors[current.partner].accent}}>{partnerLabels[current.partner].toUpperCase()} PROMPT</Text></View></View>
+      <Text className="text-h3" style={{color:"#fff0f3",textAlign:"center"}}>{current.text}</Text>
+      {steps[index+1]&&<View className="gap-2 rounded-2xl p-3" style={{backgroundColor:partnerColors[steps[index+1].partner].background}}><Text style={{color:partnerColors[steps[index+1].partner].accent}}>UP NEXT · {partnerLabels[steps[index+1].partner]}</Text><Text>{steps[index+1].text}</Text><Text>{durationLabel(steps[index+1].seconds)}</Text></View>}
+      {phase==="active"?<><Row><Chip label="Restart" onPress={()=>beginStep(index)}/><Chip label="Pause" onPress={pause}/><Chip label="Skip" onPress={()=>beginStep(index+1)}/></Row><Row>{[15,30,60].map(n=><Chip key={n} label={"+"+n+" sec"} onPress={()=>extend(n)}/>)}</Row></>:<><Hint>Paused. Confirm readiness before resuming.</Hint>{readiness}<Action label="Resume" disabled={!ready} onPress={()=>{resetReady();deadline.current=Date.now()+paused.current;setPhase("active");}}/></>}
+      <Action danger label="STOP SESSION" onPress={()=>{deadline.current=0;setPreview(false);resetReady();setPhase("ended");}}/>
+    </>}
+    {phase==="ended"&&<><Text className="text-h3">Session complete</Text><Hint>Take a moment to check in together.</Hint><Action label="Back to editor" onPress={()=>{resetReady();setPhase("setup");}}/></>}
+  </View></Card>;
+}
