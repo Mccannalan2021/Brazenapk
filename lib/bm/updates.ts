@@ -10,6 +10,7 @@ export const UPDATES: Update[] = [
   {
     date: "2026-12-13",
     items: [
+      "Optional Android spoken timer cues use installed on-device voices, without sending prompt text or using credits. Private prepared recordings require matching confirmation and can be explicitly exported for matching on another phone.",
       "Sentry Mode adds Android overnight phone protection, offline PIN disarm and optional paired alarms on a compatible new APK. Flashing light starts off unless enabled.",
       "Sentry recovery clears interrupted alarms with your PIN, checks both notification channels, retries motion sensor setup, and drops expired unsent partner alerts. Re-arm after the 12-hour overnight limit.",
       "Compose and keep a local love-note draft when private records are still loading, then send only after reconnecting. Existing-note edits still require their server records.",

@@ -36,14 +36,14 @@ try {
   assert(production.plugins.some(plugin => typeof plugin === "function" && plugin.name === "withAndroidBuildMemory"));
   assert.equal(production.android.package, "brazen.scott");
   assert(production.plugins.includes("./plugins/withBrazenSentry"));
-  assert.equal(production.android.runtimeVersion, "6.0.58-sentry-standard");
+  assert.equal(production.android.runtimeVersion, "6.0.59-sentry-voice-standard");
   assert.equal(production.android.googleServicesFile, "./google-services.json");
   assert.equal(production.extra.androidRemotePushEnabled, true);
   assert.equal(production.extra.androidRemotePushDisabled, undefined);
 
   const dev = config("devapk");
   assert.equal(dev.android.package, "brazen.scott.dev");
-  assert.equal(dev.android.runtimeVersion, "6.0.58-sentry-dev");
+  assert.equal(dev.android.runtimeVersion, "6.0.59-sentry-voice-dev");
   assert.equal(dev.android.googleServicesFile, "./google-services.dev.json");
   assert.equal(dev.extra.androidRemotePushEnabled, true);
   assert.equal(dev.extra.androidRemotePushDisabled, undefined);

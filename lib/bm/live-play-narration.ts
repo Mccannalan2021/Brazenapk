@@ -2,7 +2,7 @@ import {File,Paths} from "expo-file-system";
 import {randomUUID} from "expo-crypto";
 import {Platform} from "react-native";
 import {supabase} from "./client";
-import {validNarrationUrl} from "./narration-contract";
+import {validNarrationUrl,boundedAudio} from "./narration-contract";
 import type {LivePrompt} from "./live-play-prompts";
 const LIMIT=2*1024*1024;
 export type GeneratedNarration={uri:string;name:string;text:string;voiceId:string};
@@ -22,10 +22,8 @@ export async function prepareNarrationClip(rid:string,uid:string,p:LivePrompt):P
  let file:File|undefined;
  try{
   const response=await fetch(data.url,{signal:controller.signal,redirect:"error"});
-  const size=Number(response.headers.get("content-length")??0);
-  if(!response.ok||size>LIMIT||!/^audio\/(mpeg|mp3)(;|$)/i.test(response.headers.get("content-type")??""))throw Error("Invalid narration response.");
-  const bytes=new Uint8Array(await response.arrayBuffer());
-  if(!bytes.length||bytes.length>LIMIT)throw Error("Narration audio too large.");
+  if(!response.ok||!/^audio\/(mpeg|mp3)(;|$)/i.test(response.headers.get("content-type")??""))throw Error("Invalid narration response.");
+  const bytes=await boundedAudio(response,LIMIT);
   const current=await supabase.auth.getUser();
   if(current.error||current.data.user?.id!==uid)throw Error("Voice account changed.");
   file=new File(Paths.cache,"bm-narration-v1-"+randomUUID()+".mp3");file.create();file.write(bytes);

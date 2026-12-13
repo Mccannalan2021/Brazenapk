@@ -72,3 +72,24 @@ assert.equal(narration.validNarrationUrl("https://wrong.example"+path,origin,"ri
 assert.equal(narration.validNarrationUrl(origin+path,origin,"other","uid"),false);
 assert.equal(narration.validNarrationUrl(origin+path.replace("?token=example",""),origin,"rid","uid"),false);
 console.log("Narration clip matching and signed origin constraints passed.");
+
+const consent=narration.narrationConsent({...voicePrompt,id:"p1"});
+assert.equal(narration.matchesConsent({...voicePrompt,id:"p1"},consent),true);
+assert.equal(narration.matchesConsent({...voicePrompt,id:"p2"},consent),false);
+assert.equal(narration.matchesConsent({...voicePrompt,id:"p1",text:"changed"},consent),false);
+assert.equal(narration.narrationUri(voicePrompt,undefined,{uri:"local",text:voicePrompt.text,voiceId:"voice-1"}),"local");
+assert.equal(narration.narrationUri({...voicePrompt,text:"changed"},undefined,{uri:"local",text:voicePrompt.text,voiceId:"voice-1"}),null);
+assert.equal(narration.narrationUri(voicePrompt,{uri:"manual"},undefined),"manual");
+(async()=>{const response={headers:{get:()=> "3"},body:null,arrayBuffer:async()=>Uint8Array.from([1,2,3]).buffer};
+assert.equal((await narration.boundedAudio(response,4)).length,3);
+await assert.rejects(narration.boundedAudio(response,2));
+await assert.rejects(narration.boundedAudio({...response,headers:{get:()=>null}},4));
+await assert.rejects(narration.boundedAudio({...response,headers:{get:()=> "2"}},4));
+})().catch(e=>{console.error(e);process.exitCode=1;});
+const deviceCueSource=fs.readFileSync("modules/brazen-guidance/android/src/main/java/expo/modules/brazenguidance/GuidanceModule.kt","utf8");
+assert.match(deviceCueSource,/!it.isNetworkConnectionRequired/);
+assert.match(deviceCueSource,/OnActivityEntersBackground/);
+assert.match(deviceCueSource,/when \(cue\)/);
+assert.match(fs.readFileSync("components/bm/midnight-studio.tsx","utf8"),/matchesConsent\(p,generateConfirm\)/);
+assert.match(fs.readFileSync("components/bm/shared-live-timer.tsx","utf8"),/latest.current.row\?\.session_id===session/);
+console.log("Narration consent, file matching and local guidance contracts passed.");

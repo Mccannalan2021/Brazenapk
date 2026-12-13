@@ -8,6 +8,7 @@ import {Action,Card,Choice,Hint,Text} from "./ui";
 import {CountdownBeeps} from "./countdown-beeps";
 import {prepareSharedTrack,SharedAmbientPlayer} from "./shared-ambient-player";
 import {prepareMatchingAudio,pickMatchingAudio} from "~/lib/bm/shared-audio-match";
+import {DeviceCueSettings,useDeviceTimerCue} from "./device-timer-cue";
 
 type Snapshot={row:SharedTimerRow|null;received:number};
 export function SharedTimer({rid,uid,durations,beepWindows,beepVolume,sharedSteps,trackId,musicVolume,localMusic,localNarration,voiceVolume,onClose}:{rid:string;uid:string;durations:number[];beepWindows:number[];beepVolume:number;sharedSteps:SharedStep[];trackId:number|null;musicVolume:number;localMusic:string|null;localNarration:Array<string|null>;voiceVolume:number;onClose:()=>void}){
@@ -26,6 +27,7 @@ export function SharedTimer({rid,uid,durations,beepWindows,beepVolume,sharedStep
  const [audio,setAudio]=useState<{id:number;uri:string|number}|null>(null);
  const [audioError,setAudioError]=useState(false);
  const [mute,setMute]=useState(true);
+ const [deviceCue,setDeviceCue]=useState<string|null>(null);
  const [beepOverrides,setBeepOverrides]=useState<Record<string,number>>({});
  const alive=useRef(true);
  const pending=useRef(false);
@@ -37,6 +39,7 @@ export function SharedTimer({rid,uid,durations,beepWindows,beepVolume,sharedStep
   if(!alive.current)return;
   const old=latest.current.row;
   if(row&&old&&row.session_id===old.session_id&&row.revision<old.revision)return;
+  if(old?.session_id!==row?.session_id||row?.state==="ended"){setMatched({});setMute(true);}
   const now=Date.now();const next={row,received:now-Math.min(2000,Math.max(0,latency/2))};latest.current=next;setSnapshot(next);setNow(now);
  },[]);
  const run=useCallback(async(action:SharedAction):Promise<void>=>{
@@ -93,7 +96,8 @@ export function SharedTimer({rid,uid,durations,beepWindows,beepVolume,sharedStep
  const mediaReady=mute||(!musicHash||!!matched[musicHash])&&(!voiceHash||!!matched[voiceHash])&&(ambientId===null||audio?.id===ambientId);
  const elapsed=row?sharedElapsedSeconds(row,snapshot.received,now):0;
  const playShared=fresh&&!hold&&!mute&&row?.state==="running"&&remain>0;
- async function matchFile(hash:string){setMatching(true);setError("");try{const uri=await pickMatchingAudio(hash);if(uri&&alive.current)setMatched(old=>({...old,[hash]:uri}));}catch(e){if(alive.current)setError(e instanceof Error?e.message:"Could not match the recording.");}finally{if(alive.current)setMatching(false);}}
+ useDeviceTimerCue({voice:deviceCue,stepKey,playing:!!row&&fresh&&!hold&&row.state==="running"&&remain>0&&!voiceHash&&!mute,early:elapsed<3,volume:voiceVolume});
+ async function matchFile(hash:string){const session=latest.current.row?.session_id;setMatching(true);setError("");try{const uri=await pickMatchingAudio(hash);if(uri&&alive.current&&latest.current.row?.session_id===session&&latest.current.row?.state!=="ended")setMatched(old=>({...old,[hash]:uri}));}catch(e){if(alive.current)setError(e instanceof Error?e.message:"Could not match the recording.");}finally{if(alive.current)setMatching(false);}}
  const localMatch=!!row&&row.host_id===uid&&row.durations.length===durations.length&&row.durations.every((v,i)=>v===durations[i]);
  const sharedStep=row?.shared_steps?.[row.step_index-1];
  const beepWindow=beepOverrides[stepKey]??sharedStep?.countdownBeep??(localMatch&&row?beepWindows[row.step_index-1]??0:0);
@@ -103,7 +107,7 @@ export function SharedTimer({rid,uid,durations,beepWindows,beepVolume,sharedStep
    {!!error&&<Text accessibilityRole="alert">{error}</Text>}
    <Text style={{color:fresh?"#a5ccff":"#f2a9ce"}}>{fresh?"Connected":"Not synchronized. Reconnect before continuing."}</Text>
    {!open&&<Choice label="Sharing" choices={["Timer only","Share timeline"]} value={shareContent?"Share timeline":"Timer only"} onChange={v=>setShareContent(v==="Share timeline")}/>}
-   {!open&&shareContent&&<><Choice label="Private recordings" choices={["Do not share","Match local files"]} value={shareRecordings?"Match local files":"Do not share"} onChange={v=>setShareRecordings(v==="Match local files")}/><Hint>Only file fingerprints are sent; each phone must have the same audio files. No file upload.</Hint></>}
+   {!open&&shareContent&&<><Choice label="Private recordings" choices={["Do not share","Match local files"]} value={shareRecordings?"Match local files":"Do not share"} onChange={v=>setShareRecordings(v==="Match local files")}/><Hint>Only file fingerprints are sent, including matching prepared recordings if selected. Each phone must obtain the same audio files independently. No file upload or automatic transfer.</Hint></>}
    {!open&&<Action label={shareContent?"Share timeline and create timer":"Create shared timer from timeline"} disabled={busy||!fresh||!canCreate} onPress={()=>{setHold(false);void run("create");}}/>}
    {row&&open&&<>
      {sharedStep&&<><Text style={{color:sharedStep.partner==="wife"?"#f2a9ce":sharedStep.partner==="husband"?"#a5ccff":"#d4b8ff"}}>{sharedStep.partner.toUpperCase()}</Text><Text className="text-h3">{sharedStep.text}</Text></>}
@@ -112,6 +116,8 @@ export function SharedTimer({rid,uid,durations,beepWindows,beepVolume,sharedStep
        {musicHash&&<><Hint>{matched[musicHash]?"Matching music ready.":"Choose the identical music file on this phone."}</Hint><Action secondary disabled={matching||row.state==="running"} label="Match music file" onPress={()=>void matchFile(musicHash)}/>{matched[musicHash]&&<SharedAmbientPlayer key={stepKey+musicHash} source={matched[musicHash]} playing={playShared} elapsed={elapsed} volume={musicVolume}/>}</>}
        {voiceHash&&<><Hint>{matched[voiceHash]?"Matching narration ready.":"Choose the identical narration file for this step."}</Hint><Action secondary disabled={matching||row.state==="running"} label="Match narration file" onPress={()=>void matchFile(voiceHash)}/>{matched[voiceHash]&&<SharedAmbientPlayer key={stepKey+voiceHash+"voice"} source={matched[voiceHash]} playing={playShared} elapsed={elapsed} volume={voiceVolume} loop={false}/>}</>}
      </>}
+     {row.state!=="running"&&<DeviceCueSettings voice={deviceCue} onChange={setDeviceCue} volume={voiceVolume}/>}
+     {deviceCue&&<Action secondary label={mute?"Enable local spoken cues / audio":"Mute local spoken cues / audio"} onPress={()=>setMute(v=>!v)}/>}
      {!!beepWindow&&<CountdownBeeps remaining={remain} window={beepWindow} active={fresh&&!hold&&row.state==="running"} version={stepKey} volume={beepVolume}/>}
      <Choice label="Countdown beeps on this phone" choices={["0","3","5","10"]} value={String(beepWindow)} display={v=>v==="0"?"Off":v+" sec"} onChange={v=>setBeepOverrides(old=>({...old,[stepKey]:Number(v)}))}/>
      <Hint>Host uses matching timeline beep settings by default. Each phone can override its own current step.</Hint>
