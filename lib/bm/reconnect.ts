@@ -5,7 +5,12 @@ import { reconnectMonitor } from "./reconnect-core";
 /** Native module already used by diagnostics. Optional listener falls back to
  * existing foreground checks and polls on older/unsupported binaries. */
 export function watchReconnect(onReconnect:()=>void){
-  if(Platform.OS==="web")return ()=>undefined;
+  if(Platform.OS==="web"){
+    if(typeof window==="undefined")return ()=>undefined;
+    const resume=()=>onReconnect();
+    window.addEventListener("online",resume);
+    return ()=>window.removeEventListener("online",resume);
+  }
   let alive=true;
   let revision=0;
   const monitor=reconnectMonitor(()=>{if(alive)onReconnect();});

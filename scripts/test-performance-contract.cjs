@@ -138,6 +138,7 @@ const { loadRecords, recordNotes, markDirty } = exportsObject;
   const queryExports = {};
   const fullReads = [];
   let finishFirst;
+  let failNext = false;
   vm.runInNewContext(ts.transpileModule(fs.readFileSync("lib/bm/query.ts", "utf8"), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   }).outputText, {
@@ -152,6 +153,7 @@ const { loadRecords, recordNotes, markDirty } = exportsObject;
         recordNotes: () => [],
         loadRecords: async (rid, prev, full) => {
           fullReads.push(full);
+          if (failNext) { failNext = false; throw new Error("temporary read failure"); }
           if (fullReads.length === 1) await new Promise((resolve) => { finishFirst = resolve; });
           return { rid, loveNotes: [] };
         },
@@ -169,6 +171,12 @@ const { loadRecords, recordNotes, markDirty } = exportsObject;
   await first;
   await queryExports.readRecordsFor("u", "r");
   assert.deepEqual(fullReads, [true, true]);
+  queryExports.wantFullRecords();
+  failNext = true;
+  await assert.rejects(queryExports.readRecordsFor("u", "r"), /temporary read failure/);
+  await queryExports.readRecordsFor("u", "r");
+  await queryExports.readRecordsFor("u", "r");
+  assert.deepEqual(fullReads, [true, true, true, true, false], "failed full read must be retried in the same scope");
   console.log("Performance contracts passed: clean polls, dirty refresh, account isolation, timing privacy, late Realtime reconciliation.");
 })().catch((e) => { console.error(e); process.exitCode = 1; });
 

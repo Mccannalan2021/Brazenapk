@@ -27,6 +27,11 @@ export async function uploadAlertPhoto(
   onStage?: (stage: PhotoUploadStage) => void,
 ) {
   onStage?.("preparing");
+  // Reject known oversized files before allocating their full native buffer.
+  const knownSize = asset.file?.size ?? asset.size;
+  if (knownSize !== undefined && (!Number.isFinite(knownSize) || knownSize <= 0 || knownSize > maxBytes))
+    throw new Error("Choose a valid file smaller than " + Math.round(maxBytes / 1048576) + " MB.");
+  // Keep the post-read size check for missing or inaccurate picker metadata.
   // fetch reads the selected local asset, not an external API.
   const body =
     Platform.OS === "web" && asset.file ? asset.file : await (await fetch(asset.uri)).arrayBuffer();

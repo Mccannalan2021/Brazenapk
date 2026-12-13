@@ -153,7 +153,15 @@ export async function readRecordsFor(uid: string, rid: string) {
     const all =
       store.full || !prev || since > LIVE_FULL_EVERY || (!store.live && since > OFFLINE_FULL_EVERY);
     store.full = false;
-    const cache = await loadRecords(rid, prev, all);
+    let cache: RecordCache;
+    try {
+      cache = await loadRecords(rid, prev, all);
+    } catch (error) {
+      // Do not lose a full reconciliation request after a transient failure,
+      // and never carry a failed previous account's request into a new scope.
+      if (all && ticket === store.generation && store.key === key) store.full = true;
+      throw error;
+    }
     // A request can finish after logout or a relationship switch. Reject the
     // stale result rather than returning it to any waiting old observer.
     if(ticket!==store.generation||store.key!==key)
