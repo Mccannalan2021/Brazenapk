@@ -1,0 +1,28 @@
+# Performance 3.0: Android evidence and smoke checks
+
+The existing App Centre > Health frame probe and troubleshooting export are the in-app diagnostics. Do not add the old duplicate Performance Lab from #47. JavaScript callback timing is not native frame rate or physical tap latency.
+
+## Read-only Android capture
+
+Use an explicitly selected Android development device. Reproduce a slow interaction, then run:
+
+```sh
+adb devices
+bash scripts/android-perf-audit.sh DEVICE_SERIAL /tmp/brazen-perf
+```
+
+The script checks the development package and saves frame statistics and memory reports locally without resetting counters, clearing data, installing an APK or uploading anything. Frame statistics include the existing collection window; record the workload and approximate time. Reports may include private operational metadata, so review and redact before sharing. Keep evidence out of Git.
+
+## Optional launch smoke
+
+On a dedicated synthetic device that is already signed out, use Maestro with explicit device selection:
+
+```sh
+maestro --device DEVICE_SERIAL test .maestro/auth-smoke.yaml
+```
+
+The flow launches and relaunches the app without clearing state. It is a narrow smoke check, not evidence of partner workflow correctness. Do not run on a personal account. If the expected signed-out label has changed, update the test against the actual current screen rather than treating a failed selector as a crash.
+
+## Remaining acceptance
+
+Record the exact APK commit, runtime, device/OS, cold/warm conditions, before/after measurements and outcome. Extend tests for both roles, account switching, notification routing, reconnect, private media, and timers. Expo Observe, Reassure, Flashlight and Jest still require compatibility and dependency review. No new SDK, paid service, build or remote load test is introduced. No physical test has been executed by this change.
