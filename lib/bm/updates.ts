@@ -10,6 +10,7 @@ export const UPDATES: Update[] = [
   {
     date: "2026-12-13",
     items: [
+      "Inbox, Love notes, Photos, Our media and Profile gain customizable summary widgets and improved search or navigation tools. Essential actions stay visible.",
       "App Centre can compare two troubleshooting reports locally, flag timing regressions and show insufficient sample sizes without uploading your files.",
       "Keep up to 20 encrypted text drafts for existing notes and simple tasks. Review changed records before restoring, inspect drafts in Synchronization Centre, and explicitly resolve conflicted interface preferences.",
       "Optional Android spoken timer cues use installed on-device voices, without sending prompt text or using credits. Private prepared recordings require matching confirmation and can be explicitly exported for matching on another phone.",

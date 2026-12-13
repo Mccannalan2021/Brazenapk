@@ -1,7 +1,9 @@
-import React from "react";
+import React,{useMemo,useState} from "react";
+import {WidgetDeck} from "./lair-widgets";
+import {archiveMatches} from "~/lib/bm/archive-search";
 import { View } from "react-native";
 import { router } from "expo-router";
-import { Action, Card, ErrorBox, Heading, Text, formatWhen, useAction } from "./ui";
+import { Action, Card, Choice, Field, Hint, ErrorBox, Heading, Text, formatWhen, useAction } from "./ui";
 import { useBM, memberName } from "~/lib/bm/provider";
 import { useData } from "~/lib/bm/data";
 import type { Tables } from "~/lib/bm-database";
@@ -12,11 +14,17 @@ import { R } from "~/lib/bm/routes";
 /** Love notes: plain words between the two of them, newest edits first. */
 export function LoveNotesScreen() {
   const bm = useBM();
+  return <ScopedNotes key={JSON.stringify([bm.session?.user.id,bm.relationship?.relationship_id])}/>;
+}
+function ScopedNotes(){
+  const bm=useBM();
+  const [search,setSearch]=useState("");
+  const [filter,setFilter]=useState("All");
   const d = useData("records");
   const pull = useAction();
-  const husband = bm.relationship?.role === "husband";
   const title = "Love notes";
-  const data = [...d.loveNotes].sort((x, y) => y.updated_at.localeCompare(x.updated_at));
+  const uid=bm.session?.user.id;
+  const data=useMemo(()=>d.loveNotes.filter(n=>(filter==="All"||(filter==="Mine"?n.author_id===uid:n.author_id!==uid))&&archiveMatches(search,n.title,n.body)).sort((x,y)=>y.updated_at.localeCompare(x.updated_at)),[d.loveNotes,filter,search,uid]);
   const subtitle =
     "Sweet nothings and wicked somethings — whispered between " +
     husbandTitle(bm.relationship) +
@@ -40,10 +48,14 @@ export function LoveNotesScreen() {
             icon="Plus"
             onPress={() => router.push({ pathname: R.editor, params: { kind: "note" } })}
           />
+          <WidgetDeck id="love-note-tools" title="Note tools" widgets={[
+            {id:"note-search",title:"Find notes",fixed:true,content:<Card><Choice label="Author" choices={["All","Mine","Partner"]} value={filter} onChange={setFilter}/><Field label="Search notes" value={search} onChange={setSearch} maxLength={100}/><Hint>{data.length} of {d.loveNotes.length} loaded notes</Hint>{(filter!=="All"||!!search)&&<Action secondary label="Clear filters" onPress={()=>{setFilter("All");setSearch("");}}/>}</Card>},
+            {id:"note-summary",title:"Note overview",halfSafe:true,content:<Card><Text className="text-h5">{d.loveNotes.length} notes</Text><Hint>Search stays on this device.</Hint></Card>}
+          ]}/>
           <ErrorBox message={d.error || bm.error} />
         </>
       }
-      empty={"No love notes yet. Go on, make " + (husband ? "her" : "him") + " blush."}
+      empty={filter!=="All"||!!search.trim()?"No matching notes. Clear filters to see all notes.":"No love notes yet."}
       footer={null}
       renderItem={({ item }) => (
         <Card>

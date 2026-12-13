@@ -1,4 +1,6 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
+import {WidgetDeck} from "./lair-widgets";
+import {archiveMatches} from "~/lib/bm/archive-search";
 import { Pressable, View } from "react-native";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -35,6 +37,10 @@ type Item = Tables<"bm_media_items">;
 /** /albums — Media → Photos: the couple's private albums (switched couples). */
 export function AlbumsScreen() {
   const bm = useBM();
+  return <ScopedAlbums key={JSON.stringify([bm.session?.user.id,bm.relationship?.relationship_id])}/>;
+}
+function ScopedAlbums(){
+  const bm=useBM();
   const uid = bm.session?.user.id ?? "";
   const rid = bm.relationship?.relationship_id ?? "";
   const key = dataKey(uid, rid, "albums");
@@ -61,7 +67,9 @@ export function AlbumsScreen() {
   const [naming, setNaming] = useState<{ id: string | null; title: string } | null>(null);
   const [showArchived, setShowArchived] = useState(false);
   const a = useAction();
-  const albums = (q.data?.albums ?? []).filter((x) => showArchived || !x.archived);
+  const [search,setSearch]=useState("");
+  const counts=useMemo(()=>{const m=new Map<string,number>();for(const item of q.data?.items??[])m.set(item.album_id,(m.get(item.album_id)??0)+1);return m;},[q.data?.items]);
+  const albums = useMemo(()=>(q.data?.albums??[]).filter(x=>(showArchived||!x.archived)&&archiveMatches(search,x.title)),[q.data?.albums,showArchived,search]);
   const album = q.data?.albums.find((x) => x.id === open) ?? null;
   return (
     <Page>
@@ -92,10 +100,14 @@ export function AlbumsScreen() {
             label="New album"
             onPress={() => setNaming({ id: null, title: "" })}
           />
+          <WidgetDeck id="album-tools" title="Album tools" widgets={[
+            {id:"album-search",title:"Find albums",fixed:true,content:<Card><Field label="Search album names" value={search} onChange={setSearch} maxLength={100}/><Hint>{albums.length} of {q.data.albums.length} loaded albums</Hint>{!!search&&<Action secondary label="Clear search" onPress={()=>setSearch("")}/>}</Card>},
+            {id:"album-summary",title:"Collection overview",halfSafe:true,content:<Card><Text className="text-h5">{q.data.albums.length} albums</Text><Hint>{q.data.items.length} loaded items{q.data.items.length===1000?" (list limit reached)":""} · no media is opened for this summary.</Hint></Card>}
+          ]}/>
           {albums.length ? (
             <MenuGroup>
               {albums.map((x) => {
-                const n = q.data!.items.filter((i) => i.album_id === x.id).length;
+                const n = counts.get(x.id)??0;
                 return (
                   <NavigationRow
                     key={x.id}
@@ -109,8 +121,8 @@ export function AlbumsScreen() {
             </MenuGroup>
           ) : (
             <Card>
-              <Text className="text-h4">No albums yet.</Text>
-              <Hint>Start one for a trip, a night, a look you want to remember.</Hint>
+              <Text className="text-h4">{q.data.albums.length?"No matching albums.":"No albums yet."}</Text>
+              <Hint>{q.data.albums.length?"Clear search or show archived albums.":"Start an album for your favourite memories."}</Hint>
             </Card>
           )}
           {q.data.albums.some((x) => x.archived) && (
