@@ -270,8 +270,8 @@ export function BMProvider({ children }: { children: React.ReactNode }) {
       userRef.current = next?.user.id || null;
       setSession(next);
       if (changed) {
-        clearLivePlayDraftScope();
         resetPushRegistration();
+        clearLivePlayDraftScope();
         hadRelationship.current = false;
         setInviteCode("");
         setInviteExpiresAt("");

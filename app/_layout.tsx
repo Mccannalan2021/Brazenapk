@@ -37,6 +37,7 @@ import { GuiCopyProvider } from "@/lib/bm/gui-copy";
 import { GuiCopyEditorBar } from "@/components/bm/gui-copy-editor";
 import { queryClient } from "@/lib/bm/query";
 import { usePushTaps } from "@/lib/bm/push";
+import {usePerformanceWatchdog} from "@/lib/bm/performance-watchdog";
 import { installDiagnostics } from "@/lib/bm/diagnostics";
 import { QuoteHost } from "@/components/bm/quote";
 import { PresenceBeacon } from "@/components/bm/presence";
@@ -69,6 +70,7 @@ function PushHost() {
 }
 
 function RootContent() {
+  usePerformanceWatchdog();
   const hasMounted = React.useRef(false);
   const [portalContainer, setPortalContainer] = React.useState<View | null>(null);
   const { isDarkColorScheme, setColorScheme } = useColorScheme();

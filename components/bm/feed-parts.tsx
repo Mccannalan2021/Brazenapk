@@ -1,4 +1,5 @@
 import React from "react";
+import {listBudget,usePerformanceMode} from "~/lib/bm/performance-mode";
 import { FlatList, Pressable, View, type ListRenderItem } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { BackBar, Card, Glow, Hint, Loading, Text } from "./ui";
@@ -38,11 +39,13 @@ export function FeedList<T>({
   children?: React.ReactNode;
 }) {
   const ready = status?.ready ?? true;
+  const budget=listBudget(usePerformanceMode());
   return (
     <SafeAreaView edges={["top", "left", "right"]} className="flex-1 bg-background">
       <Glow />
       <BackBar />
       <FlatList<T>
+        {...budget}
         data={ready ? data : []}
         keyExtractor={keyExtractor}
         onRefresh={onRefresh}
