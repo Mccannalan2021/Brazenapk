@@ -1,0 +1,8 @@
+appId: brazen.scott.dev
+---
+# Dedicated synthetic QA device, already signed out. Never clears app state.
+- launchApp
+- assertVisible: "Scott.AI"
+- stopApp
+- launchApp
+- assertVisible: "Scott.AI"
