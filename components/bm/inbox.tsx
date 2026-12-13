@@ -19,11 +19,21 @@ type Notice = Tables<"bm_notifications">;
 type FeedItem = { kind: "notice"; key: string; at: string; unread: boolean; notice: Notice };
 
 async function markSeen(list: Notice[]) {
+  const ids = [...new Set(list.map(n => n.id))];
+  for (let i = 0; i < ids.length; i += 100) {
+    const result = await supabase.rpc("bm_mark_notifications_read", { notification_ids: ids.slice(i, i + 100) });
+    // Older backends lack the batch RPC. Never fan out on access or transport errors.
+    if (result.error?.code === "PGRST202") return markSeenIndividually(ids.slice(i));
+    assertResult(result);
+  }
+}
+
+async function markSeenIndividually(list: string[]) {
   // Bound concurrency so large unread collections do not block on a serial network waterfall.
   let failed = false;
   for (let i = 0; i < list.length; i += 8) {
-    const results = await Promise.allSettled(list.slice(i, i + 8).map(async (n) =>
-      assertResult(await supabase.rpc("bm_mark_notification_read", { notification_id: n.id })),
+    const results = await Promise.allSettled(list.slice(i, i + 8).map(async (id) =>
+      assertResult(await supabase.rpc("bm_mark_notification_read", { notification_id: id })),
     ));
     if (results.some((result) => result.status === "rejected")) failed = true;
   }

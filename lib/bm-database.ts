@@ -5773,6 +5773,10 @@ export type Database = {
         Args: { notification_id: string };
         Returns: undefined;
       };
+      bm_mark_notifications_read: {
+        Args: { notification_ids: string[] };
+        Returns: undefined;
+      };
       bm_needs_approval: { Args: never; Returns: Json };
       bm_notify_partner: { Args: { note_id: string }; Returns: Json };
       bm_obedience_record: { Args: never; Returns: Json };
