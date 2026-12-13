@@ -40,9 +40,9 @@ function ScopedOfflinePanel({uid,rid}:{uid:string;rid:string}){
  </View>)}
  <Text className="text-h5">Offline mutation queue</Text>
  <Action secondary label={"Queue interface change to "+(mode==="arcade"?"Original":"Arcade")} disabled={busy||!uid||!rid||!bm.profile} onPress={()=>void run(()=>enqueueDisplayMode(uid,rid,mode,mode==="arcade"?"original":"arcade"))}/>
- {db?.queue.map(m=><View key={m.id} className="gap-2"><Text>{m.kind==="display-mode"?m.desired+" interface":m.desired?"Add favourite":"Remove favourite"} · {m.status}</Text><Action secondary label="Discard queued change" disabled={busy} onPress={()=>void run(()=>discardOfflineMutation(uid,rid,m.id))}/></View>)}
+ {db?.queue.map(m=><View key={m.id} className="gap-2"><Text>{m.kind==="display-mode"?m.desired+" interface":m.kind==="notification-read"?"Mark inbox notification as seen":m.desired?"Add favourite":"Remove favourite"} · {m.status}</Text><Action secondary label="Discard queued change" disabled={busy} onPress={()=>void run(()=>discardOfflineMutation(uid,rid,m.id))}/></View>)}
  <Action label="Synchronize eligible changes" disabled={busy||!db?.queue.some(m=>m.status==="pending")||!online} onPress={()=>void run(async()=>{await syncOfflineMutations(uid,rid);await bm.refresh();})}/>
- <Hint>Your own display preference and private prompt favourites can be replayed offline. Display preference conflicts are flagged; favourite writes are atomic and idempotent. When enabled, queued changes are retried on reconnect after account and relationship verification. Nothing is sent while offline.</Hint>
+ <Hint>Your own display preference, private prompt favourites and inbox read acknowledgements can be replayed offline. Display preference conflicts are flagged; favourite writes are atomic and idempotent. When enabled, queued changes are retried on reconnect after account and relationship verification. Nothing is sent while offline.</Hint>
  <Action secondary label={confirmClear?"Confirm clear encrypted copies and queue":"Clear encrypted offline data"} disabled={busy||!uid||!rid} onPress={()=>{if(!confirmClear){setConfirmClear(true);return;}setConfirmClear(false);void run(()=>clearOfflineDatabase(uid,rid));}}/>
  {!!error&&<Text accessibilityRole="alert">{error}</Text>}
  </Card>;
