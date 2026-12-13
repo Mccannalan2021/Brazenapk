@@ -10,3 +10,181 @@ const vault=fs.readFileSync("lib/bm/offline-database.ts","utf8");
 assert.match(vault,/aesEncryptAsync/);assert.match(vault,/aesDecryptAsync/);assert.match(vault,/assertScope\(s,e\)/);assert.match(vault,/supabase\.auth\.getUser\(\)/);assert.match(vault,/bm_relationship_context/);assert.match(vault,/eq\("ui_mode",m\.base\)/);
 const match=fs.readFileSync("lib/bm/shared-audio-match.ts","utf8");assert.match(match,/SHA256/);assert.doesNotMatch(match,/\.upload\(/);
 console.log("Shared clock calculations and offline contract checks passed.");
+
+// Exercise the real queue and persistence code with in-memory native adapters.
+function nativeStorage() {
+  const files = new Map();
+  let header;
+  class File {
+    constructor(_, name) { this.name = name; }
+    get exists() { return files.has(this.name); }
+    get size() { return files.get(this.name).length; }
+    create() {}
+    write(bytes) { files.set(this.name, bytes); }
+    bytes() { return files.get(this.name); }
+    delete() { files.delete(this.name); }
+  }
+  const key = { encoded: () => "key" };
+  return {
+    "react-native": { Platform: { OS: "android" } },
+    "expo-file-system": { File, Paths: {} },
+    "expo-secure-store": {
+      isAvailableAsync: () => true,
+      getItemAsync: () => header,
+      setItemAsync: (_, value) => { header = value; },
+      deleteItemAsync: () => { header = undefined; },
+    },
+    "expo-crypto": {
+      randomUUID: require("node:crypto").randomUUID,
+      AESEncryptionKey: { generate: () => key, import: () => key },
+      AESSealedData: { fromCombined: bytes => bytes },
+      aesEncryptAsync: bytes => ({ combined: () => bytes }),
+      aesDecryptAsync: bytes => bytes,
+    },
+  };
+}
+
+async function testInterruptedSync() {
+  const calls = [], api = {};
+  let failure = true, account = "alice", relationship = "pair";
+  const adapters = {
+    ...nativeStorage(),
+    "@tanstack/react-query": { onlineManager: { isOnline: () => true } },
+    "./client": { supabase: {
+      auth: { getUser: () => ({ data: { user: { id: account } } }) },
+      rpc: () => ({ data: { relationship_id: relationship } }),
+    } },
+    "./couple-experience": { setPrivateFavourite: async (_, id) => {
+      calls.push(id);
+      if (failure && id === "second") throw Error("Disconnected");
+      if (id === "switch") api.setOfflineDatabaseScope("bob", "pair");
+    } },
+  };
+  vm.runInNewContext(ts.transpileModule(vault, {compilerOptions: {
+    module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022,
+  }}).outputText, { exports: api, require: name => adapters[name], TextEncoder, TextDecoder });
+  const scope = ["alice", "pair"];
+  api.setOfflineDatabaseScope(...scope);
+  for (const id of ["first", "second", "third"]) await api.enqueueFavourite(...scope, id, true);
+  account = "bob";
+  await assert.rejects(api.syncOfflineMutations(...scope), /account/);
+  account = "alice";
+  relationship = "other";
+  await assert.rejects(api.syncOfflineMutations(...scope), /relationship/);
+  assert.deepEqual(calls, []);
+  relationship = "pair";
+  await assert.rejects(api.syncOfflineMutations(...scope), /Disconnected/);
+  const partial = await api.readOfflineDatabase(...scope);
+  assert.equal(partial.lastSync, null);
+  assert.deepEqual(Array.from(partial.queue, m => m.promptId), ["second", "third"]);
+  failure = false;
+  await api.syncOfflineMutations(...scope, true);
+  assert.deepEqual(calls, ["first", "second", "second", "third"]);
+  assert.equal((await api.readOfflineDatabase(...scope)).queue.length, 0);
+  for (const id of ["switch", "never"]) await api.enqueueFavourite(...scope, id, true);
+  await assert.rejects(api.syncOfflineMutations(...scope), /scope changed/);
+  assert.equal(calls.at(-1), "switch");
+  assert.equal((await api.readOfflineDatabase("bob", "pair")).queue.length, 0);
+  console.log("Interrupted sync and account isolation checks passed.");
+}
+testInterruptedSync().catch(error => { console.error(error); process.exitCode = 1; });
+
+async function testQuickReconnect() {
+  let now = 100000, attempts = 0, online, cleanup, finish;
+  const timers = new Map(), api = {};
+  const adapters = {
+    react: { useEffect: effect => { cleanup = effect(); } },
+    "react-native": {
+      Platform: { OS: "android" },
+      AppState: { currentState: "active", addEventListener: () => ({ remove() {} }) },
+    },
+    "@tanstack/react-query": { onlineManager: {
+      isOnline: () => true, subscribe: fn => { online = fn; return () => {}; },
+    } },
+    "~/lib/bm/provider": { useBMScope: () => ({ uid: "alice", rid: "pair" }), useBM: () => ({}) },
+    "~/lib/bm/query": { queryClient: { getQueryCache: () => ({ subscribe: () => () => {} }) } },
+    "~/lib/bm/offline-database": {
+      autoSnapshotEnabled: () => false,
+      syncOfflineMutations: () => {
+        attempts++;
+        return new Promise(resolve => { finish = () => resolve({ lastSync: null }); });
+      },
+    },
+  };
+  const source = fs.readFileSync("components/bm/offline-sync-host.tsx", "utf8");
+  vm.runInNewContext(ts.transpileModule(source, {compilerOptions: {
+    module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022,
+  }}).outputText, {
+    exports: api, require: name => adapters[name], Date: { now: () => now },
+    setTimeout: (fn, delay) => { timers.set(fn, delay); return fn; },
+    clearTimeout: fn => timers.delete(fn),
+  });
+  api.OfflineSyncHost();
+  now += 1500;
+  online(true);
+  finish();
+  await new Promise(resolve => setImmediate(resolve));
+  online(true);
+  assert.equal(attempts, 1);
+  assert.deepEqual([...timers.values()], [8500]);
+  now += 8500;
+  const [retry] = timers.keys();
+  timers.delete(retry);
+  retry();
+  assert.equal(attempts, 2);
+  finish();
+  await new Promise(resolve => setImmediate(resolve));
+  online(true);
+  assert.equal(timers.size, 1);
+  cleanup();
+  assert.equal(timers.size, 0);
+  console.log("Quick reconnect and timer cleanup checks passed.");
+}
+testQuickReconnect().catch(error => { console.error(error); process.exitCode = 1; });
+
+async function testStudioVault() {
+  const adapters = nativeStorage();
+  function load(name) {
+    const source = fs.readFileSync("lib/bm/"+name+".ts", "utf8");
+    const exports = adapters["./"+name] = {};
+    vm.runInNewContext(ts.transpileModule(source, {compilerOptions: {
+      module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022,
+    }}).outputText, { exports, require: id => adapters[id], TextEncoder, TextDecoder });
+    return exports;
+  }
+  const prompts = load("live-play-prompts");
+  const session = load("live-play-draft");
+  const studio = load("live-play-offline");
+  function signIn(uid) {
+    session.setLivePlayDraftScope(uid, "pair");
+    return [uid+":pair", session.openLivePlayDraft(uid, "pair").ticket];
+  }
+  const alice = signIn("alice");
+  const library = { prompts: [], sequences: [], favourites: [] };
+  const draft = {
+    steps: [prompts.builtInPrompts[0]], name: "Timeline", solo: true,
+    confirmEach: true, vibrate: false, volume: 30, voiceVolume: 50,
+    duckMusic: true, narratorDefault: "silent", performanceMode: "Eco",
+  };
+  await Promise.all([
+    studio.saveOfflineStudio(...alice, { ...library, draft }),
+    studio.saveOfflineStudio(...alice, { ...library, favourites: ["saved"] }),
+  ]);
+  const copy = await studio.loadOfflineStudio(...alice);
+  assert.equal(copy.draft.name, "Timeline");
+  assert.equal(copy.favourites[0], "saved");
+  const bob = signIn("bob");
+  assert.equal(await studio.loadOfflineStudio(...bob), null);
+  await studio.saveOfflineStudio(...bob, library);
+  assert.equal((await studio.loadOfflineStudio(...bob)).draft, null);
+  await assert.rejects(studio.saveOfflineStudio(...alice, library), /relationship changed/);
+  await assert.rejects(studio.loadOfflineStudio(...alice), /relationship changed/);
+  const again = signIn("alice");
+  await studio.saveOfflineStudio(...again, { ...library, draft });
+  await assert.rejects(studio.eraseOfflineStudio(...alice), /relationship changed/);
+  assert.equal((await studio.loadOfflineStudio(...again)).draft.name, "Timeline");
+  await studio.saveOfflineStudio(...again, { ...library, draft: null });
+  assert.equal((await studio.loadOfflineStudio(...again)).draft, null);
+  console.log("Studio draft preservation and account changes passed.");
+}
+testStudioVault().catch(error => { console.error(error); process.exitCode = 1; });

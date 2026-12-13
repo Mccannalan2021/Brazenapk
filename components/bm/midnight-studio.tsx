@@ -78,8 +78,8 @@ export function MidnightStudio({libraryOnly=false,onClose}:{libraryOnly?:boolean
 }
 function ScopedStudio({rid,uid,libraryOnly,onClose}:{rid:string;uid:string;libraryOnly:boolean;onClose:()=>void}) {
   const navigation=useNavigation();
-  const [restore]=useState(()=>libraryOnly?{ticket:-1,draft:null}:openLivePlayDraft(uid,rid));
-  const initial=restore.draft;
+  const [restore]=useState(()=>openLivePlayDraft(uid,rid));
+  const initial=libraryOnly?null:restore.draft;
   const [restored,setRestored]=useState(!!initial);
   const [vaultBusy,setVaultBusy]=useState(false);
   const [sharedOpen,setSharedOpen]=useState(false);
@@ -172,16 +172,16 @@ function ScopedStudio({rid,uid,libraryOnly,onClose}:{rid:string;uid:string;libra
       if(action==="save"){
         if(!loaded)throw new Error("Load the private library before saving an offline copy.");
         const draft=steps.some(p=>p.text.trim())?{steps,name:sequenceName,solo,confirmEach,vibrate,volume,voiceVolume,duckMusic,narratorDefault,performanceMode}:null;
-        await saveOfflineStudio(scope,{draft:libraryOnly?null:draft,prompts:saved,sequences,favourites});
+        await saveOfflineStudio(scope,restore.ticket,{...(libraryOnly?{}:{draft}),prompts:saved,sequences,favourites});
         setVaultNotice("Encrypted offline copy saved on this device.");
       }else if(action==="load"){
-        const copy=await loadOfflineStudio(scope);if(!copy)throw new Error("No encrypted copy for this account and relationship.");
+        const copy=await loadOfflineStudio(scope,restore.ticket);if(!copy)throw new Error("No encrypted copy for this account and relationship.");
         if(!loaded){setSaved(copy.prompts);setSequences(copy.sequences);setFavourites(copy.favourites);setOfflineLibrary(true);}
         const queued=await readOfflineDatabase(uid,rid).catch(()=>null);if(queued)setFavourites(old=>{const ids=new Set(old);for(const m of queued.queue)if(m.kind==="favourite"){if(m.desired)ids.add(m.promptId);else ids.delete(m.promptId);}return [...ids];});
         const d=copy.draft;
         if(d&&!libraryOnly){setSteps(d.steps);setSequenceName(d.name);setSolo(d.solo);setConfirmEach(d.confirmEach);setVibrate(d.vibrate);setVolume(d.volume);setVoiceVolume(d.voiceVolume);setDuckMusic(d.duckMusic);setNarratorDefault(d.narratorDefault);setPerformanceMode(d.performanceMode);setClips({});setPreviewClip(null);setPreview(false);setRemoved(null);setExpanded(null);setShowReview(false);resetReady();}
-        setVaultNotice(loaded?"Encrypted draft restored. Current online library retained.":"Encrypted offline library restored for browsing and importing. Reconnect to save library edits.");
-      }else{await eraseOfflineStudio(scope);setVaultNotice("Encrypted offline copy cleared.");}
+        setVaultNotice(loaded?(libraryOnly?"Current online library retained.":d?"Encrypted draft restored. Current online library retained.":"No saved draft in this copy. Current online library retained."):"Encrypted offline library restored for browsing and importing. Reconnect to save library edits.");
+      }else{await eraseOfflineStudio(scope,restore.ticket);setVaultNotice("Encrypted offline copy cleared.");}
     }catch(e){setError(e instanceof Error?e.message:"Encrypted storage operation failed.");}
     finally{vaultLock.current=false;setVaultBusy(false);}
   }

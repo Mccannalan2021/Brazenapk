@@ -110,24 +110,34 @@ export function setOnlineFavourite(uid:string,rid:string,promptId:string,desired
 export function discardOfflineMutation(uid:string,rid:string,id:string){const s=uid+":"+rid,e=epoch;return serial(async()=>{assertScope(s,e);const d=await read(s);d.queue=d.queue.filter(m=>m.id!==id);await write(d,e);return d;});}
 export function syncOfflineMutations(uid:string,rid:string,automatic=false){const s=uid+":"+rid,e=epoch;return serial(async()=>{
  assertScope(s,e);if(!onlineManager.isOnline())throw Error("Reconnect before synchronizing.");
- const d=await read(s);
+ const d=await read(s);assertScope(s,e);
  if(automatic&&d.autoSync===false)return d;
  if(!d.queue.some(m=>m.status==="pending"))return d;
  const user=await supabase.auth.getUser();assertScope(s,e);if(user.error||user.data.user?.id!==uid)throw Error("Verify your account online first.");
  const context=await supabase.rpc("bm_relationship_context");assertScope(s,e);
  const c=context.data as unknown;const member=Array.isArray(c)?c[0]:c;
  if(context.error||!member||typeof member!=="object"||(member as {relationship_id?:string}).relationship_id!==rid)throw Error("Verify your active relationship online first.");
- for(const m of [...d.queue]){
-  if(m.status!=="pending")continue;
-  if(m.kind==="favourite"){await setPrivateFavourite(rid,m.promptId,m.desired);assertScope(s,e);d.queue=d.queue.filter(x=>x.id!==m.id);continue;}
-  const current=await supabase.from("bm_profiles").select("ui_mode").eq("user_id",uid).maybeSingle();assertScope(s,e);
-  if(current.error||!current.data)throw Error("Could not read the server preference.");
-  if(current.data.ui_mode===m.desired){d.queue=d.queue.filter(x=>x.id!==m.id);continue;}
-  if(current.data.ui_mode!==m.base){m.status="conflict";continue;}
-  const result=await supabase.from("bm_profiles").update({ui_mode:m.desired}).eq("user_id",uid).eq("ui_mode",m.base).select("user_id");assertScope(s,e);
-  if(result.error)throw Error("Could not synchronize the display mode.");
-  if(!result.data?.length){m.status="conflict";continue;}
-  d.queue=d.queue.filter(x=>x.id!==m.id);
+ const pendingCount=()=>d.queue.filter(item=>item.status==="pending").length;
+ const initialPending=pendingCount();
+ try {
+  for(const m of [...d.queue]){
+   if(m.status!=="pending")continue;
+   if(m.kind==="favourite"){await setPrivateFavourite(rid,m.promptId,m.desired);assertScope(s,e);d.queue=d.queue.filter(x=>x.id!==m.id);continue;}
+   const current=await supabase.from("bm_profiles").select("ui_mode").eq("user_id",uid).maybeSingle();assertScope(s,e);
+   if(current.error||!current.data)throw Error("Could not read the server preference.");
+   if(current.data.ui_mode===m.desired){d.queue=d.queue.filter(x=>x.id!==m.id);continue;}
+   if(current.data.ui_mode!==m.base){m.status="conflict";continue;}
+   const result=await supabase.from("bm_profiles").update({ui_mode:m.desired}).eq("user_id",uid).eq("ui_mode",m.base).select("user_id");assertScope(s,e);
+   if(result.error)throw Error("Could not synchronize the display mode.");
+   if(!result.data?.length){m.status="conflict";continue;}
+   d.queue=d.queue.filter(x=>x.id!==m.id);
+  }
+ } catch(error) {
+  // Keep acknowledged changes and conflicts out of the next replay.
+  // Only a fully completed batch advances lastSync.
+  assertScope(s,e);
+  if(pendingCount()<initialPending)await write(d,e);
+  throw error;
  }
  d.lastSync=Date.now();await write(d,e);return d;
  });}

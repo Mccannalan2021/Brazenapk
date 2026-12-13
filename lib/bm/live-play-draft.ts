@@ -21,6 +21,9 @@ export function openLivePlayDraft(uid:string,rid:string){
  const ticket=key&&key===scope?generation:-1;
  return {ticket,draft:ticket!==-1&&draft?clone(draft):null};
 }
+export function assertStudioScope(key:string,ticket:number){
+ if(!scope||scope!==key||ticket!==generation)throw Error("Studio account or relationship changed. Reopen Studio.");
+}
 export function writeLivePlayDraft(ticket:number,value:StudioDraft|null){
  if(ticket===-1||ticket!==generation||!scope)return;
  draft=value&&value.steps.some(p=>p.text.trim())?clone(value):null;

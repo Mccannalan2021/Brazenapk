@@ -8,6 +8,13 @@ export type Update = { date: string; items: string[] };
 
 export const UPDATES: Update[] = [
   {
+    date: "2026-12-13",
+    items: [
+      "Saving your prompt library offline now keeps your saved Midnight Studio timeline intact.",
+      "If your connection drops during sync, the app remembers which changes already went through.",
+    ],
+  },
+  {
     date: "2026-12-07",
     items: [
       "Widget layouts now offer compact, half-width and full-width sizes, reordering, visibility and reset. Home, Accountability, Brazenverse, App centre, the partner overview and appearance preferences use the shared editor. Essential controls stay accessible; layouts are private to your account on this device.",
