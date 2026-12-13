@@ -141,16 +141,44 @@ export function penanceState(
 ) {
   const submissions = penanceSubmissions(notes, punishmentId, ids.wifeId);
   const review = penanceReviews(notes, punishmentId, ids.husbandId)[0] ?? null;
-  let state: PenanceState = "open";
-  if (completed) {
-    if (!review) state = "awaiting";
-    else if (review.data.verdict === "accepted") state = "accepted";
-    else
-      state = submissions.some((s) => s.note.created_at > review.note.created_at)
-        ? "awaiting"
-        : "revise";
-  }
+  const state = verdictState(completed, review?.data.verdict,
+    !!review && submissions.some((s) => s.note.created_at > review.note.created_at));
   return { state, review, submissions };
+}
+
+function verdictState(completed: boolean, verdict: PenanceVerdict | undefined, resubmitted: boolean): PenanceState {
+  if (!completed) return "open";
+  if (!verdict) return "awaiting";
+  if (verdict === "accepted") return "accepted";
+  return resubmitted ? "awaiting" : "revise";
+}
+
+// List screens only need the latest verdict and whether a newer submission exists.
+// Keep the lookup local to this snapshot and member pair. No submission text or photos are retained.
+export function indexPenanceStates(notes: Note[], wifeId?: string | null, husbandId?: string | null) {
+  const reviews = new Map<string, { at: string; verdict: PenanceVerdict; feedback: string }>();
+  const resubmitted = new Set<string>();
+  for (const { note, data } of notesOfType(notes, "penance-review", parsePenanceReview)) {
+    if (husbandId && note.author_id !== husbandId) continue;
+    // notesOfType is newest first, with stable input order on equal timestamps.
+    if (!reviews.has(data.punishment_id)) {
+      reviews.set(data.punishment_id, { at: note.created_at, verdict: data.verdict, feedback: data.feedback });
+    }
+  }
+  if (reviews.size) {
+    for (const { note, data } of notesOfType(notes, "penance-submission", parsePenanceSubmission)) {
+      if (wifeId && note.author_id !== wifeId) continue;
+      const review = reviews.get(data.punishment_id);
+      if (review && note.created_at > review.at) resubmitted.add(data.punishment_id);
+    }
+  }
+  return (id: string, completed: boolean) => {
+    const review = reviews.get(id);
+    return {
+      state: verdictState(completed, review?.verdict, resubmitted.has(id)),
+      feedback: review?.feedback,
+    };
+  };
 }
 
 /**

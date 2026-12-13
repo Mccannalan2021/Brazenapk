@@ -7,6 +7,7 @@ import {
   Eyebrow,
   Field,
   Figure,
+  Loading,
   SmallButton,
   Text,
   formatWhen,
@@ -157,8 +158,13 @@ export function ReviewPanel({
   const bm = useBM();
   const wifeId = bm.relationship?.members.find((m) => m.role === "wife")?.user_id;
   const demand = occurrence.state === "submitted" && occurrence.assigned_to === wifeId;
-  if (habit && (occurrence.outcome === "not_completed" || demand))
+  if (occurrence.outcome === "not_completed" || demand) {
+    if (!tasks.ready || !habit) {
+      const error = tasks.error || (tasks.ready ? "This task is unavailable. Refresh before reviewing." : "");
+      return <Loading error={error} onRetry={tasks.retry} rows={1} />;
+    }
     return <DemandVerdict occurrence={occurrence} habit={habit} />;
+  }
   return <GenericReview occurrence={occurrence} title={title} compact={compact} />;
 }
 

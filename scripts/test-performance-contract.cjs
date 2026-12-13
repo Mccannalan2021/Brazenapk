@@ -310,3 +310,105 @@ assert.ok(!taskMenu.includes("all ? rows"));
 const inboxSource=fs.readFileSync("components/bm/inbox.tsx","utf8");
 assert.ok(inboxSource.includes("if(prev.scope!==scope)return prev"));
 assert.ok(inboxSource.includes("inFlight.current.delete(key)"));
+
+// Exercise the actual parsers and compare the list lookup with individual detail views.
+{
+  const modules = {};
+  let scans = 0;
+  function loadModule(file) {
+    const exports = {};
+    const code = ts.transpileModule(fs.readFileSync(file, "utf8"), {
+      compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+    }).outputText;
+    vm.runInNewContext(code, { exports, require: name => modules[name] ?? {} });
+    return exports;
+  }
+  const notes = loadModule("lib/bm/notes.ts");
+  modules["./notes"] = { ...notes, notesOfType(...args) {
+    scans++;
+    return notes.notesOfType(...args);
+  }};
+  const { indexPenanceStates, penanceState } = loadModule("lib/bm/submissions.ts");
+  const rows = [];
+  function add(id, author_id, created_at, verdict, feedback = "") {
+    const type = verdict ? "penance-review" : "penance-submission";
+    rows.push({ author_id, created_at, body: JSON.stringify({
+      type, version: 1, punishment_id: id, verdict, feedback,
+    }) });
+  }
+  const ids = { wifeId: "w", husbandId: "h" };
+  const expected = ["revise", "awaiting", "accepted", "awaiting"];
+  for (let i = 0; i < 100; i++) {
+    const id = String(i);
+    add(id, "other", "05", "accepted", "unrelated");
+    add(id, "other", "04");
+    if (i % 4 === 3) continue;
+    add(id, "h", "02", i % 4 === 2 ? "accepted" : "revise", "first");
+    add(id, "h", "02", "accepted", "tie");
+    add(id, "h", "01", "accepted", "older");
+    add(id, "w", i % 4 === 1 ? "03" : "02");
+  }
+  rows.push({ body: "{broken" });
+  const individual = [];
+  for (let i = 0; i < 100; i++) {
+    const result = penanceState(rows, String(i), true, ids);
+    assert.equal(result.state, expected[i % 4]);
+    individual[i] = [result.state, result.review?.data.feedback];
+  }
+  assert.equal(scans, 200);
+  scans = 0;
+  const lookup = indexPenanceStates(rows, "w", "h");
+  for (let i = 0; i < 100; i++) {
+    const { state, feedback } = lookup(String(i), true);
+    assert.deepEqual([state, feedback], individual[i]);
+    assert.equal(lookup(String(i), false).state, "open");
+  }
+  assert.equal(scans, 2);
+  assert.equal(indexPenanceStates(rows, "new", "new")("1", true).feedback, undefined);
+  assert.equal(indexPenanceStates([], "w", "h")("2", true).state, "awaiting");
+  console.log("Review state and feedback match across 100 items with two note scans.");
+}
+
+// Render the panel selector without mounting native controls or making requests.
+{
+  const panel = fs.readFileSync("components/bm/review.tsx", "utf8");
+  const source = panel.slice(panel.indexOf("export function ReviewPanel"), panel.indexOf("function GenericReview"));
+  const code = ts.transpileModule(source, {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.React },
+  }).outputText;
+  const tasks = { ready: false, habits: [], error: "", retry: () => {} };
+  const result = {};
+  vm.runInNewContext(code, {
+    exports: result, useData: () => tasks,
+    useBM: () => ({ relationship: { members: [{role:"wife", user_id:"w"}] } }),
+    React: { createElement: (type, props) => ({ type, props }) },
+    Loading: "loading", GenericReview: "generic", DemandVerdict: "demand",
+  });
+  const render = occurrence => result.ReviewPanel({occurrence, title: "test"});
+  const demand = {state:"submitted", assigned_to:"w", habit_id:"task"};
+  assert.equal(render(demand).type, "loading");
+  tasks.error = "offline";
+  assert.equal(render(demand).props.error, "offline");
+  assert.equal(render(demand).props.onRetry, tasks.retry);
+  tasks.ready = true;
+  tasks.error = "";
+  assert.equal(render(demand).type, "loading");
+  assert.ok(render(demand).props.error);
+  tasks.habits.push({id:"task"});
+  assert.equal(render(demand).type, "demand");
+  assert.equal(render({...demand,assigned_to:"h",outcome:"not_completed"}).type, "demand");
+  assert.equal(render({...demand,assigned_to:"h"}).type, "generic");
+}
+
+{
+  const home = fs.readFileSync("components/bm/home.tsx", "utf8");
+  const source = home.slice(home.indexOf("function dueCounts("), home.indexOf("export function HomeScreen"));
+  const counts = vm.runInNewContext(ts.transpileModule(source, {
+    compilerOptions: { target: ts.ScriptTarget.ES2022 },
+  }).outputText + "\ndueCounts");
+  const noon = new Date(2026, 11, 13, 12).getTime();
+  const midnight = new Date(2026, 11, 14).getTime();
+  const deadlines = [noon - 1, noon, midnight - 1, midnight, NaN];
+  assert.deepEqual({...counts(deadlines, noon)}, {overdue: 1, toDo: 3});
+  assert.deepEqual({...counts(deadlines, midnight)}, {overdue: 3, toDo: 4});
+}

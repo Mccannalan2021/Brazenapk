@@ -35,7 +35,7 @@ import { useCoupleIds } from "./assignments-penance";
 import LucideIcon from "~/lib/icons/LucideIcon";
 import { useDesire } from "~/lib/bm/desire";
 import { openQuestions } from "~/lib/bm/quotes";
-import { penanceState } from "~/lib/bm/submissions";
+import { indexPenanceStates } from "~/lib/bm/submissions";
 import { awarded, todayList, useReminders } from "~/lib/bm/reminders";
 import { dayKey } from "~/lib/bm/calendar";
 import { TaskBox } from "./reminders";
@@ -46,6 +46,18 @@ import { HerLatest, TodayDemands } from "./lair-today";
 import { PERSONAS, usePersona } from "~/lib/bm/persona";
 import { OpenInitiationComposer } from "./initiate";
 import { LairWidgets } from "./lair-widgets";
+// Parse only when the snapshot changes, but compare with the current local day on every render.
+function dueCounts(deadlines: number[], now: number) {
+  const end = new Date(now).setHours(23, 59, 59, 999);
+  let overdue = 0;
+  let toDo = 0;
+  for (const due of deadlines) {
+    if (due < now) overdue++;
+    if (due <= end) toDo++;
+  }
+  return { overdue, toDo };
+}
+
 export function HomeScreen() {
   const bm = useBM();
   useEffect(() => { markHomeMounted(); }, []);
@@ -77,10 +89,15 @@ export function HomeScreen() {
   // Good Girl is hers; the tasks she sets him (switched couples) are on His rewards.
   const habitTitle = useMemo(() => new Map(d.habits.map((h) => [h.id, h.title])), [d.habits]);
   const activeIds = useMemo(() => new Set(d.habits.filter((h) => h.active).map((h) => h.id)), [d.habits]);
-  const occurrences = useMemo(
-    () => d.occurrences.filter((o) => activeIds.has(o.habit_id) && (!o.assigned_to || o.assigned_to === ids.wifeId)),
-    [d.occurrences, activeIds, ids.wifeId],
-  );
+  const deadlines = useMemo(() => {
+    const dates: number[] = [];
+    for (const o of d.occurrences) {
+      if (!o.completed_at && activeIds.has(o.habit_id) && (!o.assigned_to || o.assigned_to === ids.wifeId))
+        dates.push(Date.parse(o.due_at));
+    }
+    return dates;
+  }, [d.occurrences, activeIds, ids.wifeId]);
+  const { overdue, toDo } = dueCounts(deadlines, Date.now());
   // Reviews still count when the task is on ice; she already did the work. Oldest first.
   const pendingReviews = useMemo(
     () => d.occurrences
@@ -88,16 +105,18 @@ export function HomeScreen() {
       .sort((a, b) => (a.completed_at ?? "").localeCompare(b.completed_at ?? "")),
     [d.occurrences, ids.wifeId],
   );
-  const overdue = occurrences.filter((o) => !o.completed_at && new Date(o.due_at) < new Date());
-  const penance = useMemo(() => {
+  const { toServe, penanceSentBack } = useMemo(() => {
+    let toServe = 0;
+    let penanceSentBack = 0;
     const completed = new Set(d.completions.map((c) => c.punishment_id));
-    return d.punishments.map((p) => {
-      const done = completed.has(p.id);
-      return { p, done, state: penanceState(d.notes, p.id, done, { wifeId: ids.wifeId, husbandId: ids.husbandId }).state };
-    });
+    const lookup = completed.size ? indexPenanceStates(d.notes, ids.wifeId, ids.husbandId) : null;
+    for (const p of d.punishments) {
+      if (completed.has(p.id)) {
+        if (lookup?.(p.id, true).state === "revise") penanceSentBack++;
+      } else if (p.active && p.assigned_to) toServe++;
+    }
+    return { toServe, penanceSentBack };
   }, [d.punishments, d.completions, d.notes, ids.wifeId, ids.husbandId]);
-  const toServe = penance.filter((x) => x.p.active && x.p.assigned_to && !x.done);
-  const penanceSentBack = penance.filter((x) => x.state === "revise").length;
   // What's waiting on me, as the server counts it (the same list as Needs you).
   const needsCounts = useMemo(() => {
     const counts = new Map<string, number>();
@@ -156,9 +175,6 @@ export function HomeScreen() {
   // Rewards she owes him: the engine's claims (once marked done, for her feedback).
   const owed = waiting("reward_claim");
   const rewardsDone = d.needs.some((x) => x.type === "reward_claim" && !!x.stage);
-  const endOfToday = new Date();
-  endOfToday.setHours(23, 59, 59, 999);
-  const toDo = occurrences.filter((o) => !o.completed_at && new Date(o.due_at) <= endOfToday);
   // His Good Girl reviews render inline (a few at most); the rest are one tap away.
   const INLINE_REVIEWS = 3;
   const inlineReviews = husband ? pendingReviews.slice(0, INLINE_REVIEWS) : [];
@@ -205,19 +221,19 @@ export function HomeScreen() {
         href: R.approvals,
       });
   } else {
-    if (overdue.length)
+    if (overdue)
       todos.push({
         icon: "AlarmClock",
         label: "Overdue Good Girl tasks",
-        count: overdue.length,
+        count: overdue,
         href: to(R.habits, { filter: "Overdue" }),
         urgent: true,
       });
-    if (toDo.length > overdue.length)
+    if (toDo > overdue)
       todos.push({
         icon: "Sparkles",
         label: "Today’s Good Girl",
-        count: toDo.length - overdue.length,
+        count: toDo - overdue,
         href: to(R.habits, { filter: "Today" }),
       });
     if (penanceSentBack)
@@ -242,11 +258,11 @@ export function HomeScreen() {
         count: owed,
         href: R.approvals,
       });
-    if (toServe.length)
+    if (toServe)
       todos.push({
         icon: "Gavel",
         label: "Penance to serve",
-        count: toServe.length,
+        count: toServe,
         href: to(R.punishments, { filter: "All" }),
       });
   }
@@ -501,7 +517,7 @@ export function HomeScreen() {
             </View>
             <View className="items-end gap-1">
               <Text className="text-caption text-muted-foreground">On your board</Text>
-              <Text className="text-h3">{toDo.length + toServe.length}</Text>
+              <Text className="text-h3">{toDo + toServe}</Text>
               <Text className="text-caption text-muted-foreground">active tasks</Text>
             </View>
           </View>
@@ -512,9 +528,9 @@ export function HomeScreen() {
       <Section title="Choose your next quest">
         <TileGrid
           tiles={[
-            { icon: "Sparkles", label: "Daily challenges", href: to(R.habits, { filter: "Today" }), badge: toDo.length ? String(toDo.length) : undefined },
+            { icon: "Sparkles", label: "Daily challenges", href: to(R.habits, { filter: "Today" }), badge: toDo ? String(toDo) : undefined },
             { icon: "Gift", label: "Reward shop", href: husband ? R.favours : R.rewards },
-            { icon: "Gavel", label: "Penance trials", href: R.punishments, badge: toServe.length ? String(toServe.length) : undefined },
+            { icon: "Gavel", label: "Penance trials", href: R.punishments, badge: toServe ? String(toServe) : undefined },
             { icon: "Trophy", label: "Points & history", href: to(R.systemLog, { category: "points" }) },
             { icon: "BookHeart", label: "Your story", href: R.history },
             { icon: "Users", label: "Play together", href: R.dateNight },
