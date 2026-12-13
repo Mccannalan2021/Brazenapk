@@ -133,6 +133,7 @@ const { loadRecords, recordNotes, markDirty } = exportsObject;
     exports: queryExports, setTimeout,
     require(name) {
       if (name === "react-native") return { Platform: { OS: "web" }, AppState: {} };
+      if (name === "expo-network") return {};
       if (name === "@tanstack/react-query") return { QueryClient: class {}, focusManager: {} };
       if (name === "./poll") return { pollDelay: (x) => x, serverStruggling: () => false };
       if (name === "./refresh-queue") return {createRefreshQueue: () => async () => {}};

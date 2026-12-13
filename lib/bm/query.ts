@@ -1,9 +1,26 @@
 import { AppState, Platform } from "react-native";
+import * as Network from "expo-network";
 import { QueryClient, focusManager, type Query } from "@tanstack/react-query";
 import { createRefreshQueue } from "./refresh-queue";
 import { type RecordCache, loadRecords, recordNotes } from "./records";
 import { pollDelay, serverStruggling } from "./poll";
 
+// A known disconnected transport should not trigger repeated background reads.
+// Unknown reachability remains online-compatible; do not queue writes or persist private data.
+let transportOffline = false;
+if (Platform.OS !== "web") {
+  let eventSeen = false;
+  const applyNetworkState = (state: Network.NetworkState) => {
+    transportOffline = state.isConnected === false || state.isInternetReachable === false;
+  };
+  Network.addNetworkStateListener((state) => {
+    eventSeen = true;
+    applyNetworkState(state);
+  });
+  void Network.getNetworkStateAsync().then((state) => {
+    if (!eventSeen) applyNetworkState(state);
+  }).catch(() => undefined);
+}
 /**
  * Server state lives in React Query, one query per data set and account (see lib/bm/data.ts).
  * Only queries a mounted screen uses are fetched; they poll every 30 s while the app and their
@@ -16,12 +33,12 @@ export const queryClient = new QueryClient({
       // Retain inactive datasets in memory across short navigation loops, but
       // never persist private records to unencrypted browser/device storage.
       gcTime: 10 * 60_000,
-      refetchInterval: () => pollDelay(30_000),
+      refetchInterval: () => transportOffline ? pollDelay(120_000) : pollDelay(30_000),
       refetchIntervalInBackground: false,
       // App activation re-reads everything through the provider (records in full), so focus doesn't.
       refetchOnWindowFocus: false,
       // A struggling server isn't asked again at once; the next poll retries.
-      retry: (failures) => failures < 2 && !serverStruggling(),
+      retry: (failures) => failures < 2 && !transportOffline && !serverStruggling(),
       retryDelay: (attempt) => (attempt ? 2500 : 800),
     },
   },

@@ -1458,20 +1458,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@draftbit/babel-plugin-inject-jsx-source@file:./.draftbit/packages/babel-plugin-inject-jsx-source::locator=quizzo-expo%40workspace%3A.":
-  version: 0.0.0
-  resolution: "@draftbit/babel-plugin-inject-jsx-source@file:./.draftbit/packages/babel-plugin-inject-jsx-source#./.draftbit/packages/babel-plugin-inject-jsx-source::hash=7bce43&locator=quizzo-expo%40workspace%3A."
-  checksum: 10c0/b512ceec6cd265987263d3ed666a65037eff7ed1880caa796bcf486402a934f1a14c9b4e2eb75a0e254887bd236b2eb0f8d17b7cf0030fa02600d971ef137607
-  languageName: node
-  linkType: hard
-
-"@draftbit/iframe-element-picker@file:./.draftbit/packages/iframe-element-picker::locator=quizzo-expo%40workspace%3A.":
-  version: 0.0.0
-  resolution: "@draftbit/iframe-element-picker@file:./.draftbit/packages/iframe-element-picker#./.draftbit/packages/iframe-element-picker::hash=1f4d51&locator=quizzo-expo%40workspace%3A."
-  checksum: 10c0/0a1a70b4e6f63e376a5fcb6c44908be28d420f3b21306b7509cf0a7389171290f33ccefd403701a405ee600772797de170e650f7ca7593e017c551c03d4a8960
-  languageName: node
-  linkType: hard
-
 "@egjs/hammerjs@npm:^2.0.17":
   version: 2.0.17
   resolution: "@egjs/hammerjs@npm:2.0.17"
@@ -9179,8 +9165,6 @@ __metadata:
   resolution: "quizzo-expo@workspace:."
   dependencies:
     "@babel/core": "npm:^7.29.0"
-    "@draftbit/babel-plugin-inject-jsx-source": "file:./.draftbit/packages/babel-plugin-inject-jsx-source"
-    "@draftbit/iframe-element-picker": "file:./.draftbit/packages/iframe-element-picker"
     "@eslint/compat": "npm:^1.4.1"
     "@eslint/js": "npm:^8.57.0"
     "@expo-google-fonts/dev": "npm:^0.4.86"
