@@ -11,10 +11,10 @@ export const sharedStarters=[
 ] as const;
 export function trackIdForName(name:string){const starter=sharedStarters.findIndex(t=>t.name===name);if(starter>=0)return starter;const g=generatedMusic.find(t=>t.name===name);return g?g.id+5:null;}
 export async function prepareSharedTrack(id:number):Promise<string|number>{if(!Number.isInteger(id)||id<0||id>49)throw Error("Unknown track");return id<5?sharedStarters[id].uri:prepareAmbient(id-5);}
-export function SharedAmbientPlayer({source,playing,elapsed,volume}:{source:string|number;playing:boolean;elapsed:number;volume:number}){
- const player=useVideoPlayer(source,p=>{p.loop=true;p.audioMixingMode="mixWithOthers";});
+export function SharedAmbientPlayer({source,playing,elapsed,volume,loop=true}:{source:string|number;playing:boolean;elapsed:number;volume:number;loop?:boolean}){
+ const player=useVideoPlayer(source,p=>{p.loop=loop;p.audioMixingMode="mixWithOthers";});
  useEffect(()=>{player.volume=volume/100;},[player,volume]);
- useEffect(()=>{if(!playing){player.pause();return;}const duration=player.duration;if(duration>0){const target=elapsed%duration;if(Math.abs(player.currentTime-target)>1.2)player.currentTime=target;}player.play();},[player,playing,elapsed]);
+ useEffect(()=>{if(!playing){player.pause();return;}const duration=player.duration;if(duration>0){if(!loop&&elapsed>=duration){player.pause();return;}const target=loop?elapsed%duration:elapsed;if(Math.abs(player.currentTime-target)>1.2)player.currentTime=target;}player.play();},[player,playing,elapsed,loop]);
  useEffect(()=>()=>{player.pause();},[player]);
  return <VideoView player={player} nativeControls={false} style={{width:1,height:1,opacity:0}}/>;
 }

@@ -4,12 +4,13 @@ import * as SecureStore from "expo-secure-store";
 import {AESEncryptionKey,AESSealedData,aesEncryptAsync,aesDecryptAsync} from "expo-crypto";
 import {randomUUID} from "expo-crypto";
 import {supabase} from "./client";
+import {setPrivateFavourite} from "./couple-experience";
 import {queryClient} from "./query";
 import {onlineManager} from "@tanstack/react-query";
 export type DisplayMode="original"|"arcade";
 type Entry={label:string;detail:string};
 type Dataset={name:string;savedAt:number;rows:Entry[];total:number};
-type Mutation={id:string;kind:"display-mode";base:DisplayMode;desired:DisplayMode;status:"pending"|"conflict";createdAt:number};
+type Mutation={id:string;status:"pending"|"conflict";createdAt:number}&({kind:"display-mode";base:DisplayMode;desired:DisplayMode}|{kind:"favourite";promptId:string;desired:boolean});
 type Database={version:1;scope:string;datasets:Dataset[];queue:Mutation[];lastSync:number|null};
 type Header={scope:string;slot:0|1;key:string};
 const KEY="bm.offline.database.v1";
@@ -36,7 +37,7 @@ async function read(s:string):Promise<Database>{
  const data=await aesDecryptAsync(AESSealedData.fromCombined(await file.bytes()),key);
  if(typeof data==="string")throw Error("Unexpected database format.");
  const d=JSON.parse(new TextDecoder().decode(new Uint8Array(data))) as Database;
- if(d.version!==1||d.scope!==s||!Array.isArray(d.datasets)||d.datasets.length>8||!Array.isArray(d.queue)||d.queue.length>20||!d.queue.every(m=>m.kind==="display-mode"&&isMode(m.base)&&isMode(m.desired)&&["pending","conflict"].includes(m.status)))throw Error("Encrypted database validation failed.");
+ if(d.version!==1||d.scope!==s||!Array.isArray(d.datasets)||d.datasets.length>8||!Array.isArray(d.queue)||d.queue.length>20||!d.queue.every(m=>["pending","conflict"].includes(m.status)&&(m.kind==="display-mode"?isMode(m.base)&&isMode(m.desired):m.kind==="favourite"&&typeof m.promptId==="string"&&m.promptId.length>0&&m.promptId.length<=100&&typeof m.desired==="boolean")))throw Error("Encrypted database validation failed.");
  return d;
 }
 async function write(d:Database,e:number){
@@ -85,10 +86,12 @@ export function enqueueDisplayMode(uid:string,rid:string,base:DisplayMode,desire
  const d=await read(s);const old=d.queue.find(m=>m.kind==="display-mode");
  if(old?.status==="conflict")throw Error("Resolve the existing display-mode conflict first.");
  d.queue=d.queue.filter(m=>m.kind!=="display-mode");
- const original=old?.base??base;
+ const original=old?.kind==="display-mode"?old.base:base;
+ if(d.queue.length>=20)throw Error("Offline queue is full.");
  if(original!==desired)d.queue.push({id:old?.id??randomUUID(),kind:"display-mode",base:original,desired,status:"pending",createdAt:Date.now()});
  await write(d,e);return d;
  });}
+export function enqueueFavourite(uid:string,rid:string,promptId:string,desired:boolean){const s=uid+":"+rid,e=epoch;return serial(async()=>{assertScope(s,e);if(!promptId||promptId.length>100)throw Error("Invalid prompt ID.");const d=await read(s);d.queue=d.queue.filter(m=>m.kind!=="favourite"||m.promptId!==promptId);if(d.queue.length>=20)throw Error("Offline queue is full.");d.queue.push({id:randomUUID(),kind:"favourite",promptId,desired,status:"pending",createdAt:Date.now()});await write(d,e);return d;});}
 export function discardOfflineMutation(uid:string,rid:string,id:string){const s=uid+":"+rid,e=epoch;return serial(async()=>{assertScope(s,e);const d=await read(s);d.queue=d.queue.filter(m=>m.id!==id);await write(d,e);return d;});}
 export function syncOfflineMutations(uid:string,rid:string){const s=uid+":"+rid,e=epoch;return serial(async()=>{
  assertScope(s,e);if(!onlineManager.isOnline())throw Error("Reconnect before synchronizing.");
@@ -100,6 +103,7 @@ export function syncOfflineMutations(uid:string,rid:string){const s=uid+":"+rid,
  if(context.error||!member||typeof member!=="object"||(member as {relationship_id?:string}).relationship_id!==rid)throw Error("Verify your active relationship online first.");
  for(const m of [...d.queue]){
   if(m.status!=="pending")continue;
+  if(m.kind==="favourite"){await setPrivateFavourite(rid,m.promptId,m.desired);assertScope(s,e);d.queue=d.queue.filter(x=>x.id!==m.id);continue;}
   const current=await supabase.from("bm_profiles").select("ui_mode").eq("user_id",uid).maybeSingle();assertScope(s,e);
   if(current.error||!current.data)throw Error("Could not read the server preference.");
   if(current.data.ui_mode===m.desired){d.queue=d.queue.filter(x=>x.id!==m.id);continue;}

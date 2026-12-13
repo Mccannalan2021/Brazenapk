@@ -11,11 +11,13 @@ import {openLivePlayDraft,writeLivePlayDraft} from "~/lib/bm/live-play-draft";
 import {saveOfflineStudio,loadOfflineStudio,eraseOfflineStudio} from "~/lib/bm/live-play-offline";
 import {SharedTimer} from "./shared-live-timer";
 import {trackIdForName} from "./shared-ambient-player";
+import {onlineManager} from "@tanstack/react-query";
+import {enqueueFavourite,readOfflineDatabase} from "~/lib/bm/offline-database";
 import {CountdownBeeps} from "./countdown-beeps";
 import {ambientGroups,generatedMusic} from "~/lib/bm/live-play-music";
 import {prepareAmbient} from "~/lib/bm/live-play-music-cache";
 import {recordPerformance} from "~/lib/bm/performance";
-import {loadCoupleSettings,saveCoupleSettings} from "~/lib/bm/couple-experience";
+import {loadCoupleSettings,saveCoupleSettings,setPrivateFavourite} from "~/lib/bm/couple-experience";
 import {builtInPrompts,builtInSequences,validSequence,shuffled,type LiveSequence,categories,durationLabel,movePrompt,partnerColors,partnerLabels,secondsRemaining,scaleTimeline,remainingTimeline,validPrompt,type LivePrompt,type Partner} from "~/lib/bm/live-play-prompts";
 
 const gold="#e8bd91";
@@ -101,6 +103,7 @@ function ScopedStudio({rid,uid,libraryOnly,onClose}:{rid:string;uid:string;libra
   const [refreshingLibrary,setRefreshingLibrary]=useState(false);
   const [voices,setVoices]=useState<SavedVoice[]>([]);
   const [loaded,setLoaded]=useState(false);
+  const [offlineLibrary,setOfflineLibrary]=useState(false);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
   const [steps,setSteps]=useState<LivePrompt[]>(()=>initial?.steps??[blank()]);
@@ -173,7 +176,8 @@ function ScopedStudio({rid,uid,libraryOnly,onClose}:{rid:string;uid:string;libra
         setVaultNotice("Encrypted offline copy saved on this device.");
       }else if(action==="load"){
         const copy=await loadOfflineStudio(scope);if(!copy)throw new Error("No encrypted copy for this account and relationship.");
-        if(!loaded){setSaved(copy.prompts);setSequences(copy.sequences);setFavourites(copy.favourites);}
+        if(!loaded){setSaved(copy.prompts);setSequences(copy.sequences);setFavourites(copy.favourites);setOfflineLibrary(true);}
+        const queued=await readOfflineDatabase(uid,rid).catch(()=>null);if(queued)setFavourites(old=>{const ids=new Set(old);for(const m of queued.queue)if(m.kind==="favourite"){if(m.desired)ids.add(m.promptId);else ids.delete(m.promptId);}return [...ids];});
         const d=copy.draft;
         if(d&&!libraryOnly){setSteps(d.steps);setSequenceName(d.name);setSolo(d.solo);setConfirmEach(d.confirmEach);setVibrate(d.vibrate);setVolume(d.volume);setVoiceVolume(d.voiceVolume);setDuckMusic(d.duckMusic);setNarratorDefault(d.narratorDefault);setPerformanceMode(d.performanceMode);setClips({});setPreviewClip(null);setPreview(false);setRemoved(null);setExpanded(null);setShowReview(false);resetReady();}
         setVaultNotice(loaded?"Encrypted draft restored. Current online library retained.":"Encrypted offline library restored for browsing and importing. Reconnect to save library edits.");
@@ -212,16 +216,12 @@ function ScopedStudio({rid,uid,libraryOnly,onClose}:{rid:string;uid:string;libra
     finally{saving.current=false;setBusy(false);}
   }
   async function toggleFavourite(id:string){
-    if(!rid||!uid||!loaded||saving.current)return;
+    if(!rid||!uid||(!loaded&&!offlineLibrary)||saving.current)return;
     saving.current=true;++libraryRevision.current;setBusy(true);setError("");
+    const next=!favourites.includes(id);
     try{
-      const raw=await loadCoupleSettings(rid,uid);
-      const existing=raw&&typeof raw==="object"?(raw as Record<string,unknown>).livePlayFavourites:null;
-      const ids=Array.isArray(existing)?existing.filter((v):v is string=>typeof v==="string"):[];
-      const next=ids.includes(id)?ids.filter(v=>v!==id):[...ids,id];
-      if(next.length>400)throw new Error("Favourite limit is 400.");
-      await saveCoupleSettings(rid,uid,{livePlayFavourites:next});
-      setFavourites(next);
+      if(!onlineManager.isOnline()){await enqueueFavourite(uid,rid,id,next);setFavourites(old=>next?[...new Set([...old,id])]:old.filter(v=>v!==id));setVaultNotice("Favourite queued. Synchronize in Support & Diagnostics when connected.");}
+      else setFavourites(await setPrivateFavourite(rid,id,next));
     }catch(e){setError(e instanceof Error?e.message:"Favourite was not saved.");}
     finally{saving.current=false;setBusy(false);}
   }
@@ -234,6 +234,7 @@ function ScopedStudio({rid,uid,libraryOnly,onClose}:{rid:string;uid:string;libra
   const syncDurations=useMemo(()=>steps.every(validPrompt)?steps.map(p=>p.seconds):[],[steps]);
   const syncBeeps=useMemo(()=>steps.map(p=>p.countdownBeep??0),[steps]);
   const sharedSteps=useMemo(()=>steps.map(p=>({text:p.text,seconds:p.seconds,partner:p.partner,countdownBeep:p.countdownBeep??0})),[steps]);
+  const localNarration=useMemo(()=>steps.map(p=>clips[p.id]?.uri??null),[steps,clips]);
   const futureSeconds=useMemo(()=>remainingTimeline(steps,index,0),[steps,index]);
   const beginStep=useCallback((i:number)=>{
     const p=steps[i];
@@ -289,7 +290,7 @@ function ScopedStudio({rid,uid,libraryOnly,onClose}:{rid:string;uid:string;libra
   const clipId=active?current?.id:previewClip;
   const selectedClip=clipId&&phase!=="between"?clips[clipId]:undefined;
   const readiness=<Row><Chip label={solo?"I am ready":"Partner 1 ready"} active={ready1} onPress={()=>setReady1(v=>!v)}/>{!solo&&<Chip label="Partner 2 ready" active={ready2} onPress={()=>setReady2(v=>!v)}/>}</Row>;
-  if(sharedOpen)return <SharedTimer rid={rid} uid={uid} durations={syncDurations} beepWindows={syncBeeps} beepVolume={beepVolume} sharedSteps={sharedSteps} trackId={music?trackIdForName(music.name):null} musicVolume={volume} onClose={()=>{setSharedOpen(false);resetReady();}}/>;
+  if(sharedOpen)return <SharedTimer rid={rid} uid={uid} durations={syncDurations} beepWindows={syncBeeps} beepVolume={beepVolume} sharedSteps={sharedSteps} trackId={music?trackIdForName(music.name):null} musicVolume={volume} localMusic={music&&typeof music.uri==="string"&&trackIdForName(music.name)===null?music.uri:null} localNarration={localNarration} voiceVolume={voiceVolume} onClose={()=>{setSharedOpen(false);resetReady();}}/>;
   return <Card><View className="gap-4 rounded-3xl p-4" style={{backgroundColor:"#170d14"}}>
     <Text className="text-h3" style={{color:gold}}>{libraryOnly?"Live Play Prompts":"Custom Guided Play"}</Text>
     {!active&&<Action secondary label="Back" onPress={close}/>}
@@ -355,7 +356,7 @@ function ScopedStudio({rid,uid,libraryOnly,onClose}:{rid:string;uid:string;libra
       <Row>{(["all","wife","husband","both"] as const).map(p=><Chip key={p} label={p==="all"?"All partners":partnerLabels[p]} active={partnerFilter===p} onPress={()=>{setPartnerFilter(p);setLimit(12);}}/>)}<Chip label="Favourites" active={favouritesOnly} onPress={()=>{setFavouritesOnly(v=>!v);setLimit(12);}}/></Row>
       <Action secondary label="Create library prompt" onPress={()=>setDraft(blank())}/>
       {draft&&<><PromptEditor prompt={draft} voices={voices} onChange={setDraft}/><Action label={busy?"Saving…":"Save prompt"} disabled={busy||!loaded||!uid||!rid||!validPrompt(draft)} onPress={()=>void persist(draft)}/><Action secondary label="Cancel" onPress={()=>setDraft(null)}/></>}
-      {visible.slice(0,limit).map(p=><View key={p.id} className="gap-2 rounded-2xl border p-3" style={{backgroundColor:partnerColors[p.partner].background,borderColor:partnerColors[p.partner].border}}><Text style={{color:partnerColors[p.partner].accent}}>{partnerLabels[p.partner]} · {durationLabel(p.seconds)} · {p.category}</Text><Text>{p.text}</Text><Row><Chip label={favouriteSet.has(p.id)?"♥ Favourite":"♡ Favourite"} active={favouriteSet.has(p.id)} disabled={!loaded||!rid||!uid||busy} onPress={()=>void toggleFavourite(p.id)}/>{!libraryOnly&&<><Chip label="Add to timeline" disabled={steps.length>=100} onPress={()=>add(p)}/><Chip label={bulkSet.has(p.id)?"Selected":"Select"} active={bulkSet.has(p.id)} onPress={()=>setBulk(old=>old.includes(p.id)?old.filter(id=>id!==p.id):old.length<100?[...old,p.id]:old)}/></>}<Chip label={p.id.startsWith("builtin-")?"Customize & save":"Edit saved prompt"} onPress={()=>setDraft({...p,id:p.id.startsWith("builtin-")?randomUUID():p.id})}/></Row></View>)}
+      {visible.slice(0,limit).map(p=><View key={p.id} className="gap-2 rounded-2xl border p-3" style={{backgroundColor:partnerColors[p.partner].background,borderColor:partnerColors[p.partner].border}}><Text style={{color:partnerColors[p.partner].accent}}>{partnerLabels[p.partner]} · {durationLabel(p.seconds)} · {p.category}</Text><Text>{p.text}</Text><Row><Chip label={favouriteSet.has(p.id)?"♥ Favourite":"♡ Favourite"} active={favouriteSet.has(p.id)} disabled={(!loaded&&!offlineLibrary)||!rid||!uid||busy} onPress={()=>void toggleFavourite(p.id)}/>{!libraryOnly&&<><Chip label="Add to timeline" disabled={steps.length>=100} onPress={()=>add(p)}/><Chip label={bulkSet.has(p.id)?"Selected":"Select"} active={bulkSet.has(p.id)} onPress={()=>setBulk(old=>old.includes(p.id)?old.filter(id=>id!==p.id):old.length<100?[...old,p.id]:old)}/></>}<Chip label={p.id.startsWith("builtin-")?"Customize & save":"Edit saved prompt"} onPress={()=>setDraft({...p,id:p.id.startsWith("builtin-")?randomUUID():p.id})}/></Row></View>)}
       {visible.length>limit&&<Action secondary label={"Show more ("+(visible.length-limit)+")"} onPress={()=>setLimit(v=>v+12)}/>}
       <Hint>Saved prompts are private to your account. Built-in entries are 300 original activities, each available for three partner assignments.</Hint>
     </>}

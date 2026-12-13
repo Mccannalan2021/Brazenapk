@@ -531,6 +531,10 @@
     {
       "version": "20261213043852",
       "name": "live_play_shared_timeline_ambient"
+    },
+    {
+      "version": "20261213044418",
+      "name": "live_play_matching_audio_and_favourite_queue"
     }
   ],
   "production_applied_versions": [
@@ -806,6 +810,10 @@
     {
       "version": "20261213043852",
       "name": "live_play_shared_timeline_ambient"
+    },
+    {
+      "version": "20261213044418",
+      "name": "live_play_matching_audio_and_favourite_queue"
     }
   ],
   "production_only_hotfixes": [
@@ -912,21 +920,26 @@
       "version": "20261213043852",
       "name": "live_play_shared_timeline_ambient",
       "reason": "Test explicit sharing, two-account isolation, expiry, stop cleanup and audio drift before production."
+    },
+    {
+      "version": "20261213044418",
+      "name": "live_play_matching_audio_and_favourite_queue",
+      "reason": "Validate matching-audio consent and cleanup, private favourite concurrency, scope isolation, and device playback."
     }
   ],
   "migration_counts": {
-    "development": 132,
+    "development": 133,
     "production": 91,
-    "development_missing_in_production": 45,
+    "development_missing_in_production": 46,
     "production_only_hotfixes": 4,
-    "active_files": 136
+    "active_files": 137
   },
   "security_definer_inventory": {
     "development": {
-      "total": 189,
+      "total": 191,
       "anon_executable": 0,
-      "authenticated_executable": 173,
-      "empty_search_path": 189
+      "authenticated_executable": 175,
+      "empty_search_path": 191
     },
     "production": {
       "total": 169,
