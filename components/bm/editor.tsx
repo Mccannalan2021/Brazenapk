@@ -38,8 +38,8 @@ function ScopedEditor() {
         <Loading error={d.error} onRetry={d.retry} />
       </Page>
     );
-  if (kind === "reward") return <RewardEditor />;
-  if (kind === "punishment") return <PenanceEditor />;
-  if (kind === "note") return <NoteEditor />;
-  return <HabitEditor />;
+  if (kind === "reward") return <RewardEditor key={params.id??"new"}/>;
+  if (kind === "punishment") return <PenanceEditor key={params.id??"new"}/>;
+  if (kind === "note") return <NoteEditor key={params.id??"new"}/>;
+  return <HabitEditor key={params.id??"new"}/>;
 }

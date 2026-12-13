@@ -11,6 +11,7 @@ export const UPDATES: Update[] = [
     date: "2026-12-13",
     items: [
       "Sentry Mode adds Android overnight phone protection, offline PIN disarm and optional paired alarms on a compatible new APK. Flashing light starts off unless enabled.",
+      "Task, reward, Penance and love-note editors now detect conflicting saves from another device, keeping drafts open instead of silently overwriting newer records.",
       "Eco, Adaptive and Turbo preferences now persist on the device, with stale startup reads prevented from overriding a newer choice.",
       "Prepare individual saved-character narration recordings in Midnight Studio with explicit voice-provider consent; playback itself makes no paid requests.",
       "Arrange the Family overview widgets while navigation stays available. Adaptive mode now renders smaller feed and assignment batches on lower-memory phones.",
