@@ -1,3 +1,5 @@
+import * as Device from "expo-device";
+import {listBudget,usePerformanceMode} from "~/lib/bm/performance-mode";
 import React, { useEffect, useMemo, useState } from "react";
 import { FlatList, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -422,6 +424,7 @@ export function AssignmentListScreen({
 }) {
   const { bm, a, pull, husband, his, filter, setFilter, kind, many, one } = list;
   const ready = status.ready;
+  const budget=listBudget(usePerformanceMode(),Device.totalMemory);
   const canSearch=filter==="Inactive"||filter==="Completed"||filter==="Claimed";
   const searchScope=JSON.stringify([bm.session?.user.id,list.rid,kind,filter]);
   const [search,setSearch]=useState({scope:"",value:""});
@@ -432,6 +435,7 @@ export function AssignmentListScreen({
       <Glow />
       <BackBar />
       <FlatList
+        {...budget}
         data={ready ? visibleRows : []}
         keyExtractor={(r) => r.id}
         showsVerticalScrollIndicator={false}
