@@ -39,3 +39,15 @@ assert.equal(perf.listBudget("Adaptive",NaN).initialNumToRender,8);
 assert.equal(perf.listBudget("Turbo",2*1073741824).initialNumToRender,12);
 assert.match(fs.readFileSync("components/bm/family-planning.tsx","utf8"),/id:"family-navigation",title:"Family planning navigation",fixed:true/);
 console.log("Adaptive list budgets and essential family navigation checks passed.");
+
+async function testPerformancePreference(){
+ const p={};let finishRead;const reads=new Promise(resolve=>{finishRead=resolve;});const saved=[];
+ vm.runInNewContext(ts.transpileModule(fs.readFileSync("lib/bm/performance-mode.ts","utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{exports:p,require:name=>name==="./storage"?{authStorage:{getItem:()=>reads,setItem:async(key,value)=>{saved.push(value);}},sessionStorageAvailable:()=>true}:{}});
+ const load=p.initializePerformanceMode();
+ p.setPerformanceMode("Eco");p.setPerformanceMode("Turbo");finishRead("Adaptive");await load;
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(p.getPerformanceMode(),"Turbo");assert.deepEqual(saved,["Eco","Turbo"]);
+ p.setPerformanceMode("invalid");assert.equal(p.getPerformanceMode(),"Turbo");
+ console.log("Persistent performance selection and stale read guards passed.");
+}
+testPerformancePreference().catch(e=>{console.error(e);process.exitCode=1;});
