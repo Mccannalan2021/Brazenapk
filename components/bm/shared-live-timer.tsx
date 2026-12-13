@@ -19,6 +19,7 @@ export function SharedTimer({rid,uid,durations,onClose}:{rid:string;uid:string;d
  const alive=useRef(true);
  const pending=useRef(false);
  const queued=useRef(false);
+ const queuedCommand=useRef<SharedAction|null>(null);
  const foreground=useRef(true);
  const install=useCallback((row:SharedTimerRow|null)=>{
   if(!alive.current)return;
@@ -26,9 +27,9 @@ export function SharedTimer({rid,uid,durations,onClose}:{rid:string;uid:string;d
   if(row&&old&&row.session_id===old.session_id&&row.revision<old.revision)return;
   const next={row,received:Date.now()};latest.current=next;setSnapshot(next);setNow(next.received);
  },[]);
- const run=useCallback(async(action:SharedAction)=>{
+ const run=useCallback(async(action:SharedAction):Promise<void>=>{
   if(!rid||!uid||!alive.current)return;
-  if(pending.current){if(action==="read")queued.current=true;return;}
+  if(pending.current){if(action==="read")queued.current=true;else{if(queuedCommand.current!=="stop"||action==="stop")queuedCommand.current=action;setBusy(true);}return;}
   pending.current=true;
   if(action!=="read"){setBusy(true);setError("");}
   try{
@@ -38,11 +39,11 @@ export function SharedTimer({rid,uid,durations,onClose}:{rid:string;uid:string;d
   }catch(e){if(alive.current){setConnected(false);setError(e instanceof Error?e.message:"Shared timer could not be reached.");if(action==="stop"||action==="pause")setHold(true);}}
   finally{
    pending.current=false;
-   if(alive.current){setBusy(false);if(queued.current&&foreground.current){queued.current=false;void run("read");}}
+   if(alive.current){const command=queuedCommand.current;queuedCommand.current=null;if(command){void run(command);}else{setBusy(false);if(queued.current&&foreground.current){queued.current=false;void run("read");}}}
   }
  },[rid,uid,durations,install]);
  const leaveSafely=useCallback(()=>{
-   foreground.current=false;setHold(true);
+   foreground.current=false;queuedCommand.current=null;setHold(true);
    const r=latest.current.row;if(!r||r.state==="ended")return;
    const action=r.state==="running"?"pause":"unready";
    // Send immediately, even if a read is outstanding. The database serializes commands.
@@ -84,7 +85,7 @@ export function SharedTimer({rid,uid,durations,onClose}:{rid:string;uid:string;d
      {!hold&&fresh&&row.state==="running"&&<Action secondary label="Pause both timers" disabled={busy} onPress={()=>{setHold(true);void run("pause");}}/>}
      {!hold&&fresh&&((row.state==="running"&&remain===0)||(row.state==="paused"&&remain===0))&&<Action label="Finish step / prepare next" disabled={busy} onPress={()=>void run("advance")}/>}
      {!hold&&fresh&&(row.state==="running"||row.state==="paused")&&remain>0&&<Action secondary label="Skip step (new readiness required)" disabled={busy} onPress={()=>void run("skip")}/>}
-     <Action danger label="Stop shared timer" disabled={busy} onPress={()=>{setHold(true);void run("stop");}}/>
+     <Action danger label="Stop shared timer" onPress={()=>{setHold(true);void run("stop");}}/>
    </>}
    {row?.state==="ended"&&<Hint>Shared timer ended. Start a new one only when both participants choose to.</Hint>}
    <Action secondary label="Refresh shared state" disabled={busy} onPress={()=>void run("read")}/>

@@ -252,7 +252,7 @@ export function BMProvider({ children }: { children: React.ReactNode }) {
       await Promise.all([
         reload(),
         // Mounted screens re-read now; the rest are re-read when next shown.
-        uid ? queryClient.invalidateQueries({ queryKey: accountKey(uid) }) : undefined,
+        uid ? invalidateCoalesced(q=>q.queryKey[0]==="bm"&&q.queryKey[1]===uid) : undefined,
       ]);
     },
     [reload],
@@ -327,7 +327,7 @@ export function BMProvider({ children }: { children: React.ReactNode }) {
       if(!alive||userRef.current!==scopedUid||!appInFront())return;
       wantFullRecords();
       void reload();
-      void queryClient.invalidateQueries({queryKey:accountKey(scopedUid),refetchType:"active"},{cancelRefetch:false}).catch(()=>undefined);
+      void invalidateCoalesced(q=>q.queryKey[0]==="bm"&&q.queryKey[1]===scopedUid).catch(()=>undefined);
     });
     // A picker, permission prompt or brief app switch should not reload all 28 record
     // tables. Always recheck membership; only stale active queries need a short-resume refresh.
