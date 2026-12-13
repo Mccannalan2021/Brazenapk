@@ -16,6 +16,24 @@ const expected = [
 ].sort();
 assert.deepEqual(activeVersions.slice().sort(), expected, "active migration files must exactly match the development ledger plus production-only hotfixes");
 
+const development = new Set(manifest.development_migrations.map(row => row.version));
+const production = new Set(manifest.production_applied_versions);
+assert.equal(production.size, manifest.production_applied_versions.length, "duplicate production version");
+const pending = manifest.development_migrations.filter(row => !production.has(row.version));
+const hotfixes = [...production].filter(version => !development.has(version));
+assert.deepEqual(manifest.production_missing_development_migrations, pending, "pending list must equal development minus production");
+assert.deepEqual(manifest.production_only_hotfixes.map(row => row.version).sort(), hotfixes.sort(), "preserve every production-only hotfix");
+assert.deepEqual(manifest.migration_counts, {
+  development: development.size,
+  production: production.size,
+  development_missing_in_production: pending.length,
+  production_only_hotfixes: hotfixes.length,
+  active_files: active.length,
+}, "recompute migration counts after changing the ledger");
+for (const item of manifest.production_review_blockers) {
+  assert.ok(pending.some(row => row.version === item.version), "stale production blocker " + item.version);
+}
+
 for (const item of manifest.historical_placeholders_without_recovered_sql) {
   const file = path.join(dir, `${item.version}_${item.name}.sql`);
   assert.ok(fs.existsSync(file), `missing historical placeholder ${item.version}`);

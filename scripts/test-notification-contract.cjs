@@ -24,3 +24,37 @@ assert.match(push,/registrationChain\.then\(task\)/);
 assert.match(push,/session\?\.user\.id !== uid\|\|epoch!==registrationEpoch\|\|suspended/);
 assert.match(push,/active\?\.user\.id!==uid\|\|epoch!==registrationEpoch/);
 assert.match(provider,/if \(changed\) \{\s*resetPushRegistration\(\)/);
+
+async function testReadBatches() {
+  const ts = require("typescript");
+  const source = inbox.slice(inbox.indexOf("async function markSeen("), inbox.indexOf("export function InboxScreen"));
+  const calls = [];
+  let errorCode;
+  const markSeen = require("node:vm").runInNewContext(
+    ts.transpileModule(source, {compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText + "\nmarkSeen",
+    {
+      supabase: { rpc: async (name, args) => {
+        calls.push([name, args]);
+        return { error: errorCode && calls.length === 2 ? { code: errorCode } : null };
+      } },
+      assertResult: result => { if (result.error) throw Error(result.error.code); },
+    },
+  );
+  const rows = Array.from({ length: 205 }, (_, i) => ({ id: String(i) }));
+  await markSeen([]);
+  await markSeen([...rows, rows[0]]);
+  assert.deepEqual(calls.map(([, args]) => args.notification_ids.length), [100, 100, 5]);
+  assert.ok(calls.every(([name]) => name === "bm_mark_notifications_read"));
+  calls.length = 0;
+  errorCode = "PGRST202";
+  await markSeen(rows);
+  assert.deepEqual(calls.slice(2).map(([, args]) => args.notification_id), rows.slice(100).map(n => n.id));
+  assert.ok(calls.slice(2).every(([name]) => name === "bm_mark_notification_read"));
+  for (errorCode of ["42501", "NETWORK"]) {
+    calls.length = 0;
+    await assert.rejects(markSeen(rows), new RegExp(errorCode));
+    assert.equal(calls.length, 2);
+  }
+  console.log("Inbox batching, partial fallback and error handling passed.");
+}
+testReadBatches().catch(error => { console.error(error); process.exitCode = 1; });

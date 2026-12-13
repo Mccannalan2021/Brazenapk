@@ -1,24 +1,44 @@
 # Edge Function deployment and observability notes
 
-Audit snapshot: 2026-12-07. This document records observed deployment compatibility, not a complete source-code security certification.
+## Deployment inventory, December 13, 2026
 
-## Source custody
+The Supabase deployment lists show 14 active development functions and six active production functions. Version numbers are local to each project. Matching names do not establish identical code or permissions.
 
-Most deployed Edge Function source is currently managed in Supabase rather than tracked under `supabase/functions` in the App repository. Only selected operational notes are present in Git.
-
-Do not copy the full `bm-host` source into this public repository without first removing its private persona prompt and personal relationship details. Keep the complete prompt/source in an access-controlled location, with secrets managed separately in Supabase.
-
-For each deployment, record the function slug, source revision/hash, target project, deployed version, `verify_jwt` setting, and smoke-test result. Never record secret values, bearer tokens, full user prompts, or private couple data in logs or Git.
-
-## Observed function versions
-
-| Function | Development | Separate production project | Notes |
+| Function | Development | Production | Gateway JWT verification |
 |---|---:|---:|---|
-| `bm-host` | v22 | Not verified in this review | Three HTTP 503 responses were observed on Dec 6. The function returns non-secret diagnostic codes for missing Supabase environment, missing Anthropic key, or rejected key. The response body was not retained in inspected logs. |
-| `send-push` | v12 | v72 | Development supports `attention_alert_id` and the partner-attention sound. The inspected production worker does not yet support `attention_alert_id`. |
-| `notify-partner` | Source reviewed | Not fully compared | Verify caller identity and internal scheduler-token checks before changing `verify_jwt`. |
-| `delete-account` | Source reviewed | Not fully compared | Privileged deletion must remain tied to the authenticated caller. |
-| `bm-mcp` | Source reviewed | Not fully compared | Bearer-token validation must remain in the function. |
+| hello | 11 | 97 | Enabled |
+| notify-partner | 12 | 96 | Disabled |
+| send-push | 14 | 72 | Disabled |
+| delete-account | 13 | 97 | Disabled |
+| bm-host | 24 | 96 | Disabled |
+| bm-mcp | 4 | — | Disabled |
+| bm-sentry | 1 | — | Disabled |
+| bm-secret-check | 12 | — | Enabled |
+| create-voice-profile, delete-voice-profile, design-character-voice, save-character-voice, preview-character-voice, partner-greeting | 3 each | — | Enabled |
+| Production-only function with a key-like name (redacted) | — | 4 | Enabled |
+
+Only the six voice and greeting functions have source directories in App. Review the remaining sources in an access-controlled workspace. Keep private prompts, relationship details, credentials and user data out of Git and logs. Verify in-function caller and scheduler checks before changing gateway settings. The December 6 bm-host 503 errors still need diagnostic confirmation.
+
+## Recovered migration evidence
+
+The December 13 ledger comparison found 136 development and 91 production versions. They share 87 versions, leaving 49 development-only versions and four production-only hotfixes. The manifest tracks all 140 distinct versions, including five historical placeholders. Never replay the directory wholesale.
+
+- 20261208025257 adds three scoped indexes. Check lock timing and index overlap before rollout.
+- 20261208025332 adds the batch notification RPC. Both projects have the recipient- and membership-filtered single-item RPC. Only development has the batch wrapper. The app uses the existing single-item RPC when PostgREST reports a missing batch function.
+- 20261209031018 adds Android Sentry storage and dispatch. Development already has the migration and bm-sentry v1. Deployment inventory does not establish device acceptance or authorize production rollout.
+
+On both projects all ordinary and partitioned public tables had row-level security enabled. No public SECURITY DEFINER routine granted anonymous execution. These are catalog checks. They do not validate every policy or the behavior of the workers.
+
+### Reproduce the isolated checks
+
+From the repository root, run the following commands with Node and npm. The test creates an in-memory PostgreSQL database with synthetic identity and membership helpers. It exercises the three recovered SQL files, the original single-item function, role restrictions and the notification batch limit. It does not connect to Supabase.
+
+```sh
+test_dir=$(mktemp -d)
+npm install --prefix "$test_dir" --ignore-scripts @electric-sql/pglite@0.6.3
+NODE_PATH="$test_dir/node_modules" node scripts/test-recovered-migrations.cjs
+node scripts/test-migration-inventory.cjs
+```
 
 ## Deployment dependencies
 

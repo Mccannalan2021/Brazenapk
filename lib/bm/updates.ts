@@ -10,6 +10,7 @@ export const UPDATES: Update[] = [
   {
     date: "2026-12-13",
     items: [
+      "Marking a busy inbox as seen now takes fewer requests on supported servers.",
       "Saving your prompt library offline now keeps your saved Midnight Studio timeline intact.",
       "If your connection drops during sync, the app remembers which changes already went through.",
     ],

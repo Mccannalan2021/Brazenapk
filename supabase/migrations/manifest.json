@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-08",
+  "generated_at": "2026-12-13",
   "source": "Development Supabase migration ledger; SQL recovered from schema_migrations.statements",
   "development_project_name": "BrazenMalice BE",
   "production_project_name": "Brazen malice",
@@ -513,12 +513,24 @@
       "name": "husband_penance_requests"
     },
     {
+      "version": "20261208025257",
+      "name": "brazen_scoped_read_performance_indexes"
+    },
+    {
+      "version": "20261208025332",
+      "name": "brazen_atomic_notification_read_batch"
+    },
+    {
       "version": "20261208230511",
       "name": "batch_record_snapshot"
     },
     {
       "version": "20261208230724",
       "name": "batch_task_snapshot"
+    },
+    {
+      "version": "20261209031018",
+      "name": "add_android_sentry"
     },
     {
       "version": "20261213042151",
@@ -792,12 +804,24 @@
       "name": "husband_penance_requests"
     },
     {
+      "version": "20261208025257",
+      "name": "brazen_scoped_read_performance_indexes"
+    },
+    {
+      "version": "20261208025332",
+      "name": "brazen_atomic_notification_read_batch"
+    },
+    {
       "version": "20261208230511",
       "name": "batch_record_snapshot"
     },
     {
       "version": "20261208230724",
       "name": "batch_task_snapshot"
+    },
+    {
+      "version": "20261209031018",
+      "name": "add_android_sentry"
     },
     {
       "version": "20261213042151",
@@ -899,6 +923,16 @@
       "reason": "Verify paired-account RLS, consent transitions, cancellation and device acceptance before production rollout."
     },
     {
+      "version": "20261208025257",
+      "name": "brazen_scoped_read_performance_indexes",
+      "reason": "Check equivalent indexes and lock timing in an isolated production schema copy."
+    },
+    {
+      "version": "20261208025332",
+      "name": "brazen_atomic_notification_read_batch",
+      "reason": "Verify the single-item notification function enforces recipient and active relationship membership before enabling batches."
+    },
+    {
       "version": "20261208230511",
       "name": "batch_record_snapshot",
       "reason": "Verify authenticated snapshot parity, account isolation, oversized-response fallback and device performance before production."
@@ -907,6 +941,11 @@
       "version": "20261208230724",
       "name": "batch_task_snapshot",
       "reason": "Verify snapshot task-history parity, schedule freshness, account isolation and device performance before production."
+    },
+    {
+      "version": "20261209031018",
+      "name": "add_android_sentry",
+      "reason": "Requires reviewed bm-sentry worker and service-only access. Keep separate from the App rollout until paired-device acceptance."
     },
     {
       "version": "20261213042151",
@@ -928,11 +967,11 @@
     }
   ],
   "migration_counts": {
-    "development": 133,
+    "development": 136,
     "production": 91,
-    "development_missing_in_production": 46,
+    "development_missing_in_production": 49,
     "production_only_hotfixes": 4,
-    "active_files": 137
+    "active_files": 140
   },
   "security_definer_inventory": {
     "development": {
