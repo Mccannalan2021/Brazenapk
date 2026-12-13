@@ -48,12 +48,14 @@ async function testInterruptedSync() {
   const calls = [], api = {};
   let failure = true, account = "alice", relationship = "pair";
   const acknowledgements=[];
+  let currentMode="original",missCompareOnce=true,inboxRefreshes=0;
   const adapters = {
     ...nativeStorage(),
     "@tanstack/react-query": { onlineManager: { isOnline: () => true } },
-    "./query": {invalidateCoalesced:async predicate=>{assert.equal(predicate({queryKey:["bm","alice","pair","unread"]}),true);assert.equal(predicate({queryKey:["bm","bob","pair","unread"]}),false);}},
+    "./query": {invalidateCoalesced:async predicate=>{inboxRefreshes++;assert.equal(predicate({queryKey:["bm","alice","pair","unread"]}),true);assert.equal(predicate({queryKey:["bm","bob","pair","unread"]}),false);}},
     "./client": { supabase: {
       auth: { getUser: () => ({ data: { user: { id: account } } }) },
+      from: table=>{assert.equal(table,"bm_profiles");return {select:()=>({eq:()=>({maybeSingle:async()=>({data:{ui_mode:currentMode}})})}),update:patch=>({eq:()=>({eq:(_,expected)=>({select:async()=>{if(missCompareOnce){missCompareOnce=false;return {data:[]};}if(currentMode!==expected)return {data:[]};currentMode=patch.ui_mode;return {data:[{user_id:account}]};}})})})};},
       rpc: (name,args) => {if(name==="bm_mark_notification_read"){acknowledgements.push(args.notification_id);return {data:null};}return { data: { relationship_id: relationship } };},
     } },
     "./couple-experience": { setPrivateFavourite: async (_, id) => {
@@ -97,6 +99,24 @@ async function testInterruptedSync() {
   await assert.rejects(api.enqueueNotificationReads(...scope,["invalid"]),/Invalid/);
   await api.syncOfflineMutations(...scope);
   assert.deepEqual(acknowledgements,[notification]);
+  assert.equal((await api.readOfflineDatabase(...scope)).queue.length,0);
+  assert.equal(inboxRefreshes,1);
+  await api.enqueueNotificationReads(...scope,[notification]);
+  await api.enqueueFavourite(...scope,"second",true);
+  failure=true;
+  await assert.rejects(api.syncOfflineMutations(...scope),/Disconnected/);
+  assert.equal(inboxRefreshes,2);
+  assert.equal((await api.readOfflineDatabase(...scope)).queue.length,1);
+  failure=false;await api.syncOfflineMutations(...scope);
+  await api.enqueueDisplayMode(...scope,"original","arcade");
+  await api.syncOfflineMutations(...scope);
+  let conflict=(await api.readOfflineDatabase(...scope)).queue[0];
+  assert.equal(conflict.status,"conflict");
+  await assert.rejects(api.retryDisplayConflict(...scope,conflict.id,"arcade"),/server setting changed/);
+  await api.retryDisplayConflict(...scope,conflict.id,"original");
+  assert.equal((await api.readOfflineDatabase(...scope)).queue[0].status,"pending");
+  await api.syncOfflineMutations(...scope);
+  assert.equal(currentMode,"arcade");
   assert.equal((await api.readOfflineDatabase(...scope)).queue.length,0);
   for (const id of ["switch", "never"]) await api.enqueueFavourite(...scope, id, true);
   await assert.rejects(api.syncOfflineMutations(...scope), /scope changed/);

@@ -6,6 +6,7 @@ import {useBM,useBMScope} from "~/lib/bm/provider";
 import {readOfflineDatabase,saveCachedDatasets,clearOfflineDatabase,enqueueDisplayMode,discardOfflineMutation,syncOfflineMutations,subscribeOffline,offlineRevision,setOfflineOptions,discardRecordDraft,retryDisplayConflict} from "~/lib/bm/offline-database";
 import {Action,Card,Field,Hint,Text} from "./ui";
 import {offlineBrowsePage} from "~/lib/bm/offline-browse";
+import {TextDraftControls} from "./text-draft";
 function ScopedOfflinePanel({uid,rid}:{uid:string;rid:string}){
  const bm=useBM();
  const online=useSyncExternalStore(listener=>onlineManager.subscribe(listener),()=>onlineManager.isOnline(),()=>true);
@@ -15,6 +16,7 @@ function ScopedOfflinePanel({uid,rid}:{uid:string;rid:string}){
  const [confirmClear,setConfirmClear]=useState(false);
  const [reviewConflict,setReviewConflict]=useState<string|null>(null);
  const [reviewDraft,setReviewDraft]=useState<string|null>(null);
+ const [compose,setCompose]=useState(false);
  const [search,setSearch]=useState("");const [page,setPage]=useState(0);
  const activeSet=db?.datasets.find(set=>set.name===expanded);
  const browse=useMemo(()=>offlineBrowsePage(activeSet?.rows??[],search,page),[activeSet,search,page]);
@@ -41,6 +43,8 @@ function ScopedOfflinePanel({uid,rid}:{uid:string;rid:string}){
      {browse.pages>1&&<><Text>Page {browse.page+1} of {browse.pages}</Text><Action secondary label="Previous page" disabled={browse.page===0} onPress={()=>setPage(browse.page-1)}/><Action secondary label="Next page" disabled={browse.page+1>=browse.pages} onPress={()=>setPage(browse.page+1)}/></>}
    </>}
  </View>)}
+ <Action secondary label={compose?"Hide offline writing desk":"Open offline writing desk"} disabled={!uid||!rid} onPress={()=>setCompose(v=>!v)}/>
+ {compose&&<OfflineWritingDesk/>}
  <Text className="text-h5">Saved editing drafts · {db?.drafts?.length??0}</Text>
  <Hint>These are private text drafts, not queued server edits. Open the original item online to restore against its saved revision. Review or copy the text here if the original changed. No automatic sending.</Hint>
  {db?.drafts?.map(d=>{const key=d.kind+":"+d.recordId;return <View key={key} className="gap-2 rounded-xl bg-muted p-3">
@@ -58,3 +62,26 @@ function ScopedOfflinePanel({uid,rid}:{uid:string;rid:string}){
  </Card>;
 }
 export function OfflinePanel(){const {uid,rid}=useBMScope();return <ScopedOfflinePanel key={uid+":"+rid} uid={uid} rid={rid}/>;}
+
+function OfflineWritingDesk(){
+ const [kind,setKind]=useState<"note"|"task">("note");
+ const [title,setTitle]=useState("");
+ const [detail,setDetail]=useState("");
+ const bm=useBM();
+ const canDraftTask=bm.relationship?.role==="husband";
+ const select=(next:"note"|"task")=>{
+  if(title.trim()||detail.trim())return;
+  setKind(next);
+ };
+ return <View className="gap-2 rounded-xl border border-border p-3">
+  <Text className="text-h6">Offline writing desk</Text>
+  <Hint>Compose a new note or ordinary task idea without loading any live records. Keep the text, then restore it in the appropriate new editor when online. Nothing is sent, assigned or scheduled here.</Hint>
+  <Action secondary label="New note draft" disabled={kind==="note"||!!title.trim()||!!detail.trim()} onPress={()=>select("note")}/>
+  {canDraftTask&&<Action secondary label="New simple task draft" disabled={kind==="task"||!!title.trim()||!!detail.trim()} onPress={()=>select("task")}/>}
+  <Text>{kind==="note"?"Note":"Task"} draft</Text>
+  <Field label="Draft title" value={title} onChange={setTitle} maxLength={150}/>
+  <Field label="Draft text" value={detail} onChange={setDetail} multiline maxLength={4000}/>
+  <TextDraftControls key={kind} kind={kind} title={title} detail={detail} onRestore={draft=>{setTitle(draft.title);setDetail(draft.detail);}}/>
+  <Action secondary label="Clear this form (kept draft remains)" onPress={()=>{setTitle("");setDetail("");}}/>
+ </View>;
+}
