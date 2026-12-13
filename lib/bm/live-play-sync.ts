@@ -21,3 +21,6 @@ export function sharedRemaining(row:SharedTimerRow,received:number,now:number){
  if(row.state!=="running"||!row.deadline_at)return Math.max(0,Math.ceil(row.remaining_ms/1000));
  return Math.max(0,Math.ceil((Date.parse(row.deadline_at)-Date.parse(row.server_now)-(now-received))/1000));
 }
+
+/** Fractional elapsed time for drift correction. Never extrapolate beyond the selected step. */
+export function sharedElapsedSeconds(row:SharedTimerRow,received:number,now:number){const total=row.durations[row.step_index-1]??0;let remaining=row.remaining_ms/1000;if(row.state==="running"&&row.deadline_at)remaining=(Date.parse(row.deadline_at)-Date.parse(row.server_now)-(now-received))/1000;return Math.min(total,Math.max(0,total-remaining));}

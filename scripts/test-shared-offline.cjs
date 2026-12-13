@@ -1,0 +1,12 @@
+const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("node:vm"),ts=require("typescript");
+const source=fs.readFileSync("lib/bm/live-play-sync.ts","utf8"),exportsObj={};
+vm.runInNewContext(ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{exports:exportsObj,require:()=>({})});
+const row={durations:[10,20],step_index:1,state:"running",remaining_ms:10000,deadline_at:"2026-12-01T00:00:10.000Z",server_now:"2026-12-01T00:00:02.000Z"};
+assert.equal(exportsObj.sharedRemaining(row,1000,3500),6);
+assert.equal(exportsObj.sharedElapsedSeconds(row,1000,3500),4.5);
+assert.equal(exportsObj.sharedElapsedSeconds(row,1000,20000),10);
+assert.equal(exportsObj.sharedElapsedSeconds({...row,state:"paused",remaining_ms:3500},1000,20000),6.5);
+const vault=fs.readFileSync("lib/bm/offline-database.ts","utf8");
+assert.match(vault,/aesEncryptAsync/);assert.match(vault,/aesDecryptAsync/);assert.match(vault,/assertScope\(s,e\)/);assert.match(vault,/supabase\.auth\.getUser\(\)/);assert.match(vault,/bm_relationship_context/);assert.match(vault,/eq\("ui_mode",m\.base\)/);
+const match=fs.readFileSync("lib/bm/shared-audio-match.ts","utf8");assert.match(match,/SHA256/);assert.doesNotMatch(match,/\.upload\(/);
+console.log("Shared clock calculations and offline contract checks passed.");

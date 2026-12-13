@@ -2,7 +2,7 @@ import React,{useCallback,useEffect,useRef,useState} from "react";
 import {AppState,View} from "react-native";
 import {useNavigation} from "expo-router";
 import {supabase} from "~/lib/bm/client";
-import {sharedCommand,createSharedTimeline,sharedRemaining,type SharedAction,type SharedTimerRow,type SharedStep} from "~/lib/bm/live-play-sync";
+import {sharedCommand,createSharedTimeline,sharedRemaining,sharedElapsedSeconds,type SharedAction,type SharedTimerRow,type SharedStep} from "~/lib/bm/live-play-sync";
 import {durationLabel} from "~/lib/bm/live-play-prompts";
 import {Action,Card,Choice,Hint,Text} from "./ui";
 import {CountdownBeeps} from "./countdown-beeps";
@@ -25,30 +25,32 @@ export function SharedTimer({rid,uid,durations,beepWindows,beepVolume,sharedStep
  const [matching,setMatching]=useState(false);
  const [audio,setAudio]=useState<{id:number;uri:string|number}|null>(null);
  const [audioError,setAudioError]=useState(false);
- const [mute,setMute]=useState(false);
+ const [mute,setMute]=useState(true);
  const [beepOverrides,setBeepOverrides]=useState<Record<string,number>>({});
  const alive=useRef(true);
  const pending=useRef(false);
  const queued=useRef(false);
  const queuedCommand=useRef<SharedAction|null>(null);
  const foreground=useRef(true);
- const install=useCallback((row:SharedTimerRow|null)=>{
+ const install=useCallback((row:SharedTimerRow|null,latency=0)=>{
   if(!alive.current)return;
   const old=latest.current.row;
   if(row&&old&&row.session_id===old.session_id&&row.revision<old.revision)return;
-  const next={row,received:Date.now()};latest.current=next;setSnapshot(next);setNow(next.received);
+  const now=Date.now();const next={row,received:now-Math.min(2000,Math.max(0,latency/2))};latest.current=next;setSnapshot(next);setNow(now);
  },[]);
  const run=useCallback(async(action:SharedAction):Promise<void>=>{
   if(!rid||!uid||!alive.current)return;
+  if(!foreground.current&&["create","ready","start","skip","advance"].includes(action))return;
   if(pending.current){if(action==="read")queued.current=true;else{if(queuedCommand.current!=="stop"||action==="stop")queuedCommand.current=action;setBusy(true);}return;}
   pending.current=true;
   if(action!=="read"){setBusy(true);setError("");}
   try{
     let payload={audio:{},files:{} as Record<string,string>};
     if(action==="create"&&shareContent&&shareRecordings)payload=await prepareMatchingAudio(localMusic,localNarration);
-    if(!alive.current)return;
+    if(!alive.current||(!foreground.current&&["create","ready","start","skip","advance"].includes(action)))return;
+    const sent=Date.now();
     const row=action==="create"&&shareContent?await createSharedTimeline(rid,sharedSteps,trackId,payload.audio):await sharedCommand(rid,action,action==="read"||action==="create"?undefined:latest.current.row?.session_id,action==="create"?durations:undefined);
-    install(row);
+    install(row,Date.now()-sent);
     if(alive.current&&action==="create")setMatched(payload.files);
     if(alive.current){setConnected(true);setError("");}
   }catch(e){if(alive.current){setConnected(false);setError(e instanceof Error?e.message:"Shared timer could not be reached.");if(action==="stop"||action==="pause")setHold(true);}}
@@ -62,7 +64,7 @@ export function SharedTimer({rid,uid,durations,beepWindows,beepVolume,sharedStep
    const r=latest.current.row;if(!r||r.state==="ended")return;
    const action=r.state==="running"?"pause":"unready";
    // Send immediately, even if a read is outstanding. The database serializes commands.
-   void sharedCommand(rid,action,r.session_id).then(install).catch(()=>undefined);
+   void sharedCommand(rid,action,r.session_id).then(row=>install(row)).catch(()=>undefined);
  },[rid,install]);
  useEffect(()=>{
    alive.current=true;foreground.current=AppState.currentState==="active"&&navigation.isFocused();
@@ -88,7 +90,7 @@ export function SharedTimer({rid,uid,durations,beepWindows,beepVolume,sharedStep
  const musicHash=row?.audio_fingerprints?.music;
  const voiceHash=row?.audio_fingerprints?.narration?.[(row?.step_index??1)-1];
  const mediaReady=mute||(!musicHash||!!matched[musicHash])&&(!voiceHash||!!matched[voiceHash])&&(ambientId===null||audio?.id===ambientId);
- const elapsed=row?Math.max(0,row.durations[row.step_index-1]-remain):0;
+ const elapsed=row?sharedElapsedSeconds(row,snapshot.received,now):0;
  const playShared=fresh&&!hold&&!mute&&row?.state==="running"&&remain>0;
  async function matchFile(hash:string){setMatching(true);setError("");try{const uri=await pickMatchingAudio(hash);if(uri&&alive.current)setMatched(old=>({...old,[hash]:uri}));}catch(e){if(alive.current)setError(e instanceof Error?e.message:"Could not match the recording.");}finally{if(alive.current)setMatching(false);}}
  const localMatch=!!row&&row.host_id===uid&&row.durations.length===durations.length&&row.durations.every((v,i)=>v===durations[i]);
@@ -96,7 +98,7 @@ export function SharedTimer({rid,uid,durations,beepWindows,beepVolume,sharedStep
  const beepWindow=beepOverrides[stepKey]??sharedStep?.countdownBeep??(localMatch&&row?beepWindows[row.step_index-1]??0:0);
  return <Card><View className="gap-3 rounded-2xl p-3" style={{backgroundColor:"#170d14"}}>
    <Text className="text-h3" style={{color:"#e8bd91"}}>Two-phone shared timer</Text>
-   <Hint>Open this panel on both phones. Timer-only mode is private. Choose Share timeline to send prompt wording and original ambient track to your connected partner. Matching recordings can be coordinated by fingerprint, but files stay local. No remote device control.</Hint>
+   <Hint>Open this panel on both phones. Timer-only mode is private. Choose Share timeline to send prompt wording and original ambient track to your connected partner. Matching recordings can be coordinated by fingerprint, but files stay local. Audio is muted initially until enabled on this phone. No remote device control.</Hint>
    {!!error&&<Text accessibilityRole="alert">{error}</Text>}
    <Text style={{color:fresh?"#a5ccff":"#f2a9ce"}}>{fresh?"Connected":"Not synchronized. Reconnect before continuing."}</Text>
    {!open&&<Choice label="Sharing" choices={["Timer only","Share timeline"]} value={shareContent?"Share timeline":"Timer only"} onChange={v=>setShareContent(v==="Share timeline")}/>}
@@ -104,7 +106,7 @@ export function SharedTimer({rid,uid,durations,beepWindows,beepVolume,sharedStep
    {!open&&<Action label={shareContent?"Share timeline and create timer":"Create shared timer from timeline"} disabled={busy||!fresh||!canCreate} onPress={()=>{setHold(false);void run("create");}}/>}
    {row&&open&&<>
      {sharedStep&&<><Text style={{color:sharedStep.partner==="wife"?"#f2a9ce":sharedStep.partner==="husband"?"#a5ccff":"#d4b8ff"}}>{sharedStep.partner.toUpperCase()}</Text><Text className="text-h3">{sharedStep.text}</Text></>}
-     {ambientId!==null&&<><Hint>{audioError?"Shared audio unavailable.":audio?.id===ambientId?"Shared ambient audio ready.":"Preparing shared ambient audio…"}</Hint><Action secondary label={mute?"Enable music on this phone":"Mute music on this phone"} onPress={()=>setMute(v=>!v)}/>{audio?.id===ambientId&&<SharedAmbientPlayer key={stepKey+":"+ambientId} source={audio.uri} playing={fresh&&!hold&&!mute&&row.state==="running"&&remain>0} elapsed={Math.max(0,row.durations[row.step_index-1]-remain)} volume={musicVolume}/>}</>}
+     {ambientId!==null&&<><Hint>{audioError?"Shared audio unavailable.":audio?.id===ambientId?"Shared ambient audio ready.":"Preparing shared ambient audio…"}</Hint><Action secondary label={mute?"Enable music on this phone":"Mute music on this phone"} onPress={()=>setMute(v=>!v)}/>{audio?.id===ambientId&&<SharedAmbientPlayer key={stepKey+":"+ambientId} source={audio.uri} playing={fresh&&!hold&&!mute&&row.state==="running"&&remain>0} elapsed={elapsed} volume={musicVolume}/>}</>}
      {(musicHash||voiceHash)&&<><Action secondary label={mute?"Enable audio on this phone":"Mute audio on this phone"} onPress={()=>setMute(v=>!v)}/>
        {musicHash&&<><Hint>{matched[musicHash]?"Matching music ready.":"Choose the identical music file on this phone."}</Hint><Action secondary disabled={matching||row.state==="running"} label="Match music file" onPress={()=>void matchFile(musicHash)}/>{matched[musicHash]&&<SharedAmbientPlayer key={stepKey+musicHash} source={matched[musicHash]} playing={playShared} elapsed={elapsed} volume={musicVolume}/>}</>}
        {voiceHash&&<><Hint>{matched[voiceHash]?"Matching narration ready.":"Choose the identical narration file for this step."}</Hint><Action secondary disabled={matching||row.state==="running"} label="Match narration file" onPress={()=>void matchFile(voiceHash)}/>{matched[voiceHash]&&<SharedAmbientPlayer key={stepKey+voiceHash+"voice"} source={matched[voiceHash]} playing={playShared} elapsed={elapsed} volume={voiceVolume} loop={false}/>}</>}

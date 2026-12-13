@@ -97,6 +97,16 @@ export function enqueueDisplayMode(uid:string,rid:string,base:DisplayMode,desire
  await write(d,e);return d;
  });}
 export function enqueueFavourite(uid:string,rid:string,promptId:string,desired:boolean){const s=uid+":"+rid,e=epoch;return serial(async()=>{assertScope(s,e);if(!promptId||promptId.length>100)throw Error("Invalid prompt ID.");const d=await read(s);d.queue=d.queue.filter(m=>m.kind!=="favourite"||m.promptId!==promptId);if(d.queue.length>=20)throw Error("Offline queue is full.");d.queue.push({id:randomUUID(),kind:"favourite",promptId,desired,status:"pending",createdAt:Date.now()});await write(d,e);return d;});}
+export function setOnlineFavourite(uid:string,rid:string,promptId:string,desired:boolean):Promise<string[]>{
+ if(Platform.OS==="web")return setPrivateFavourite(rid,promptId,desired);
+ const s=uid+":"+rid,e=epoch;return serial(async()=>{
+  assertScope(s,e);const d=await read(s);assertScope(s,e);
+  const result=await setPrivateFavourite(rid,promptId,desired);assertScope(s,e);
+  const next=d.queue.filter(m=>m.kind!=="favourite"||m.promptId!==promptId);
+  if(next.length!==d.queue.length){d.queue=next;await write(d,e);}
+  return result;
+ });
+}
 export function discardOfflineMutation(uid:string,rid:string,id:string){const s=uid+":"+rid,e=epoch;return serial(async()=>{assertScope(s,e);const d=await read(s);d.queue=d.queue.filter(m=>m.id!==id);await write(d,e);return d;});}
 export function syncOfflineMutations(uid:string,rid:string,automatic=false){const s=uid+":"+rid,e=epoch;return serial(async()=>{
  assertScope(s,e);if(!onlineManager.isOnline())throw Error("Reconnect before synchronizing.");

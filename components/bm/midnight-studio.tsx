@@ -12,12 +12,12 @@ import {saveOfflineStudio,loadOfflineStudio,eraseOfflineStudio} from "~/lib/bm/l
 import {SharedTimer} from "./shared-live-timer";
 import {trackIdForName} from "./shared-ambient-player";
 import {onlineManager} from "@tanstack/react-query";
-import {enqueueFavourite,readOfflineDatabase} from "~/lib/bm/offline-database";
+import {enqueueFavourite,readOfflineDatabase,setOnlineFavourite} from "~/lib/bm/offline-database";
 import {CountdownBeeps} from "./countdown-beeps";
 import {ambientGroups,generatedMusic} from "~/lib/bm/live-play-music";
 import {prepareAmbient} from "~/lib/bm/live-play-music-cache";
 import {recordPerformance} from "~/lib/bm/performance";
-import {loadCoupleSettings,saveCoupleSettings,setPrivateFavourite} from "~/lib/bm/couple-experience";
+import {loadCoupleSettings,saveCoupleSettings} from "~/lib/bm/couple-experience";
 import {builtInPrompts,builtInSequences,validSequence,shuffled,type LiveSequence,categories,durationLabel,movePrompt,partnerColors,partnerLabels,secondsRemaining,scaleTimeline,remainingTimeline,validPrompt,type LivePrompt,type Partner} from "~/lib/bm/live-play-prompts";
 
 const gold="#e8bd91";
@@ -221,7 +221,7 @@ function ScopedStudio({rid,uid,libraryOnly,onClose}:{rid:string;uid:string;libra
     const next=!favourites.includes(id);
     try{
       if(!onlineManager.isOnline()){await enqueueFavourite(uid,rid,id,next);setFavourites(old=>next?[...new Set([...old,id])]:old.filter(v=>v!==id));setVaultNotice("Favourite queued. Synchronize in Support & Diagnostics when connected.");}
-      else setFavourites(await setPrivateFavourite(rid,id,next));
+      else setFavourites(await setOnlineFavourite(uid,rid,id,next));
     }catch(e){setError(e instanceof Error?e.message:"Favourite was not saved.");}
     finally{saving.current=false;setBusy(false);}
   }
