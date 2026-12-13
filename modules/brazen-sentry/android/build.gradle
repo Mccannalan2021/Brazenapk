@@ -1,0 +1,31 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'expo.modules.brazensentry'
+version = '1.0.0'
+
+android {
+  namespace 'expo.modules.brazensentry'
+  defaultConfig {
+    versionCode 1
+    versionName '1.0.0'
+  }
+}
+
+dependencies {
+  def notifications = findProject(':expo-notifications')
+  if (notifications != null) {
+    implementation notifications
+  } else {
+    def notificationsVersion = providers.exec {
+      workingDir(rootProject.projectDir)
+      commandLine('node', '--print', "require('expo-notifications/package.json').version")
+    }.standardOutput.asText.get().trim()
+    implementation "host.exp.exponent:expo.modules.notifications:${notificationsVersion}"
+  }
+  implementation 'androidx.core:core:1.17.0'
+  implementation 'com.google.firebase:firebase-messaging:25.0.1'
+  implementation 'com.google.android.gms:play-services-basement:18.3.0'
+}

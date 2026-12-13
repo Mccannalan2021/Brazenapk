@@ -35,12 +35,15 @@ try {
   const production = config();
   assert(production.plugins.some(plugin => typeof plugin === "function" && plugin.name === "withAndroidBuildMemory"));
   assert.equal(production.android.package, "brazen.scott");
+  assert(production.plugins.includes("./plugins/withBrazenSentry"));
+  assert.equal(production.android.runtimeVersion, "6.0.58-sentry-standard");
   assert.equal(production.android.googleServicesFile, "./google-services.json");
   assert.equal(production.extra.androidRemotePushEnabled, true);
   assert.equal(production.extra.androidRemotePushDisabled, undefined);
 
   const dev = config("devapk");
   assert.equal(dev.android.package, "brazen.scott.dev");
+  assert.equal(dev.android.runtimeVersion, "6.0.58-sentry-dev");
   assert.equal(dev.android.googleServicesFile, "./google-services.dev.json");
   assert.equal(dev.extra.androidRemotePushEnabled, true);
   assert.equal(dev.extra.androidRemotePushDisabled, undefined);
@@ -58,6 +61,7 @@ try {
   process.env.BRAZEN_LEGACY_DEV_OTA = "1";
   const legacyOta = config("devapk");
   assert.equal(legacyOta.version, "6.0.55");
+  assert.equal(legacyOta.android.runtimeVersion, undefined);
   assert.equal(legacyOta.android.package, "brazen.scott.dev");
   assert.equal(legacyOta.android.googleServicesFile, undefined);
   assert.equal(legacyOta.extra.androidRemotePushEnabled, false);
@@ -66,6 +70,20 @@ try {
   assert.throws(() => config("devapk"), /Legacy dev OTA flag/);
   delete process.env.EAS_BUILD;
   delete process.env.BRAZEN_LEGACY_DEV_OTA;
+
+  process.env.BRAZEN_PRE_SENTRY_OTA = "1";
+  const preSentryDev = config("devapk");
+  assert.equal(preSentryDev.version, "6.0.56");
+  assert.equal(preSentryDev.android.runtimeVersion, undefined);
+  assert.equal(preSentryDev.extra.androidRemotePushEnabled, true);
+  assert(!preSentryDev.plugins.includes("./plugins/withBrazenSentry"));
+  const preSentryStandard = config();
+  assert.equal(preSentryStandard.version, "6.0.55");
+  assert.equal(preSentryStandard.android.runtimeVersion, undefined);
+  process.env.EAS_BUILD = "true";
+  assert.throws(() => config("devapk"), /Pre-Sentry OTA flag/);
+  delete process.env.EAS_BUILD;
+  delete process.env.BRAZEN_PRE_SENTRY_OTA;
 
   const registered = config("devapk", validFile);
   assert.equal(registered.android.googleServicesFile, validFile);
@@ -86,5 +104,18 @@ try {
   delete process.env.BRAZEN_DEV_GOOGLE_SERVICES_FILE;
   delete process.env.BRAZEN_DEV_GOOGLE_SERVICES;
   delete process.env.BRAZEN_LEGACY_DEV_OTA;
+  delete process.env.BRAZEN_PRE_SENTRY_OTA;
   fs.rmSync(tempDir, { recursive: true, force: true });
 }
+
+const sentryScopeSource = fs.readFileSync(path.join(path.dirname(configPath),"lib/bm/sentry.ts"),"utf8");
+assert.match(sentryScopeSource,/uid \+ ":" \+ rid/);
+assert.match(sentryScopeSource,/sentryScope\(owner, relationship\)/);
+const sentryProvider = fs.readFileSync(path.join(path.dirname(configPath),"lib/bm/provider.tsx"),"utf8");
+assert.match(sentryProvider,/selectSentryAccount\(uid, context.relationship_id\)/);
+assert.match(sentryProvider,/prepareSentryAccount\(next\?\.user.id/);
+const sentryModule = fs.readFileSync(path.join(path.dirname(configPath),"modules/brazen-sentry/android/src/main/java/expo/modules/brazensentry/SentryModule.kt"),"utf8");
+assert.match(sentryModule,/store.savePairing\(owner, pairing, stopBoth\)/);
+assert.match(sentryModule,/SentryRelay.revoke\(pairing\)/);
+
+assert.match(sentryModule,/store.clearPairing\(owner, pairing\?\.optString\("secret"\)\)/);

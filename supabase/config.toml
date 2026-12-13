@@ -1,0 +1,2 @@
+[functions.bm-sentry]
+verify_jwt = false

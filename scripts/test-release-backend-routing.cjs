@@ -101,3 +101,7 @@ vmRecap.runInNewContext(tsRecap.transpileModule(read("lib/bm/release-recap.ts"),
 const example=[{date:"2026-12-07",items:["one","two"]},{date:"2026-12-06",items:["older"]},{date:"2026-12-11",items:["future"]},{date:"2026-12-07",items:["three"]}];
 assert.equal(recapExports.recentReleaseNotes(example).map(x=>x.text).join(","),"one,two,three");
 assert.equal(recapExports.recentReleaseNotes([]).length,0);
+
+// Preserve both existing development runtimes while adding the distinct Sentry runtime.
+assert.match(ota, /name: Publish Android OTA update\s+env:[\s\S]*?BRAZEN_PRE_SENTRY_OTA: "1"\s+run: eas update/);
+assert.match(ota, /name: Publish compatible OTA for existing Performance 3\.0 APKs[\s\S]*?APP_VARIANT: devapk\s+BRAZEN_PRE_SENTRY_OTA: "1"\s+run: eas update --platform android --channel devapk --environment preview/);

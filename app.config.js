@@ -35,6 +35,9 @@ const isDevApk = process.env.APP_VARIANT === "devapk";
 // Only the OTA publication job sets this flag. Legacy native binaries lack Firebase.
 const legacyDevOta = isDevApk && process.env.BRAZEN_LEGACY_DEV_OTA === "1";
 if (legacyDevOta && process.env.EAS_BUILD === "true") throw new Error("Legacy dev OTA flag is not a native build profile.");
+// Bundle-only compatibility for binaries without the Sentry native module.
+const preSentryOta = process.env.BRAZEN_PRE_SENTRY_OTA === "1";
+if (preSentryOta && process.env.EAS_BUILD === "true") throw new Error("Pre-Sentry OTA flag is not a native build profile.");
 const devAndroidPackage = "brazen.scott.dev";
 // The dev package has its own registered Firebase Android client.
 // Keep the production configuration unchanged. Optional EAS file variables override
@@ -62,6 +65,8 @@ module.exports = {
     },
     ...(googleServicesFile ? { googleServicesFile } : {}),
     package: isDevApk ? devAndroidPackage : "brazen.scott",
+    // Sentry has a distinct native runtime; preserve legacy OTA mapping.
+    ...(!legacyDevOta && !preSentryOta ? { runtimeVersion: isDevApk ? "6.0.58-sentry-dev" : "6.0.58-sentry-standard" } : {}),
     versionCode: 131,
     allowBackup: false,
     permissions: [
@@ -132,6 +137,7 @@ module.exports = {
     ["expo-build-properties", { android: { usesCleartextTraffic: false } }],
     withAndroidBuildMemory,
     "./plugins/withIntifaceLoopback",
+    ...(!legacyDevOta && !preSentryOta ? ["./plugins/withBrazenSentry"] : []),
     withMediaRouterCompatibility,
     ["react-native-google-cast", { receiverAppId: "CC1AD845" }],
     ["expo-router", {}]
