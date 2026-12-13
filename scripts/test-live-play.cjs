@@ -1,0 +1,49 @@
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const vm = require("node:vm");
+const ts = require("typescript");
+const source = fs.readFileSync("lib/bm/live-play-prompts.ts","utf8");
+const compiled = ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+const e = {};
+vm.runInNewContext(compiled,{exports:e});
+assert.equal(e.builtInPrompts.length,900);
+assert.equal(new Set(e.builtInPrompts.map(p=>p.id)).size,900);
+assert.equal(new Set(e.builtInPrompts.map(p=>p.text)).size,300);
+assert.ok(e.builtInPrompts.every(e.validPrompt));
+assert.equal(e.categories.length,10);
+const prompt=e.builtInPrompts[0];
+assert.equal(e.validPrompt({...prompt,seconds:0}),false);
+assert.equal(e.validPrompt({...prompt,seconds:1.5}),false);
+assert.equal(e.validPrompt({...prompt,partner:"invalid"}),false);
+assert.equal(e.validPrompt({...prompt,text:" "}),false);
+assert.equal(e.durationLabel(125),"2:05");
+assert.equal(e.secondsRemaining(5000,3999),2);
+assert.equal(e.secondsRemaining(5000,5001),0);
+assert.equal(e.movePrompt(["a","b","c"],1,-1).join(","),"b,a,c");
+assert.equal(e.movePrompt(["a","b"],0,-1).join(","),"a,b");
+for(const name of ["midnight","dark-romance","slow-connection","energy","relaxation"]){
+  const audio=fs.readFileSync("assets/live-play/"+name+".wav");
+  assert.equal(audio.toString("ascii",0,4),"RIFF");
+  assert.equal(audio.toString("ascii",8,12),"WAVE");
+  assert.equal(audio.readUInt32LE(24),16000);
+  assert.equal(audio.readUInt32LE(40),384000);
+  assert.equal(audio.length,384044);
+}
+console.log("Live Play prompt model and original audio assets verified.");
+
+assert.equal(e.builtInSequences.length,10);
+assert.ok(e.builtInSequences.every(e.validSequence));
+assert.equal(e.builtInSequences[0].steps.reduce((n,p)=>n+p.seconds,0),600);
+assert.equal(e.builtInSequences[3].steps.reduce((n,p)=>n+p.seconds,0),2700);
+assert.equal(e.validSequence({...e.builtInSequences[0],steps:[]}),false);
+assert.equal(e.validSequence({...e.builtInSequences[0],steps:[prompt,prompt]}),false);
+const original=["a","b","c"];const shuffled=e.shuffled(original,()=>0);
+assert.equal(original.join(","),"a,b,c");
+assert.equal(shuffled.join(","),"b,c,a");
+
+const me={};
+const musicCode=ts.transpileModule(fs.readFileSync("lib/bm/live-play-music.ts","utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+vm.runInNewContext(musicCode,{exports:me});
+assert.equal(me.generatedMusic.length,45);
+assert.equal(new Set(me.generatedMusic.map(t=>t.id)).size,45);
+(async()=>{const a=Buffer.from(await me.synthesizeAmbient(0));const b=Buffer.from(await me.synthesizeAmbient(44));assert.equal(a.length,256044);assert.equal(a.toString("ascii",0,4),"RIFF");assert.equal(a.readUInt32LE(40),256000);assert.equal(a.readInt16LE(44),0);assert.equal(a.readInt16LE(a.length-2),0);assert.notDeepEqual(a,b);await assert.rejects(me.synthesizeAmbient(45));})().catch(e=>{console.error(e);process.exitCode=1;});

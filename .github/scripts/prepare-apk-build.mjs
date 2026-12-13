@@ -1,10 +1,13 @@
-import { readFile, writeFile } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 
-const packagePath = new URL('../../package.json', import.meta.url);
-const appPackage = JSON.parse(await readFile(packagePath, 'utf8'));
+const appPackage = JSON.parse(await readFile(new URL('../../package.json', import.meta.url), 'utf8'));
+const lockfile = await readFile(new URL('../../yarn.lock', import.meta.url), 'utf8');
 
-// These packages are installed by Draftbit and are not needed in the shipped app.
-delete appPackage.dependencies?.['@draftbit/babel-plugin-inject-jsx-source'];
-delete appPackage.dependencies?.['@draftbit/iframe-element-picker'];
-
-await writeFile(packagePath, `${JSON.stringify(appPackage, null, 2)}\n`);
+// Keep this existing entry point for older workflows, but never rewrite the manifest.
+for (const section of ['dependencies', 'devDependencies', 'optionalDependencies']) {
+  if (Object.keys(appPackage[section] ?? {}).some(name => name.startsWith('@draftbit/'))) {
+    throw new Error('Draftbit dependencies must not be present in the app manifest.');
+  }
+}
+if (lockfile.includes('@draftbit/')) throw new Error('Draftbit dependency remains in yarn.lock.');
+console.log('Standalone app manifest and lockfile contain no Draftbit packages.');

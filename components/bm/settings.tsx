@@ -1,5 +1,8 @@
 import {WidgetDeck} from "./lair-widgets";
-import React, { useEffect, useState } from "react";
+import {PerformancePanel} from "./performance-panel";
+import {OfflinePanel} from "./offline-panel";
+import {DownloadPanel} from "./download-panel";
+import React, { useEffect, useRef, useState } from "react";
 import { Platform, Pressable, View } from "react-native";
 import { router, type Href } from "expo-router";
 import {
@@ -231,6 +234,9 @@ export function AccountRows() {
         </MenuGroup>
       </Section>
       <Section title="Support & diagnostics">
+        <PerformancePanel/>
+        <OfflinePanel/>
+        <DownloadPanel/>
         <MenuGroup>
           <MenuRow
             icon="Bug"
@@ -420,6 +426,9 @@ export function PreferencesScreen() {
   const { setColorScheme } = useColorScheme();
   const uid = bm.session?.user.id;
   const [pending, setPending] = useState<Partial<Record<PrefKey, boolean>>>({});
+  const pendingKeys=useRef(new Set<PrefKey>());
+  const scopeRef=useRef(uid);scopeRef.current=uid;
+  useEffect(()=>{pendingKeys.current.clear();setPending({});},[uid]);
   const [push, setPush] = useState(false);
   const [pushBusy, setPushBusy] = useState(false);
   const [error, setError] = useState("");
@@ -438,7 +447,9 @@ export function PreferencesScreen() {
   const value = (key: PrefKey) => pending[key] ?? bm.profile?.[key] ?? true;
 
   async function flip(key: PrefKey) {
-    if (!uid) return;
+    if (!uid||pendingKeys.current.has(key)) return;
+    pendingKeys.current.add(key);
+    const owner=uid;
     const next = !value(key);
     setError("");
     setPending((p) => ({ ...p, [key]: next }));
@@ -447,11 +458,11 @@ export function PreferencesScreen() {
         [key]: next,
         timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
       });
-      await bm.refresh();
+      if(scopeRef.current===owner)await bm.refresh();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Couldn’t save that. Try again.");
+      if(scopeRef.current===owner)setError(e instanceof Error ? e.message : "Couldn’t save that. Try again.");
     } finally {
-      setPending(({ [key]: _done, ...rest }) => rest);
+      if(scopeRef.current===owner){pendingKeys.current.delete(key);setPending(({ [key]: _done, ...rest }) => rest);}
     }
   }
 
@@ -543,6 +554,7 @@ export function PreferencesScreen() {
             title="Email"
             subtitle="Discreet. Never says what happened"
             value={email}
+            disabled={pending.email_notifications!==undefined}
             onChange={() => void flip("email_notifications")}
           />
           <SwitchRow
@@ -550,6 +562,7 @@ export function PreferencesScreen() {
             title="Inbox"
             subtitle="New orders and replies inside the app"
             value={value("in_app_notifications")}
+            disabled={pending.in_app_notifications!==undefined}
             onChange={() => void flip("in_app_notifications")}
           />
         </MenuGroup>
@@ -564,6 +577,7 @@ export function PreferencesScreen() {
               title={t.title}
               subtitle={t.subtitle}
               value={value(t.key)}
+              disabled={pending[t.key]!==undefined}
               onChange={() => void flip(t.key)}
             />
           ))}

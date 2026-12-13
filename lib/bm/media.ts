@@ -1,4 +1,5 @@
 import { Platform } from "react-native";
+import {File as NativeFile} from "expo-file-system";
 import * as ImagePicker from "expo-image-picker";
 import { randomUUID } from "expo-crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -67,7 +68,7 @@ export async function pickBodyMedia(): Promise<MediaAsset | null> {
   }
   const result = await ImagePicker.launchImageLibraryAsync({
     mediaTypes: ["images", "videos"],
-    quality: 0.8,
+    quality: 0.72,
     allowsMultipleSelection: false,
     videoMaxDuration: 60,
   });
@@ -88,8 +89,10 @@ export async function uploadBodyMedia(
   caption: string,
   asset: MediaAsset,
 ) {
-  const body =
-    Platform.OS === "web" && asset.file ? asset.file : await (await fetch(asset.uri)).arrayBuffer();
+  if(!EXT[asset.mime])throw Error("Unsupported media type.");
+  const local=Platform.OS!=="web"?new NativeFile(asset.uri):null;
+  if(local&&local.size>50*1024*1024)throw Error("Choose a file under 50 MB.");
+  const body = Platform.OS === "web" && asset.file ? asset.file : local?await local.arrayBuffer():await (await fetch(asset.uri)).arrayBuffer();
   const size = body instanceof ArrayBuffer ? body.byteLength : body.size;
   if (size > 50 * 1024 * 1024) throw new Error("Choose a file under 50 MB.");
   const path = [rid, subject, me, randomUUID() + "." + EXT[asset.mime]].join("/");

@@ -1,0 +1,15 @@
+const fs=require("node:fs"),path=require("node:path"),ts=require("typescript");
+const root=path.resolve(__dirname,".."),pkg=JSON.parse(fs.readFileSync(path.join(root,"package.json"),"utf8"));
+const direct={...pkg.dependencies,...pkg.devDependencies},usage=new Map(Object.keys(direct).map(n=>[n,new Set()]));
+const skip=new Set(["node_modules",".git",".expo",".yarn",".draftbit","dist","build","coverage"]);
+function moduleName(s){return s.startsWith("@")?s.split("/").slice(0,2).join("/"):s.split("/")[0];}
+function record(s,file){const n=moduleName(s);if(usage.has(n))usage.get(n).add(file);}
+function visit(dir){for(const entry of fs.readdirSync(dir,{withFileTypes:true})){if(skip.has(entry.name))continue;const full=path.join(dir,entry.name),rel=path.relative(root,full);if(entry.isDirectory()){visit(full);continue;}if(!/\.(tsx?|jsx?|mjs|cjs)$/.test(entry.name)||entry.name.endsWith(".d.ts"))continue;const text=fs.readFileSync(full,"utf8");if(text.length>2_000_000)continue;const src=ts.createSourceFile(full,text,ts.ScriptTarget.Latest,true);
+ function walk(node){if((ts.isImportDeclaration(node)||ts.isExportDeclaration(node))&&node.moduleSpecifier&&ts.isStringLiteral(node.moduleSpecifier))record(node.moduleSpecifier.text,rel);if(ts.isCallExpression(node)&&node.arguments.length&&ts.isStringLiteral(node.arguments[0])&&(node.expression.kind===ts.SyntaxKind.ImportKeyword||ts.isIdentifier(node.expression)&&node.expression.text==="require"))record(node.arguments[0].text,rel);ts.forEachChild(node,walk);}walk(src);
+}}
+visit(root);
+const lock=fs.readFileSync(path.join(root,"yarn.lock"),"utf8");
+const dependencies=Object.entries(direct).map(([name,version])=>({name,version,kind:name in (pkg.dependencies||{})?"runtime":"development",sourceReferences:usage.get(name).size,exampleFiles:[...usage.get(name)].slice(0,3),lockMention:lock.includes(name+"@"),nativeReview:/^(expo(?:-|$)|react-native(?:-|$)|munim-bluetooth)/.test(name),draftbit:name.startsWith("@draftbit/")}));
+const report={generatedAt:new Date().toISOString(),packageManager:pkg.packageManager,directCount:dependencies.length,declaredWithoutStaticImports:dependencies.filter(d=>d.sourceReferences===0).map(d=>d.name),missingLockMentions:dependencies.filter(d=>!d.lockMention).map(d=>d.name),draftbitDependencies:dependencies.filter(d=>d.draftbit).map(d=>d.name),dependencies,notes:["Static references are only review candidates. Config plugins, autolinking, CLI binaries, CSS, peer dependencies and dynamically loaded packages may be essential.","No package is removed or upgraded automatically.","For current registry advisories run yarn audit:security; this report does not claim vulnerability or transitive-license coverage."]};
+fs.mkdirSync(path.join(root,".audit"),{recursive:true});fs.writeFileSync(path.join(root,".audit","dependencies.json"),JSON.stringify(report,null,2)+"\n");
+console.log(JSON.stringify({directCount:report.directCount,declaredWithoutStaticImports:report.declaredWithoutStaticImports,missingLockMentions:report.missingLockMentions,draftbitDependencies:report.draftbitDependencies},null,2));

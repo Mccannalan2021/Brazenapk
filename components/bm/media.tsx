@@ -38,34 +38,22 @@ import {
 } from "~/lib/bm/media";
 import { useTheme } from "~/theming/ThemeProvider";
 import { MediaDutyCard } from "./media-duty";
-export function MediaPreview({ uri, type }: { uri: string; type: "photo" | "video" }) {
-  const player = useVideoPlayer(type === "video" ? uri : null);
-  return (
-    <View className="overflow-hidden rounded-2xl bg-muted">
-      {type === "video" ? (
-        <VideoView
-          player={player}
-          nativeControls
-          contentFit="contain"
-          style={styles.media}
-          accessibilityLabel="Private video"
-        />
-      ) : (
-        <Image
-          source={{ uri }}
-          contentFit="contain"
-          style={styles.media}
-          accessibilityLabel="Private photo"
-        />
-      )}
-    </View>
-  );
+function PrivateVideo({uri}:{uri:string}){
+ const player=useVideoPlayer(uri);
+ useFocusEffect(useCallback(()=>()=>{player.pause();},[player]));
+ return <VideoView player={player} nativeControls contentFit="contain" style={styles.media} accessibilityLabel="Private video"/>;
+}
+export function MediaPreview({uri,type}:{uri:string;type:"photo"|"video"}){
+ return <View className="overflow-hidden rounded-2xl bg-muted">
+ {type==="video"?<PrivateVideo key={uri} uri={uri}/>:<Image source={{uri}} contentFit="contain" cachePolicy="none" allowDownscaling style={styles.media} accessibilityLabel="Private photo"/>}
+ </View>;
 }
 function StoredMedia({ item, reload }: { item: BodyMedia; reload: () => Promise<void> }) {
   const bm = useBM(),
     a = useAction();
   const [uri, setUri] = useState("");
   const [confirm, setConfirm] = useState(false);
+  useFocusEffect(useCallback(()=>()=>setUri(""),[]));
   useEffect(() => {
     if (!uri) return;
     const timer = setTimeout(() => setUri(""), 240000);

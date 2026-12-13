@@ -4,6 +4,8 @@ import { useNavigation } from "expo-router";
 import { promptOrder } from "~/lib/bm/prompt-order";
 import { Action, Card, Eyebrow, Hint, NavigationRow, Text } from "./ui";
 
+const MidnightStudio = React.lazy(() => import("./midnight-studio").then(m=>({default:m.MidnightStudio})));
+
 const experiences = [
   { name: "Morning Spark", emoji: "☀️", detail: "Start the day together", minutes: 10, cues: ["Share one thing you are looking forward to today.", "Make your partner a cup of their favorite drink.", "Choose a little moment to reconnect later."] },
   { name: "Midday Connection", emoji: "💌", detail: "A quick moment for two", minutes: 5, cues: ["Send each other a thoughtful compliment.", "Share a favorite memory from this week.", "Ask what would make the rest of the day easier."] },
@@ -179,6 +181,7 @@ export function GuidedExperiences() {
       {!solo && chip(secondReady ? "Partner 2 ready ✓" : "Partner 2 confirms", secondReady, () => setSecondReady(v => !v), "second")}
     </View>
   );
+  if (phase === "setup" && isCustom) return <React.Suspense fallback={<Card><Hint>Opening Custom Studio…</Hint></Card>}><MidnightStudio onClose={() => { select(0); setPhase("setup"); }} /></React.Suspense>;
   if (phase === "lobby") {
     return <Card><NavigationRow icon="Heart" title="Guided experiences"
       subtitle="Choose solo or shared-device prompts." onPress={() => setPhase("setup")} /></Card>;

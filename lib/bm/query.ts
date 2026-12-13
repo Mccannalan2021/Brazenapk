@@ -1,5 +1,6 @@
 import { AppState, Platform } from "react-native";
-import { QueryClient, focusManager, type Query } from "@tanstack/react-query";
+import * as Network from "expo-network";
+import { QueryClient, focusManager, onlineManager, type Query } from "@tanstack/react-query";
 import { createRefreshQueue } from "./refresh-queue";
 import { type RecordCache, loadRecords, recordNotes } from "./records";
 import { pollDelay, serverStruggling } from "./poll";
@@ -16,13 +17,15 @@ export const queryClient = new QueryClient({
       // Retain inactive datasets in memory across short navigation loops, but
       // never persist private records to unencrypted browser/device storage.
       gcTime: 10 * 60_000,
-      refetchInterval: () => pollDelay(30_000),
+      refetchInterval: () => onlineManager.isOnline() ? pollDelay(30_000) : false,
       refetchIntervalInBackground: false,
       // App activation re-reads everything through the provider (records in full), so focus doesn't.
       refetchOnWindowFocus: false,
+      // The provider already performs scoped reconnect reconciliation.
+      refetchOnReconnect: false,
       // A struggling server isn't asked again at once; the next poll retries.
-      retry: (failures) => failures < 2 && !serverStruggling(),
-      retryDelay: (attempt) => (attempt ? 2500 : 800),
+      retry: (failures) => failures < 2 && onlineManager.isOnline() && !serverStruggling(),
+      retryDelay: (attempt) => pollDelay(attempt ? 2500 : 800) + Math.floor(Math.random()*250),
     },
   },
 });
@@ -40,6 +43,22 @@ export async function invalidateCoalesced(predicate: (q: Query) => boolean) {
   // before taking the active-query snapshot and scheduling the shared refreshes.
   void queryClient.invalidateQueries({predicate,refetchType:"none"});
   await Promise.all(queries.filter(currentQuery).map(queuedRefresh));
+}
+
+// Native connectivity pauses Query requests instead of repeatedly trying a known offline transport.
+// Unknown connectivity remains online so older native runtimes retain their existing fallback.
+if(Platform.OS!=="web"){
+  onlineManager.setEventListener(setOnline=>{
+    let alive=true,revision=0;
+    let sub:{remove:()=>void}|undefined;
+    const update=(state:Network.NetworkState)=>{if(alive)setOnline(state.isConnected!==false&&state.isInternetReachable!==false);};
+    try{
+      sub=Network.addNetworkStateListener(state=>{revision++;update(state);});
+      const initial=revision;
+      void Network.getNetworkStateAsync().then(state=>{if(revision===initial)update(state);}).catch(()=>undefined);
+    }catch{/* Optional native connectivity module on older builds. */}
+    return()=>{alive=false;sub?.remove();};
+  });
 }
 
 // Native: polling pauses while the app is in the background.

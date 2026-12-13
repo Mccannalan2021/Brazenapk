@@ -10,6 +10,8 @@ import type { SetName } from "./data";
 import { appInFront, pollDelay } from "./poll";
 import { lifeDraftStore } from "./life-draft-store";
 import { clearTextDrafts } from "./text-draft";
+import {clearLivePlayDraftScope,setLivePlayDraftScope} from "./live-play-draft";
+import {clearOfflineDatabaseScope,setOfflineDatabaseScope} from "./offline-database";
 import { watchReconnect } from "./reconnect";
 import {
   accountKey,
@@ -51,6 +53,8 @@ type Value = {
   refresh: (opts?: { full?: boolean }) => Promise<void>;
 };
 const Context = createContext<Value | null>(null);
+// Narrow identity subscription for feature screens that do not need profile, refresh or auth-token changes.
+const ScopeContext = createContext<{uid:string;rid:string}|null>(null);
 // Periodic reads return new JSON objects even when the profile and relationship are unchanged.
 // Keep their identity stable so every subscribed screen is not forced to render again.
 function retainUnchanged<T>(previous: T, next: T): T {
@@ -189,12 +193,15 @@ export function BMProvider({ children }: { children: React.ReactNode }) {
         if (ticket === generation.current && uid === userRef.current) void dissolve();
         return;
       }
+      if(ticket!==generation.current||uid!==userRef.current)return;
+      setLivePlayDraftScope(uid,"");setOfflineDatabaseScope(uid,"");
       setRelationship(null);
       setProfile((previous) => retainUnchanged(previous, person));
       setLoaded(true);
       setError("");
       return;
     }
+    setLivePlayDraftScope(uid,context.relationship_id);setOfflineDatabaseScope(uid,context.relationship_id);
     setRelationship((previous) => retainUnchanged(previous, context));
     setProfile((previous) => retainUnchanged(previous, person));
     setLoaded(true);
@@ -246,7 +253,7 @@ export function BMProvider({ children }: { children: React.ReactNode }) {
       await Promise.all([
         reload(),
         // Mounted screens re-read now; the rest are re-read when next shown.
-        uid ? queryClient.invalidateQueries({ queryKey: accountKey(uid) }) : undefined,
+        uid ? invalidateCoalesced(q=>q.queryKey[0]==="bm"&&q.queryKey[1]===uid) : undefined,
       ]);
     },
     [reload],
@@ -265,6 +272,7 @@ export function BMProvider({ children }: { children: React.ReactNode }) {
       setSession(next);
       if (changed) {
         resetPushRegistration();
+        clearLivePlayDraftScope();clearOfflineDatabaseScope();
         hadRelationship.current = false;
         setInviteCode("");
         setInviteExpiresAt("");
@@ -320,7 +328,7 @@ export function BMProvider({ children }: { children: React.ReactNode }) {
       if(!alive||userRef.current!==scopedUid||!appInFront())return;
       wantFullRecords();
       void reload();
-      void queryClient.invalidateQueries({queryKey:accountKey(scopedUid),refetchType:"active"},{cancelRefetch:false}).catch(()=>undefined);
+      void invalidateCoalesced(q=>q.queryKey[0]==="bm"&&q.queryKey[1]===scopedUid).catch(()=>undefined);
     });
     // A picker, permission prompt or brief app switch should not reload all 28 record
     // tables. Always recheck membership; only stale active queries need a short-resume refresh.
@@ -484,7 +492,15 @@ export function BMProvider({ children }: { children: React.ReactNode }) {
     }),
     [inviteCode, inviteExpiresAt, session, ready, loaded, error, relationship, profile, refresh],
   );
-  return <Context.Provider value={value}>{children}</Context.Provider>;
+  const scopeUid=session?.user.id??"";
+  const scopeRid=relationship?.relationship_id??"";
+  const scope=useMemo(()=>({uid:scopeUid,rid:scopeRid}),[scopeUid,scopeRid]);
+  return <Context.Provider value={value}><ScopeContext.Provider value={scope}>{children}</ScopeContext.Provider></Context.Provider>;
+}
+export function useBMScope(){
+  const scope=useContext(ScopeContext);
+  if(!scope)throw new Error("Private space provider is missing");
+  return scope;
 }
 export function useBM() {
   const value = useContext(Context);

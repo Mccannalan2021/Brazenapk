@@ -1,0 +1,2 @@
+-- Superseded by the applied development migration: supabase/migrations/20261213042151_live_play_private_prompt_preferences.sql
+-- Do not apply this historical proposal separately.

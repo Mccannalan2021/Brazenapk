@@ -1,5 +1,6 @@
+import {listBudget,usePerformanceMode} from "~/lib/bm/performance-mode";
 import React, { useEffect, useMemo, useState } from "react";
-import { FlatList, Platform, Pressable, RefreshControl, View } from "react-native";
+import { FlatList, Platform, Pressable, RefreshControl, ScrollView, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { randomUUID } from "expo-crypto";
@@ -47,6 +48,8 @@ import {
   useSections,
   useToyBox,
 } from "~/lib/bm/library";
+
+const MidnightStudio = React.lazy(() => import("./midnight-studio").then(m=>({default:m.MidnightStudio})));
 
 const SHOWS: Show[] = ["", "favourites", "partner_favourites", "toy_box", "custom"];
 
@@ -105,6 +108,8 @@ const fromEntry = (e: Entry): Draft => ({
  * and their own ideas. `?entry=<id>` opens one idea (from the Inbox), `?section=` a section.
  */
 export function LibraryScreen() {
+  const budget=listBudget(usePerformanceMode());
+  const [livePromptsOpen, setLivePromptsOpen] = useState(false);
   const params = useLocalSearchParams<{ entry?: string; section?: string }>();
   const who = useWho();
   useLibraryLive();
@@ -201,6 +206,7 @@ export function LibraryScreen() {
         title="The library"
         subtitle="Toys, scenes, rituals and hundreds of ideas, each with how to do it, how to keep it safe, and a softer or harder way to play."
       />
+      <Action label="Live Play Prompts" secondary onPress={() => setLivePromptsOpen(true)} />
       <View className="flex-row gap-1">
         <QuickTile
           icon="Package"
@@ -273,11 +279,13 @@ export function LibraryScreen() {
     </View>
   );
 
+  if (livePromptsOpen) return <SafeAreaView className="flex-1 bg-background"><ScrollView contentContainerClassName="px-4 pb-12"><React.Suspense fallback={<Hint>Opening Live Play Prompts…</Hint>}><MidnightStudio libraryOnly onClose={() => setLivePromptsOpen(false)} /></React.Suspense></ScrollView></SafeAreaView>;
   return (
     <SafeAreaView edges={["top", "left", "right"]} className="flex-1 bg-background">
       <Glow />
       <BackBar />
       <FlatList
+        {...budget}
         data={list.data ? cards : []}
         keyExtractor={(c) => c.id}
         ListHeaderComponent={header}

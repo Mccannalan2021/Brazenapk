@@ -36,7 +36,7 @@ export function networkDetail(url: string): string | null {
 const detailMetrics = new Set<string>(Object.values(DETAIL_ROUTES).map(x => "network-detail:"+x));
 export function recordPerformance(metric: string, elapsedMs: number) {
   // Accept only internal, fixed metric labels, never arbitrary URLs or user text.
-  if (!/^(data:[a-zA-Z]+|network:(rpc|database|edge-function|auth|storage|other)|startup:js-to-home-(data|mount)|interaction:(action|next-js-frame))$/.test(metric) && !detailMetrics.has(metric)) return;
+  if (!/^(data:[a-zA-Z]+|network:(rpc|database|edge-function|auth|storage|other)|startup:js-to-home-(data|mount)|interaction:(action|next-js-frame))$/.test(metric) && !detailMetrics.has(metric) && metric !== "live-play:ambient-prepare" && metric !== "watchdog:js-delay" && metric !== "recovery:optional-host-error") return;
   if (!Number.isFinite(elapsedMs) || elapsedMs < 0) return;
   let entry = samples.get(metric);
   if (!entry) {

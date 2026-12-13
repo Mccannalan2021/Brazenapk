@@ -1,10 +1,10 @@
 import { useCallback } from "react";
-import { type UseQueryResult, useQueries, useQueryClient } from "@tanstack/react-query";
+import { onlineManager, type UseQueryResult, useQueries, useQueryClient } from "@tanstack/react-query";
 import { assertResult, errorMessage, supabase } from "./client";
 import type { Database, Tables } from "../bm-database";
-import { useBM } from "./provider";
+import { useBMScope } from "./provider";
 import type { Note } from "./records";
-import { dataKey, invalidateCoalesced, readRecordsFor } from "./query";
+import { queryClient, dataKey, invalidateCoalesced, readRecordsFor } from "./query";
 import { usePoll } from "./poll";
 import { recordPerformance } from "./performance";
 
@@ -505,10 +505,8 @@ export type Data<K extends SetName> = Pick<Snapshot, FieldOf<K>> & DataStatus;
  * poll while the screen is in front; coming back to it re-reads whatever is older than 45 s.
  */
 export function useData<K extends SetName>(...sets: K[]): Data<K> {
-  const bm = useBM();
+  const {uid,rid}=useBMScope();
   const qc = useQueryClient();
-  const uid = bm.session?.user.id ?? "";
-  const rid = bm.relationship?.relationship_id ?? "";
   const enabled = !!uid && !!rid;
   const sig = sets.join(",");
   const poll = usePoll(30_000, () => {
@@ -589,8 +587,16 @@ export async function invalidate(uid: string | undefined, rid: string | undefine
 
 /** The same, bound to the signed-in couple. */
 export function useInvalidate() {
-  const bm = useBM();
-  const uid = bm.session?.user.id;
-  const rid = bm.relationship?.relationship_id;
+  const {uid,rid}=useBMScope();
   return useCallback((...sets: SetName[]) => invalidate(uid, rid, sets), [uid, rid]);
+}
+
+// Intent-driven preloading only; no mutation-producing task schedule or permission reads.
+let prefetchAt=0;
+const warmable:Partial<Record<string,SetName>>={"/rewards":"rewards","/history":"activity","/notes":"records","/notifications":"notifications"};
+export function prefetchScreenData(path:string,uid:string,rid:string){
+ const set=warmable[path.split("?")[0]];if(!uid||!rid||!set||!onlineManager.isOnline()||Date.now()-prefetchAt<1200)return;
+ const key=dataKey(uid,rid,set),cached=queryClient.getQueryState(key);
+ if(cached?.fetchStatus==="fetching"||cached?.dataUpdatedAt&&Date.now()-cached.dataUpdatedAt<45000)return;
+ prefetchAt=Date.now();void queryClient.prefetchQuery<Partial<Snapshot>>({queryKey:key,queryFn:async()=>await FETCH[set]({uid,rid}),staleTime:45000,retry:false});
 }

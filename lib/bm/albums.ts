@@ -1,4 +1,5 @@
 import { Platform } from "react-native";
+import {File as NativeFile} from "expo-file-system";
 import { randomUUID } from "expo-crypto";
 import { assertResult, supabase } from "./client";
 import { EXT, type MediaAsset } from "./media";
@@ -28,8 +29,9 @@ export async function addToAlbum(
   asset: MediaAsset,
   caption: string,
 ) {
-  const body =
-    Platform.OS === "web" && asset.file ? asset.file : await (await fetch(asset.uri)).arrayBuffer();
+  const local=Platform.OS!=="web"?new NativeFile(asset.uri):null;
+  if(local&&local.size>50*1024*1024)throw Error("Choose a file under 50 MB.");
+  const body=Platform.OS==="web"&&asset.file?asset.file:local?await local.arrayBuffer():await (await fetch(asset.uri)).arrayBuffer();
   const path = [rid, albumId, me, randomUUID() + "." + EXT[asset.mime]].join("/");
   assertResult(
     await supabase.storage.from(ALBUM_BUCKET).upload(path, body, { contentType: asset.mime, upsert: false }),

@@ -31,6 +31,10 @@ There is no demo data, subscription, advertising or payment.
 
 - **Leaked-password protection: accepted limitation.** Supabase's built-in leaked-password screening (Have I Been Pwned / Pwned Passwords) is available on the Pro plan and above, but this project currently uses the Free plan. This is a documented, accepted plan limitation, not a completed security control. Revisit if the Supabase organization is upgraded. Continue using the available password-strength requirements and other authentication safeguards; do not describe this feature as enabled.
 
+## Standalone dependency foundation
+
+The GitHub app manifest and Yarn lockfile no longer require Draftbit editor packages. The existing build preparation entry point checks the files without rewriting them. Expo Router, NativeWind, Supabase and TanStack Query remain in place. Native connectivity now informs default query retry and polling backoff; no offline write queue or persistent private-record cache is enabled. Draftbit-hosted web URLs and publishing ownership remain separate migration work.
+
 ## Build an Android APK on GitHub
 
 The **Android APK** workflow runs automatically when an app configuration or dependency update lands on `App`, and can also be started manually from GitHub Actions on the branch you want to build. Before the first build, add `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` under the repository's **Settings → Secrets and variables → Actions**. The workflow uploads an artifact named `brazenmalice-android-apk` and also creates a GitHub prerelease containing the debug APK. Download it from the successful workflow run's **Artifacts** section or the matching prerelease. It is a debug APK for testing, not a Play Store release.
@@ -80,3 +84,7 @@ Open Home → Brazenverse to explore six worlds, collect cosmetic companions, tr
 
 ### Widget layouts
 Use Arrange widgets on the converted dashboard/overview sections. Move, hide, choose compact/half/full-width, restore defaults and save. Preferences are per device and account; critical safety, navigation and form controls are not customizable. Further screens will need explicit widget slots.
+
+## Performance 3.0 development release candidate
+
+Consolidates the Draftbit dependency cleanup with Midnight Studio, shared timers and matched local audio, encrypted offline summaries and eligible mutations, performance tuning, original audio download manager, and dependency inventory. Development backend only; physical device tests intentionally deferred. Existing native app version/runtime mapping remains unchanged. See docs/plans/live-play-midnight-studio.md for limits and database migrations.

@@ -23,8 +23,6 @@ jobs:
     name: Build and publish Android APK
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    env:
-      DRAFTBIT_GITHUB_APK_BUILD: '1'
 
     steps:
       - name: Check out App branch
@@ -66,7 +64,7 @@ jobs:
             exit 1
           fi
 
-      - name: Prepare Draftbit dependencies
+      - name: Verify standalone dependencies
         run: |
           mkdir -p "$HOME/.yarn"
           if [[ ! -e "$HOME/.yarn/patches" ]]; then
