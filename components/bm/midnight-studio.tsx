@@ -7,6 +7,8 @@ import {VideoView,useVideoPlayer} from "expo-video";
 import Svg,{Circle} from "react-native-svg";
 import {Action,Card,Hint,Text} from "./ui";
 import {useBM} from "~/lib/bm/provider";
+import {ambientGroups,generatedMusic} from "~/lib/bm/live-play-music";
+import {prepareAmbient} from "~/lib/bm/live-play-music-cache";
 import {loadCoupleSettings,saveCoupleSettings} from "~/lib/bm/couple-experience";
 import {builtInPrompts,builtInSequences,validSequence,shuffled,type LiveSequence,categories,durationLabel,movePrompt,partnerColors,partnerLabels,secondsRemaining,validPrompt,type LivePrompt,type Partner} from "~/lib/bm/live-play-prompts";
 
@@ -84,6 +86,9 @@ function ScopedStudio({rid,uid,libraryOnly,onClose}:{rid:string;uid:string;libra
   const paused=useRef(0);
   const [music,setMusic]=useState<{uri:string|number;name:string}|null>(null);
   const [volume,setVolume]=useState(60);
+  const [musicGroup,setMusicGroup]=useState("Midnight");
+  const [preparingMusic,setPreparingMusic]=useState(false);
+  const musicRequest=useRef(0);
   const [preview,setPreview]=useState(false);
   const current=steps[index];
   const resetReady=()=>{setReady1(false);setReady2(false);};
@@ -175,7 +180,14 @@ function ScopedStudio({rid,uid,libraryOnly,onClose}:{rid:string;uid:string;libra
   },[phase,index,beginStep]);
   function add(p:LivePrompt){setSteps(old=>[...old.filter(x=>x.text.trim()||old.length>1),{...p,id:randomUUID()}].slice(0,100));resetReady();}
   const change=(id:string,p:LivePrompt)=>{setSteps(old=>old.map(x=>x.id===id?p:x));resetReady();};
+  async function chooseAmbient(track:typeof generatedMusic[number]){
+    const request=++musicRequest.current;setPreview(false);setPreparingMusic(true);setError("");resetReady();
+    try{const uri=await prepareAmbient(track.id);if(request===musicRequest.current)setMusic({uri,name:track.name});}
+    catch{if(request===musicRequest.current)setError("Could not prepare this offline ambient track.");}
+    finally{if(request===musicRequest.current)setPreparingMusic(false);}
+  }
   async function pickMusic(){
+    ++musicRequest.current;setPreparingMusic(false);
     try{const result=await DocumentPicker.getDocumentAsync({type:"audio/*",copyToCacheDirectory:true});if(!result.canceled&&result.assets[0]){setPreview(false);setMusic({uri:result.assets[0].uri,name:result.assets[0].name});resetReady();}}
     catch{setError("Could not import this audio file.");}
   }
@@ -200,12 +212,14 @@ function ScopedStudio({rid,uid,libraryOnly,onClose}:{rid:string;uid:string;libra
       <Action secondary label={showLibrary?"Hide prompt library":"Import from prompt library"} onPress={()=>setShowLibrary(v=>!v)}/>
       <Action secondary label="Open Custom Voice Studio" onPress={()=>{setPreview(false);resetReady();router.push("/voice-labs");}}/>
       <Text className="text-h5" style={{color:gold}}>Live Play Audio</Text>
-      <Row>{starterMusic.map(track=><Chip key={track.name} label={track.name} active={music?.uri===track.uri} onPress={()=>{setPreview(false);setMusic(track);resetReady();}}/>)}</Row>
+      <Row>{ambientGroups.map(group=><Chip key={group} label={group} active={musicGroup===group} onPress={()=>setMusicGroup(group)}/>)}</Row>
+      <Row>{starterMusic.filter(track=>track.name===musicGroup).map(track=><Chip key={track.name} label={track.name} active={music?.uri===track.uri} onPress={()=>{++musicRequest.current;setPreparingMusic(false);setPreview(false);setMusic(track);resetReady();}}/>)}{generatedMusic.filter(track=>track.group===musicGroup).map(track=><Chip key={track.id} label={track.name.split(" · ")[1]} active={music?.name===track.name} onPress={()=>void chooseAmbient(track)}/>)}</Row>
+      {preparingMusic&&<Hint>Preparing original offline audio…</Hint>}
       <Action secondary label="Import music from this device" onPress={()=>void pickMusic()}/>
       {music&&<><Text>{music.name}</Text><Row><Chip label={preview?"Stop preview":"Preview music"} active={preview} onPress={()=>setPreview(v=>!v)}/><Chip label="Remove music" onPress={()=>{setPreview(false);setMusic(null);resetReady();}}/></Row><Row><Chip label="−" disabled={volume===0} onPress={()=>setVolume(v=>Math.max(0,v-10))}/><Text>Music volume {volume}%</Text><Chip label="+" disabled={volume===100} onPress={()=>setVolume(v=>Math.min(100,v+10))}/></Row></>}
-      <Hint>Five original bundled ambient loops or your own imported music. Narration downloads are not yet available.</Hint>
+      <Hint>50 original ambient loops: five bundled, 45 prepared offline on selection and cached. You can also import music. Narration downloads are not yet available.</Hint>
       {readiness}
-      <Action label="Begin experience" disabled={!ready||!steps.length||!steps.every(validPrompt)} onPress={()=>{setPreview(false);resetReady();beginStep(0);setPhase("active");}}/>
+      <Action label="Begin experience" disabled={!ready||preparingMusic||!steps.length||!steps.every(validPrompt)} onPress={()=>{setPreview(false);resetReady();beginStep(0);setPhase("active");}}/>
     </>}
     {showLibrary&&!active&&phase==="setup"&&<>
       <Text className="text-h5" style={{color:gold}}>Prompt Library · {builtInPrompts.length} built-in</Text>

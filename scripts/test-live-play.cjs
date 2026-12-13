@@ -40,3 +40,10 @@ assert.equal(e.validSequence({...e.builtInSequences[0],steps:[prompt,prompt]}),f
 const original=["a","b","c"];const shuffled=e.shuffled(original,()=>0);
 assert.equal(original.join(","),"a,b,c");
 assert.equal(shuffled.join(","),"b,c,a");
+
+const me={};
+const musicCode=ts.transpileModule(fs.readFileSync("lib/bm/live-play-music.ts","utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+vm.runInNewContext(musicCode,{exports:me});
+assert.equal(me.generatedMusic.length,45);
+assert.equal(new Set(me.generatedMusic.map(t=>t.id)).size,45);
+(async()=>{const a=Buffer.from(await me.synthesizeAmbient(0));const b=Buffer.from(await me.synthesizeAmbient(44));assert.equal(a.length,256044);assert.equal(a.toString("ascii",0,4),"RIFF");assert.equal(a.readUInt32LE(40),256000);assert.equal(a.readInt16LE(44),0);assert.equal(a.readInt16LE(a.length-2),0);assert.notDeepEqual(a,b);await assert.rejects(me.synthesizeAmbient(45));})().catch(e=>{console.error(e);process.exitCode=1;});
