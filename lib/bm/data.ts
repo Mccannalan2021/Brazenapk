@@ -1,7 +1,7 @@
 import { useCallback } from "react";
 import { onlineManager, type UseQueryResult, useQueries, useQueryClient } from "@tanstack/react-query";
 import { assertResult, errorMessage, supabase } from "./client";
-import type { Database, Tables } from "../bm-database";
+import type { Tables } from "../bm-database";
 import { useBMScope } from "./provider";
 import type { Note } from "./records";
 import { queryClient, dataKey, invalidateCoalesced, readRecordsFor } from "./query";
@@ -183,23 +183,55 @@ export function snapshotOf(...parts: Partial<Snapshot>[]): Snapshot {
   return out;
 }
 
-type TableName = keyof Database["public"]["Tables"];
-/** A whole relationship collection, read in bounded pages. */
-async function allRows<N extends TableName>(table: N, rid: string, order = "id") {
+// Each collection must use a unique, immutable key. Postgres UUID order matches
+// lexical order for its canonical lowercase representation. Ledger IDs are numeric.
+const pageKeys = {
+  bm_habits: "id",
+  bm_habit_occurrences: "id",
+  bm_rewards: "id",
+  bm_reward_claims: "id",
+  bm_punishments: "id",
+  bm_punishment_completions: "punishment_id",
+  bm_points_ledger: "id",
+  bm_pet_token_ledger: "id",
+  bm_notifications: "id",
+} as const;
+
+async function allRows<N extends keyof typeof pageKeys>(
+  table: N,
+  rid: string,
+  inbox?: { uid: string; unreadOnly: boolean },
+) {
+  if (table === "bm_notifications" && !inbox?.uid) throw new Error("Sign in to load notifications.");
   const all: Tables<N>[] = [];
-  // PostgREST's default maximum is 1,000 rows. Fetching the largest safe page halves
-  // round trips for larger collections such as habit occurrences and inbox notifications.
+  const key = pageKeys[table];
   const pageSize = 1000;
-  for (let offset = 0; ; offset += pageSize) {
-    const page = assertResult(
-      await supabase
-        .from(table)
-        .select("*")
-        .filter("relationship_id", "eq", rid)
-        .order(order)
-        .range(offset, offset + pageSize - 1),
-    ) as unknown as Tables<N>[];
-    all.push(...page);
+  let cursor: string | number | undefined;
+  // A deletion before the cursor cannot shift the next page. New rows behind
+  // the cursor arrive on the next refresh, as these requests share no snapshot.
+  for (;;) {
+    const query = supabase.from(table).select("*").filter("relationship_id", "eq", rid);
+    if (inbox) {
+      query.filter("user_id", "eq", inbox.uid);
+      if (inbox.unreadOnly) query.filter("read_at", "is", null);
+    }
+    if (cursor !== undefined) query.filter(key, "gt", cursor);
+    const page = assertResult(await query.order(key).limit(pageSize)) as unknown as Tables<N>[];
+    if (!Array.isArray(page)) throw new Error("Could not load the complete list. Try again.");
+    for (const row of page) {
+      const fields = row as Record<string, unknown>;
+      if (fields.relationship_id !== rid || (inbox && (fields.user_id !== inbox.uid ||
+          (inbox.unreadOnly && fields.read_at !== null)))) {
+        throw new Error("List context changed. Refresh and try again.");
+      }
+      const id = fields[key];
+      if ((typeof id !== "string" || !id) && (typeof id !== "number" || !Number.isSafeInteger(id)))
+        throw new Error("Invalid list item identifier. Try again.");
+      if (cursor !== undefined && (typeof id !== typeof cursor || id <= cursor))
+        throw new Error("List order changed. Refresh and try again.");
+      cursor = id;
+      all.push(row);
+    }
     if (page.length < pageSize) return all;
   }
 }
@@ -369,7 +401,7 @@ const FETCH: { [K in SetName]: (w: Who) => Promise<Pick<Snapshot, FieldOf<K>>> }
   penance: async ({ rid }) => {
     const [punishments, completions] = await Promise.all([
       allRows("bm_punishments", rid),
-      allRows("bm_punishment_completions", rid, "punishment_id"),
+      allRows("bm_punishment_completions", rid),
     ]);
     return { punishments, completions };
   },
@@ -438,22 +470,13 @@ const FETCH: { [K in SetName]: (w: Who) => Promise<Pick<Snapshot, FieldOf<K>>> }
           .limit(100),
       ) ?? [],
   }),
-  notifications: async ({ rid }) => ({
-    notifications: await allRows("bm_notifications", rid),
+  notifications: async ({ uid, rid }) => ({
+    notifications: await allRows("bm_notifications", rid, { uid, unreadOnly: false }),
   }),
-  unread: async ({ uid, rid }) => ({
-    unread:
-      assertResult(
-        await supabase
-          .from("bm_notifications")
-          .select("*")
-          .eq("relationship_id", rid)
-          .eq("user_id", uid)
-          .is("read_at", null)
-          .order("created_at", { ascending: false })
-          .limit(500),
-      ) ?? [],
-  }),
+  unread: async ({ uid, rid }) => {
+    const unread = await allRows("bm_notifications", rid, { uid, unreadOnly: true });
+    return { unread: unread.sort((a, b) => b.created_at.localeCompare(a.created_at)) };
+  },
   balances: async () => ({ balances: parseBalances(assertResult(await supabase.rpc("bm_balances"))) }),
   needs: async () => ({ needs: parseNeeds(assertResult(await supabase.rpc("bm_needs_approval"))) }),
   signals: async ({ uid, rid }) => {
