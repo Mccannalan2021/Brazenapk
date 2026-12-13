@@ -28,6 +28,13 @@ internal class SentryStore(context: Context) {
     }
   }
 
+  fun savePairing(expectedOwner: String, value: JSONObject, stopBoth: Boolean): Boolean = synchronized(lock) {
+    if (owner() != expectedOwner) return@synchronized false
+    write("pairing", value.toString())
+    check(prefs.edit().putBoolean("stopBoth", stopBoth).commit())
+    true
+  }
+
   fun savePin(first: String, second: String): Boolean = synchronized(lock) {
     if (first != second || !first.matches(Regex("[0-9]{6}"))) return@synchronized false
     val salt = ByteArray(16).also(SecureRandom()::nextBytes)

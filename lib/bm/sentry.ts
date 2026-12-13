@@ -26,6 +26,7 @@ type SentryNative = {
   state(): SentryState;
   selectOwner(owner: string): Promise<void>;
   clearOwner(): Promise<void>;
+  prepareAccount(uid: string): Promise<void>;
   screenVisible(visible: boolean): void;
   setStrobe(enabled: boolean): void;
   pinScreen(setup: boolean): Promise<void>;
@@ -51,9 +52,14 @@ export const sentry =
     ? requireOptionalNativeModule<SentryNative>("BrazenSentry")
     : null;
 
-export function selectSentryAccount(owner: string | null) {
+export const sentryScope = (uid: string, rid: string) => uid + ":" + rid;
+export function prepareSentryAccount(uid: string | null) {
   if (!sentry) return;
-  const update = owner ? sentry.selectOwner(owner) : sentry.clearOwner();
+  void (uid ? sentry.prepareAccount(uid) : sentry.clearOwner()).catch(() => undefined);
+}
+export function selectSentryAccount(owner: string | null, rid = "") {
+  if (!sentry) return;
+  const update = owner ? sentry.selectOwner(sentryScope(owner, rid)) : sentry.clearOwner();
   void update.catch(() => undefined);
 }
 
@@ -80,5 +86,5 @@ export async function pairSentry(relationship: string, owner: string, stopBoth: 
   const token = (await Notifications.getExpoPushTokenAsync({ projectId })).data;
   const { data } = await supabase.auth.getSession();
   if (data.session?.user.id !== owner) throw new Error("Sign in again to connect this phone.");
-  return sentry.pair(url, key, data.session.access_token, relationship, token, stopBoth, owner);
+  return sentry.pair(url, key, data.session.access_token, relationship, token, stopBoth, sentryScope(owner, relationship));
 }

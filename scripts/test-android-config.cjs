@@ -107,3 +107,13 @@ try {
   delete process.env.BRAZEN_PRE_SENTRY_OTA;
   fs.rmSync(tempDir, { recursive: true, force: true });
 }
+
+const sentryScopeSource = fs.readFileSync(path.join(path.dirname(configPath),"lib/bm/sentry.ts"),"utf8");
+assert.match(sentryScopeSource,/uid \+ ":" \+ rid/);
+assert.match(sentryScopeSource,/sentryScope\(owner, relationship\)/);
+const sentryProvider = fs.readFileSync(path.join(path.dirname(configPath),"lib/bm/provider.tsx"),"utf8");
+assert.match(sentryProvider,/selectSentryAccount\(uid, context.relationship_id\)/);
+assert.match(sentryProvider,/prepareSentryAccount\(next\?\.user.id/);
+const sentryModule = fs.readFileSync(path.join(path.dirname(configPath),"modules/brazen-sentry/android/src/main/java/expo/modules/brazensentry/SentryModule.kt"),"utf8");
+assert.match(sentryModule,/store.savePairing\(owner, pairing, stopBoth\)/);
+assert.match(sentryModule,/SentryRelay.revoke\(pairing\)/);

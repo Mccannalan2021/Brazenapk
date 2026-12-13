@@ -48,6 +48,9 @@ class SentryModule : Module() {
 
     AsyncFunction("selectOwner") { owner: String -> switchOwner(owner) }.runOnQueue(Queues.MAIN)
     AsyncFunction("clearOwner") { switchOwner("") }.runOnQueue(Queues.MAIN)
+    AsyncFunction("prepareAccount") { uid: String ->
+      if (store().owner()?.startsWith(uid + ":") != true) switchOwner("")
+    }.runOnQueue(Queues.MAIN)
 
     Function("setStrobe") { enabled: Boolean ->
       store().prefs.edit().putBoolean("strobe", enabled).apply()
@@ -86,14 +89,16 @@ class SentryModule : Module() {
     AsyncFunction("pair") { url: String, key: String, jwt: String, relationship: String,
                             token: String, stopBoth: Boolean, owner: String ->
       val store = store()
-      check(store.owner() == owner && store.pinReady()) { "Set your Sentry PIN first." }
+      check(owner.endsWith(":" + relationship) && store.owner() == owner && store.pinReady()) { "Set your Sentry PIN first." }
       val secret = store.pairing()?.optString("secret")?.takeIf(String::isNotEmpty) ?: SentryStore.randomSecret()
       val response = SentryRelay.request(url, key, jwt, JSONObject()
         .put("action", "register").put("relationship", relationship)
         .put("deviceSecret", secret).put("token", token).put("stopBoth", stopBoth))
-      check(store.owner() == owner) { "Sentry account changed." }
-      store.write("pairing", JSONObject().put("url", url).put("key", key).put("secret", secret).toString())
-      store.prefs.edit().putBoolean("stopBoth", stopBoth).commit()
+      val pairing = JSONObject().put("url", url).put("key", key).put("secret", secret)
+      if (!store.savePairing(owner, pairing, stopBoth)) {
+        runCatching { SentryRelay.revoke(pairing) }
+        error("Sentry account or relationship changed.")
+      }
       response.optBoolean("partnerReady")
     }
 

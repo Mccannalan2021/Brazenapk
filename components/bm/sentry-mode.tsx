@@ -3,7 +3,7 @@ import React, { useCallback, useState } from "react";
 import { AppState, Platform } from "react-native";
 import { Action, Card, ErrorBox, Heading, Hint, Page, Section, Text, Toggle } from "./ui";
 import { useBM } from "~/lib/bm/provider";
-import { pairSentry, requestSentryNotifications, sentry, type SentryState } from "~/lib/bm/sentry";
+import { pairSentry, requestSentryNotifications, sentry, sentryScope, type SentryState } from "~/lib/bm/sentry";
 
 const PHASE: Record<SentryState["phase"], string> = {
   off: "Disarmed",
@@ -26,6 +26,12 @@ const TRIGGER: Record<string, string> = {
 };
 
 export function SentryScreen() {
+  const { session, relationship, loaded } = useBM();
+  const owner = session?.user.id;
+  if (!loaded || !owner) return <Page><Heading title="Sentry Mode"/><Hint>Checking your account and relationship…</Hint></Page>;
+  return <ScopedSentry key={sentryScope(owner, relationship?.relationship_id ?? "")}/>;
+}
+function ScopedSentry() {
   const { session, relationship } = useBM();
   const [state, setState] = useState<SentryState | null>(null);
   const [working, setWorking] = useState(false);
@@ -60,21 +66,22 @@ export function SentryScreen() {
           void native.checkPartner().catch(() => undefined);
         }
       };
+      let scopeReady = false;
       void native
-        .selectOwner(owner)
-        .then(check)
+        .selectOwner(sentryScope(owner, rid ?? ""))
+        .then(() => { if (live) { scopeReady = true; check(); } })
         .catch(() => undefined);
       const subscription = AppState.addEventListener("change", (next) => {
-        if (next === "active") check();
+        if (next === "active" && scopeReady) check();
       });
-      const interval = setInterval(refresh, 750);
+      const interval = setInterval(() => { if (scopeReady) refresh(); }, 750);
       return () => {
         live = false;
         native.screenVisible(false);
         subscription.remove();
         clearInterval(interval);
       };
-    }, [owner, refresh]),
+    }, [owner, rid, refresh]),
   );
 
   async function run(action: () => Promise<void>) {

@@ -5,7 +5,7 @@ import { assertResult, configured, errorMessage, supabase } from "./client";
 import type { Tables } from "../bm-database";
 import { CUSTOM_TITLE_KEYS, cleanTitle, husbandTitle, wifeTitle } from "./titles";
 import { resetPushRegistration, syncPushRegistration, unregisterThisDevice } from "./push";
-import { selectSentryAccount } from "./sentry";
+import { prepareSentryAccount, selectSentryAccount } from "./sentry";
 import { WATCHED_TABLES, markDirty } from "./records";
 import type { SetName } from "./data";
 import { appInFront, pollDelay } from "./poll";
@@ -195,6 +195,7 @@ export function BMProvider({ children }: { children: React.ReactNode }) {
         return;
       }
       if(ticket!==generation.current||uid!==userRef.current)return;
+      selectSentryAccount(uid, "");
       setLivePlayDraftScope(uid,"");setOfflineDatabaseScope(uid,"");
       setRelationship(null);
       setProfile((previous) => retainUnchanged(previous, person));
@@ -202,6 +203,7 @@ export function BMProvider({ children }: { children: React.ReactNode }) {
       setError("");
       return;
     }
+    selectSentryAccount(uid, context.relationship_id);
     setLivePlayDraftScope(uid,context.relationship_id);setOfflineDatabaseScope(uid,context.relationship_id);
     setRelationship((previous) => retainUnchanged(previous, context));
     setProfile((previous) => retainUnchanged(previous, person));
@@ -273,7 +275,7 @@ export function BMProvider({ children }: { children: React.ReactNode }) {
       setSession(next);
       if (changed) {
         resetPushRegistration();
-        selectSentryAccount(next?.user.id ?? null);
+        prepareSentryAccount(next?.user.id ?? null);
         clearLivePlayDraftScope();clearOfflineDatabaseScope();
         hadRelationship.current = false;
         setInviteCode("");
