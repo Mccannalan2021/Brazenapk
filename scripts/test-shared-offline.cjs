@@ -12,9 +12,9 @@ const match=fs.readFileSync("lib/bm/shared-audio-match.ts","utf8");assert.match(
 console.log("Shared clock calculations and offline contract checks passed.");
 
 // Exercise the real queue and persistence code with in-memory native adapters.
-async function testInterruptedSync() {
-  const files = new Map(), calls = [], api = {};
-  let header, failure = true, account = "alice", relationship = "pair";
+function nativeStorage() {
+  const files = new Map();
+  let header;
   class File {
     constructor(_, name) { this.name = name; }
     get exists() { return files.has(this.name); }
@@ -25,7 +25,7 @@ async function testInterruptedSync() {
     delete() { files.delete(this.name); }
   }
   const key = { encoded: () => "key" };
-  const adapters = {
+  return {
     "react-native": { Platform: { OS: "android" } },
     "expo-file-system": { File, Paths: {} },
     "expo-secure-store": {
@@ -41,6 +41,14 @@ async function testInterruptedSync() {
       aesEncryptAsync: bytes => ({ combined: () => bytes }),
       aesDecryptAsync: bytes => bytes,
     },
+  };
+}
+
+async function testInterruptedSync() {
+  const calls = [], api = {};
+  let failure = true, account = "alice", relationship = "pair";
+  const adapters = {
+    ...nativeStorage(),
     "@tanstack/react-query": { onlineManager: { isOnline: () => true } },
     "./client": { supabase: {
       auth: { getUser: () => ({ data: { user: { id: account } } }) },
@@ -133,3 +141,50 @@ async function testQuickReconnect() {
   console.log("Quick reconnect and timer cleanup checks passed.");
 }
 testQuickReconnect().catch(error => { console.error(error); process.exitCode = 1; });
+
+async function testStudioVault() {
+  const adapters = nativeStorage();
+  function load(name) {
+    const source = fs.readFileSync("lib/bm/"+name+".ts", "utf8");
+    const exports = adapters["./"+name] = {};
+    vm.runInNewContext(ts.transpileModule(source, {compilerOptions: {
+      module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022,
+    }}).outputText, { exports, require: id => adapters[id], TextEncoder, TextDecoder });
+    return exports;
+  }
+  const prompts = load("live-play-prompts");
+  const session = load("live-play-draft");
+  const studio = load("live-play-offline");
+  function signIn(uid) {
+    session.setLivePlayDraftScope(uid, "pair");
+    return [uid+":pair", session.openLivePlayDraft(uid, "pair").ticket];
+  }
+  const alice = signIn("alice");
+  const library = { prompts: [], sequences: [], favourites: [] };
+  const draft = {
+    steps: [prompts.builtInPrompts[0]], name: "Timeline", solo: true,
+    confirmEach: true, vibrate: false, volume: 30, voiceVolume: 50,
+    duckMusic: true, narratorDefault: "silent", performanceMode: "Eco",
+  };
+  await Promise.all([
+    studio.saveOfflineStudio(...alice, { ...library, draft }),
+    studio.saveOfflineStudio(...alice, { ...library, favourites: ["saved"] }),
+  ]);
+  const copy = await studio.loadOfflineStudio(...alice);
+  assert.equal(copy.draft.name, "Timeline");
+  assert.equal(copy.favourites[0], "saved");
+  const bob = signIn("bob");
+  assert.equal(await studio.loadOfflineStudio(...bob), null);
+  await studio.saveOfflineStudio(...bob, library);
+  assert.equal((await studio.loadOfflineStudio(...bob)).draft, null);
+  await assert.rejects(studio.saveOfflineStudio(...alice, library), /relationship changed/);
+  await assert.rejects(studio.loadOfflineStudio(...alice), /relationship changed/);
+  const again = signIn("alice");
+  await studio.saveOfflineStudio(...again, { ...library, draft });
+  await assert.rejects(studio.eraseOfflineStudio(...alice), /relationship changed/);
+  assert.equal((await studio.loadOfflineStudio(...again)).draft.name, "Timeline");
+  await studio.saveOfflineStudio(...again, { ...library, draft: null });
+  assert.equal((await studio.loadOfflineStudio(...again)).draft, null);
+  console.log("Studio draft preservation and account changes passed.");
+}
+testStudioVault().catch(error => { console.error(error); process.exitCode = 1; });
