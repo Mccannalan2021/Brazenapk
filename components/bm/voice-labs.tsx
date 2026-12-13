@@ -4,7 +4,7 @@ import { router } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { VideoView, useVideoPlayer } from "expo-video";
 import { Page, Heading, Text, Card, Section, Hint, ErrorBox, Action, Eyebrow } from "./ui";
-import { useBM } from "~/lib/bm/provider";
+import { useBMScope } from "~/lib/bm/provider";
 import { supabase } from "~/lib/bm/client";
 import { loadCoupleSettings } from "~/lib/bm/couple-experience";
 
@@ -56,7 +56,7 @@ function VoiceLevel({label,value,onChange}:{label:string;value:number;onChange:(
     </View></View>;
 }
 export function VoiceLabsScreen() {
-  const bm = useBM();
+  const {rid,uid}=useBMScope();
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [voiceType,setVoiceType]=useState("Male");
@@ -78,8 +78,6 @@ export function VoiceLabsScreen() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const rid = bm.relationship?.relationship_id ?? "";
-  const uid = bm.session?.user.id ?? "";
 
   const refreshSavedVoices = async () => {
     if (!rid || !uid) return;

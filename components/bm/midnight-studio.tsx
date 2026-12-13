@@ -6,7 +6,7 @@ import * as DocumentPicker from "expo-document-picker";
 import {VideoView,useVideoPlayer} from "expo-video";
 import Svg,{Circle} from "react-native-svg";
 import {Action,Card,Hint,Text} from "./ui";
-import {useBM} from "~/lib/bm/provider";
+import {useBMScope} from "~/lib/bm/provider";
 import {ambientGroups,generatedMusic} from "~/lib/bm/live-play-music";
 import {prepareAmbient} from "~/lib/bm/live-play-music-cache";
 import {recordPerformance} from "~/lib/bm/performance";
@@ -63,9 +63,7 @@ const NarrationPlayer=memo(function NarrationPlayer({uri,playing,volume,onSpeaki
   return <VideoView player={player} nativeControls={false} style={{width:1,height:1,opacity:0}}/>;
 });
 export function MidnightStudio({libraryOnly=false,onClose}:{libraryOnly?:boolean;onClose:()=>void}) {
-  const bm=useBM();
-  const rid=bm.relationship?.relationship_id??"";
-  const uid=bm.session?.user.id??"";
+  const {rid,uid}=useBMScope();
   return <ScopedStudio key={rid+":"+uid} rid={rid} uid={uid} libraryOnly={libraryOnly} onClose={onClose}/>;
 }
 function ScopedStudio({rid,uid,libraryOnly,onClose}:{rid:string;uid:string;libraryOnly:boolean;onClose:()=>void}) {

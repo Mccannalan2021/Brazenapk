@@ -51,6 +51,8 @@ type Value = {
   refresh: (opts?: { full?: boolean }) => Promise<void>;
 };
 const Context = createContext<Value | null>(null);
+// Narrow identity subscription for feature screens that do not need profile, refresh or auth-token changes.
+const ScopeContext = createContext<{uid:string;rid:string}|null>(null);
 // Periodic reads return new JSON objects even when the profile and relationship are unchanged.
 // Keep their identity stable so every subscribed screen is not forced to render again.
 function retainUnchanged<T>(previous: T, next: T): T {
@@ -484,7 +486,15 @@ export function BMProvider({ children }: { children: React.ReactNode }) {
     }),
     [inviteCode, inviteExpiresAt, session, ready, loaded, error, relationship, profile, refresh],
   );
-  return <Context.Provider value={value}>{children}</Context.Provider>;
+  const scopeUid=session?.user.id??"";
+  const scopeRid=relationship?.relationship_id??"";
+  const scope=useMemo(()=>({uid:scopeUid,rid:scopeRid}),[scopeUid,scopeRid]);
+  return <Context.Provider value={value}><ScopeContext.Provider value={scope}>{children}</ScopeContext.Provider></Context.Provider>;
+}
+export function useBMScope(){
+  const scope=useContext(ScopeContext);
+  if(!scope)throw new Error("Private space provider is missing");
+  return scope;
 }
 export function useBM() {
   const value = useContext(Context);
