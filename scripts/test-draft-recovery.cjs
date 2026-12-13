@@ -29,6 +29,11 @@ assert.equal(guard.matchesSavedFields({active:false},{active:true}),false);
 for(const name of ["note","habit","reward","penance"]){const source=fs.readFileSync("components/bm/editor-"+name+".tsx","utf8");assert.match(source,/\.eq\("updated_at",baseline.current!?\)/);assert.match(source,/\.eq\("relationship_id",relationship.relationship_id\)/);}
 console.log("Editor compare-and-set and retry matching contracts passed.");
 
+const familySearch=load("lib/bm/archive-search.ts");
+assert.equal(familySearch.archiveMatches(" school  plan ","School","Plan for tomorrow","Family"),true);
+assert.equal(familySearch.archiveMatches("missing","School","Plan"),false);
+assert.match(fs.readFileSync("components/bm/life-details.tsx","utf8"),/archiveMatches\(search,r.entry.title,r.entry.detail,r.entry.category\)/);
+
 assert.match(fs.readFileSync("components/bm/editor.tsx","utf8"),/if \(kind === "note" && !params.id\) return <NoteEditor key="new"\/>/);
 const noteCompose=fs.readFileSync("components/bm/editor-note.tsx","utf8");
 assert.match(noteCompose,/if\(!d.ready\|\|!onlineManager.isOnline\(\)\)throw/);

@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { randomUUID } from "expo-crypto";
+import {archiveMatches} from "~/lib/bm/archive-search";
 import { AppState } from "react-native";
 import { lifeDraftPersistent, lifeDraftStore } from "~/lib/bm/life-draft-store";
 import { useBM } from "~/lib/bm/provider";
@@ -68,6 +69,7 @@ function LifeDetailsForRelationship({ mode, partnerOnly }: { mode: Mode; partner
   const [archived, setArchived] = useState(false);
   const [count, setCount] = useState(PAGE);
   const [archiveCount, setArchiveCount] = useState(PAGE);
+  const [search,setSearch]=useState("");
   const [confirmRemove, setConfirmRemove] = useState(false);
   const action = useAction();
   const details = useQuery({
@@ -80,7 +82,7 @@ function LifeDetailsForRelationship({ mode, partnerOnly }: { mode: Mode; partner
   const theirs = stored.filter(x => x.user_id !== uid);
   const rows = [...(!partnerOnly ? mine.map(entry => ({ entry, own: true })) : []), ...(family || partnerOnly ? theirs.map(entry => ({ entry, own: false })) : [])];
   const filters = ["All", ...new Set([...categories, ...rows.map(r => r.entry.category)])];
-  const filtered = rows.filter(r => category === "All" || r.entry.category === category);
+  const filtered = rows.filter(r => (category === "All" || r.entry.category === category)&&archiveMatches(search,r.entry.title,r.entry.detail,r.entry.category));
   const active = filtered.filter(r => !r.entry.done);
   const done = filtered.filter(r => r.entry.done);
   const canEdit = !partnerOnly && !!uid && !!rid && details.isSuccess && !details.error;
@@ -190,7 +192,7 @@ function LifeDetailsForRelationship({ mode, partnerOnly }: { mode: Mode; partner
     return <Card key={(own ? "mine:" : "theirs:") + entry.id}><Text className="text-caption text-tertiary">{entry.category + (family ? own ? " · Your entry" : " · Partner’s entry" : "")}</Text><Text className="text-h5">{entry.title}</Text>{!!entry.detail && <Text className="text-body leading-6">{entry.detail}</Text>}{own && canEdit && draftReady && !queued && <Action secondary label="Edit" disabled={action.busy} onPress={() => begin(entry)} />}</Card>;
   }
   return <>
-    <MenuGroup><NavigationRow title={title} subtitle={family ? "Home, parenting, money, health, goals and more" : rows.length ? rows.length + " personal answers" : "Favourites, quirks, dreams and comfort"} icon={family ? "HeartHandshake" : "Heart"} onPress={() => { setOpen(true); setDraft(null); setCategory("All"); setCount(PAGE); setArchiveCount(PAGE); setArchived(false); action.clear(); }} /></MenuGroup>
+    <MenuGroup><NavigationRow title={title} subtitle={family ? "Home, parenting, money, health, goals and more" : rows.length ? rows.length + " personal answers" : "Favourites, quirks, dreams and comfort"} icon={family ? "HeartHandshake" : "Heart"} onPress={() => { setOpen(true); setDraft(null); setCategory("All"); setSearch(""); setCount(PAGE); setArchiveCount(PAGE); setArchived(false); action.clear(); }} /></MenuGroup>
     <Sheet open={open} onClose={() => { if (!action.busy) { setOpen(false); setDraft(null); } }} title={draft ? (family ? "Edit family plan" : "Personal answer") : title} maxHeight={0.9}>
       <ErrorBox message={action.error || (details.error ? details.error.message : "")} />
       {!!queued && <Card><Text className="text-h6">Local draft · Not synced</Text><Text>{queued.title}</Text><Hint>{lifeDraftPersistent && !storageWarning ? "Encrypted on this device. Sync to share with your partner. Drafts are scoped to your account; sign-out attempts to clear them." : "Kept in memory only. Sync before closing the app."}</Hint>{!!storageWarning && <Hint>{storageWarning}</Hint>}<Action secondary label={autoRetry ? "Cancel automatic retry" : "Sync when connection returns"} disabled={action.busy} onPress={() => {
@@ -209,10 +211,11 @@ function LifeDetailsForRelationship({ mode, partnerOnly }: { mode: Mode; partner
         <Action secondary label="Cancel" disabled={action.busy} onPress={() => { setDraft(null); action.clear(); }} />
       </> : <>
         <Hint>{family ? "Both partners can add plans, update their own entries and see each other’s contributions. Completed goals are folded away." : "Little details that make your partner know you better. Only answer what you want to share."}</Hint>
+        <Field label={family?"Search family plans":"Search answers"} value={search} onChange={v=>{setSearch(v);setCount(PAGE);setArchiveCount(PAGE);}} maxLength={100} placeholder="Search title, details or category" />
         <Choice row label="Category" choices={filters} value={category} onChange={v => { setCategory(v); setCount(PAGE); setArchiveCount(PAGE); setArchived(false); }} />
         {canEdit && canDraft && <Action label={family ? "Add a plan or category" : "Add an answer or category"} icon="Plus" onPress={() => begin()} disabled={mine.length >= LIMIT} />}
         {!family && canEdit && canDraft && category !== "All" && (PROMPTS[category] ?? []).filter(p => !mine.some(x => x.title === p)).map(p => <Action key={p} secondary label={p} onPress={() => begin(undefined,p)} disabled={mine.length >= LIMIT} />)}
-        {!active.length && <Hint>Nothing here yet.</Hint>}
+        {!active.length && <Hint>{search.trim()?"No matching active entries. Check completed plans below.":"Nothing here yet."}</Hint>}
         {active.slice(0,count).map(row)}
         {active.length > count && <Action secondary label="Show more" onPress={() => setCount(n=>n+PAGE)} />}
         <DoneFold label="Completed plans" count={done.length} open={archived} onToggle={() => { setArchived(v=>!v); setArchiveCount(PAGE); }}>
