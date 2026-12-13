@@ -5,7 +5,7 @@ Deno.serve(async(req)=>{
   if(req.method!=="POST") return Response.json({error:"Method not allowed"},{status:405,headers:cors});
   const url=Deno.env.get("SUPABASE_URL"),anon=Deno.env.get("SUPABASE_ANON_KEY"),service=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"),key=Deno.env.get("ELEVENLABS_API_KEY");
   if(!url||!anon||!service||!key) return Response.json({error:"Voice greetings are not configured."},{status:503,headers:cors});
-  const token=(req.headers.get("Authorization")??"").replace(/^Bearer\s+/i,"");
+  const token = (req.headers.get("Authorization") ?? "").match(/^Bearer\s+(\S+)$/i)?.[1] ?? "";
   if(!token) return Response.json({error:"Sign in required."},{status:401,headers:cors});
   const caller=createClient(url,anon,{global:{headers:{Authorization:`Bearer ${token}`}}}),admin=createClient(url,service);
   const {data,error}=await caller.auth.getUser(token);
@@ -13,7 +13,7 @@ Deno.serve(async(req)=>{
   const {data:member}=await admin.from("bm_members").select("relationship_id,role").eq("user_id",data.user.id).order("joined_at",{ascending:false}).limit(1).maybeSingle();
   if(!member) return Response.json({error:"Active partner connection required."},{status:403,headers:cors});
   const {data:relationship}=await admin.from("bm_relationships").select("closed_at").eq("id",member.relationship_id).maybeSingle();
-  if(relationship?.closed_at) return Response.json({error:"Partner connection is closed."},{status:403,headers:cors});
+  if(!relationship||relationship.closed_at!==null) return Response.json({error:"Partner connection is closed."},{status:403,headers:cors});
   const {data:own}=await admin.from("bm_couple_preferences").select("settings").eq("relationship_id",member.relationship_id).eq("user_id",data.user.id).maybeSingle();
   const ownSettings=own?.settings&&typeof own.settings==="object"?own.settings:{};
   if(ownSettings.voiceGreetingEnabled!==true) return Response.json({error:"Partner greetings are switched off on this device."},{status:403,headers:cors});

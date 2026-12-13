@@ -23,7 +23,7 @@ export function PerformancePanel(){
   <Text className="text-h3">Performance Command Centre</Text>
   <Hint>Device-local tuning and anonymous timing totals. No account data or query payloads in this report.</Hint>
   <Choice label="App performance mode" choices={["Eco","Adaptive","Turbo"]} value={mode} onChange={v=>{setPerformanceMode(v as AppPerformanceMode);refresh();}}/>
-  <Hint>Adjusts shared feed rendering budgets. Mode resets when the app restarts. Network and safety checks stay enabled.</Hint>
+  <Hint>Adjusts feed and assignment list rendering budgets. Adaptive uses smaller batches on devices reporting less than 4 GiB of RAM; unknown devices keep the standard budget. Mode resets when the app restarts. Network and safety checks stay enabled.</Hint>
   <Action secondary label={optionalPaused?"Re-enable optional services":"Pause optional services"} onPress={()=>setOptionalStartupPaused(!optionalPaused)}/>
   <Hint>Recovery option: pauses optional greeting and cast services only. Core notifications, alarms and account safeguards remain enabled.</Hint>
   <Action secondary label={expanded?"Hide diagnostics":"Show performance diagnostics"} onPress={()=>{refresh();setExpanded(v=>!v);}}/>

@@ -12,7 +12,7 @@ Deno.serve(async (req) => {
   const url=Deno.env.get("SUPABASE_URL"), anon=Deno.env.get("SUPABASE_ANON_KEY");
   const service=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"), key=Deno.env.get("ELEVENLABS_API_KEY");
   if(!url||!anon||!service||!key) return Response.json({error:"Voice provider is not configured."},{status:503,headers:cors});
-  const token=(req.headers.get("Authorization")??"").replace(/^Bearer\s+/i,"");
+  const token = (req.headers.get("Authorization") ?? "").match(/^Bearer\s+(\S+)$/i)?.[1] ?? "";
   if(!token) return Response.json({error:"Sign in required."},{status:401,headers:cors});
   const userClient=createClient(url,anon,{global:{headers:{Authorization:`Bearer ${token}`}}});
   const admin=createClient(url,service);

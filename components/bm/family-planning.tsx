@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { LifeDetails } from "./life-details";
+import { WidgetDeck } from "./lair-widgets";
 import { Pressable, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
@@ -125,9 +126,9 @@ export function FamilyPlanningScreen() {
   return (
     <Page>
       <Heading eyebrow="Us" title="Family planning" subtitle="Our home, our people, our future." />
-      <LifeDetails mode="family" />
-
-      <HubGrid
+      <WidgetDeck id="family-overview" title="Family overview" widgets={[
+        {id:"family-life",title:"Our family life",content:<LifeDetails mode="family" />},
+        {id:"family-navigation",title:"Family planning navigation",fixed:true,content:<HubGrid
         tab={tab}
         fam={famData}
         pregWeek={pregWeek}
@@ -141,7 +142,8 @@ export function FamilyPlanningScreen() {
           setTab(next);
           router.setParams({ tab: next, name: undefined });
         }}
-      />
+      />}
+      ]}/>
 
       {!famData ? (
         <Loading

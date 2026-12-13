@@ -5,7 +5,7 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return Response.json({error:"Method not allowed"},{status:405,headers:cors});
   const url=Deno.env.get("SUPABASE_URL"), anon=Deno.env.get("SUPABASE_ANON_KEY"), service=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"), key=Deno.env.get("ELEVENLABS_API_KEY");
   if(!url||!anon||!service||!key) return Response.json({error:"Voice Labs is not configured on the server."},{status:503,headers:cors});
-  const token=(req.headers.get("Authorization")??"").replace(/^Bearer\s+/i,"");
+  const token = (req.headers.get("Authorization") ?? "").match(/^Bearer\s+(\S+)$/i)?.[1] ?? "";
   if(!token) return Response.json({error:"Sign in required."},{status:401,headers:cors});
   const caller=createClient(url,anon,{global:{headers:{Authorization:`Bearer ${token}`}}});
   const admin=createClient(url,service);
@@ -20,7 +20,7 @@ Deno.serve(async (req) => {
     return Response.json({error:"Provide a relationship, a 20–1,000 character voice description, a 100–1,000 character preview line and a valid language code."},{status:400,headers:cors});
   const {data:member}=await admin.from("bm_members").select("user_id").eq("relationship_id",rid).eq("user_id",user.id).maybeSingle();
   const {data:relationship}=await admin.from("bm_relationships").select("closed_at").eq("id",rid).maybeSingle();
-  if(!member||relationship?.closed_at) return Response.json({error:"An active relationship is required."},{status:403,headers:cors});
+  if(!member||!relationship||relationship.closed_at!==null) return Response.json({error:"An active relationship is required."},{status:403,headers:cors});
   const response=await fetch("https://api.elevenlabs.io/v1/text-to-voice/design",{
     method:"POST",headers:{"xi-api-key":key,"Content-Type":"application/json"},
     body:JSON.stringify({voice_description:voiceDescription,preview_text:previewText,model_id:"eleven_ttv_v3"}),
