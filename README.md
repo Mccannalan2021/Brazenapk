@@ -33,11 +33,11 @@ There is no demo data, subscription, advertising or payment.
 
 ## Standalone dependency foundation
 
-The GitHub app manifest and Yarn lockfile no longer require Draftbit editor packages. The existing build preparation entry point checks the files without rewriting them. Expo Router, NativeWind, Supabase and TanStack Query remain in place. Native connectivity now informs default query retry and polling backoff; no offline write queue or persistent private-record cache is enabled. Draftbit-hosted web URLs and publishing ownership remain separate migration work.
+The GitHub app manifest and Yarn lockfile no longer require Draftbit editor packages. The existing build preparation entry point checks the files without rewriting them. Expo Router, NativeWind, Supabase and TanStack Query remain in place. Native connectivity informs query retry and polling backoff. Performance 3.0 also introduces account-scoped encrypted offline summaries, studio drafts and a queue for eligible mutations; not every feature or mutation is available offline. Draftbit-hosted web URLs and publishing ownership remain separate migration work.
 
 ## Build an Android APK on GitHub
 
-The **Android APK** workflow runs automatically when an app configuration or dependency update lands on `App`, and can also be started manually from GitHub Actions on the branch you want to build. Before the first build, add `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` under the repository's **Settings → Secrets and variables → Actions**. The workflow uploads an artifact named `brazenmalice-android-apk` and also creates a GitHub prerelease containing the debug APK. Download it from the successful workflow run's **Artifacts** section or the matching prerelease. It is a debug APK for testing, not a Play Store release.
+The **Android APK** workflow is manual only. In GitHub Actions, dispatch the workflow with `confirm_build` enabled; it checks out `App` and verifies the development backend before building. Do not start native builds without explicit approval. Before the first build, add `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` under the repository's **Settings → Secrets and variables → Actions**. The workflow uploads an artifact named `brazenmalice-android-apk` and also creates a GitHub prerelease containing the debug APK. Download it from the successful workflow run's **Artifacts** section or the matching prerelease. It is a debug APK for testing, not a Play Store release.
 
 For the separate `devapk` EAS profile, set the EAS Preview file variable `BRAZEN_DEV_GOOGLE_SERVICES_FILE` to a Firebase `google-services.json` registered for `brazen.scott.dev`. The app config validates the Android package name. Without that file the dev APK still builds, but Android remote push is disabled. The older `BRAZEN_DEV_GOOGLE_SERVICES` variable remains accepted as a validated fallback.
 
@@ -60,7 +60,7 @@ For the separate `devapk` EAS profile, set the EAS Preview file variable `BRAZEN
 ## Native runtime compatibility
 
 - The current branch upgrades to Expo SDK 57, React Native 0.86.3, Reanimated 4.5.1 and Worklets 0.10.1. Expo Doctor passes all 21 checks.
-- App version is bumped to 6.0.54 and `runtimeVersion` follows `appVersion`. This intentionally prevents older 6.0.53 native binaries from receiving incompatible Hermes/React Native OTA updates. Install the new APK before expecting the new runtime to run.
+- The dev APK uses version/runtime 6.0.56; the legacy dev OTA and standard configuration use 6.0.55. Native capabilities require a compatible installed binary. Do not send native-dependent updates to older runtimes. See `app.config.js` for the authoritative mapping.
 
 ## OTA release safety
 
@@ -88,3 +88,11 @@ Use Arrange widgets on the converted dashboard/overview sections. Move, hide, ch
 ## Performance 3.0 development release candidate
 
 Consolidates the Draftbit dependency cleanup with Midnight Studio, shared timers and matched local audio, encrypted offline summaries and eligible mutations, performance tuning, original audio download manager, and dependency inventory. Development backend only; physical device tests intentionally deferred. Existing native app version/runtime mapping remains unchanged. See docs/plans/live-play-midnight-studio.md for limits and database migrations.
+
+### Performance 3.0 release reconciliation (December 12, 2026)
+
+- EAS Android `devapk` build `4abb1150-589a-429d-94f9-42a755322dbc` finished successfully from commit `9b8383934bf5df6f80ae4eb5abc3e5cd386a6c44` (version/runtime 6.0.56). [Build record](https://expo.dev/accounts/almc00039s-team/projects/alan-man/builds/4abb1150-589a-429d-94f9-42a755322dbc).
+- At review, `App` head `5cad9719cec69101333b0d01985ce937c195f945` was five commits ahead of the APK; push quality gates and OTA workflow reported success. This does not prove installed device adoption or feature acceptance.
+- Sentry PR #52 is separate and diverged; reconcile its migration inventory with `App` before merging. Its native runtime must be reviewed independently. Do not assume Sentry is included in the Performance 3.0 binary.
+- PRs #48 and #47 require reconciliation against current performance changes. PR #46 (LogRocket) remains blocked on dependency and privacy checks. Track remaining acceptance in #35.
+- No new APK build, production deployment or physical-device verification performed in this reconciliation.
