@@ -20,3 +20,11 @@ const {sharedPending}=load("lib/bm/shared-pending.ts");
  await assert.rejects(share("x",async()=>{throw Error("failed")}));assert.equal(await share("x",async()=>7),7);
  console.log("Draft recovery and private photo request tests passed.");
 })().catch(e=>{console.error(e);process.exitCode=1});
+
+const guard=load("lib/bm/editor-conflict.ts");
+assert.equal(guard.matchesSavedFields({due_at:null,title:"a"},{due_at:null,title:"a"}),true);
+assert.equal(guard.matchesSavedFields({due_at:"2026-12-13T07:00:00+00:00"},{due_at:"2026-12-13T07:00:00Z"}),true);
+assert.equal(guard.matchesSavedFields({due_at:"bad"},{due_at:"other bad"}),false);
+assert.equal(guard.matchesSavedFields({active:false},{active:true}),false);
+for(const name of ["note","habit","reward","penance"]){const source=fs.readFileSync("components/bm/editor-"+name+".tsx","utf8");assert.match(source,/\.eq\("updated_at",baseline.current!?\)/);assert.match(source,/\.eq\("relationship_id",relationship.relationship_id\)/);}
+console.log("Editor compare-and-set and retry matching contracts passed.");
