@@ -4,7 +4,7 @@ import {onlineManager} from "@tanstack/react-query";
 import {useBM,useBMScope} from "~/lib/bm/provider";
 import {queryClient} from "~/lib/bm/query";
 import {autoSnapshotEnabled,saveCachedDatasets,syncOfflineMutations} from "~/lib/bm/offline-database";
-const eligible=new Set(["tasks","rewards","activity","records","notifications"]);
+const eligible=new Set(["tasks","rewards","penance","activity","records","notifications"]);
 export function OfflineSyncHost(){
  const {uid,rid}=useBMScope();const {refresh}=useBM();
  useEffect(()=>{
