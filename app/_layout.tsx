@@ -42,6 +42,7 @@ import {useOptionalStartupPaused} from "@/lib/bm/performance-mode";
 import {useMemoryGuardian} from "@/lib/bm/memory-guardian";
 import {OfflineSyncHost} from "@/components/bm/offline-sync-host";
 import {usePerformanceWatchdog} from "@/lib/bm/performance-watchdog";
+import {initializePerformanceMode} from "@/lib/bm/performance-mode";
 import { installDiagnostics } from "@/lib/bm/diagnostics";
 import { QuoteHost } from "@/components/bm/quote";
 import { PresenceBeacon } from "@/components/bm/presence";
@@ -75,6 +76,7 @@ function PushHost() {
 
 function RootContent() {
   usePerformanceWatchdog();
+  React.useEffect(()=>{void initializePerformanceMode();},[]);
   useMemoryGuardian();
   const optionalPaused=useOptionalStartupPaused();
   const [optionalReady,setOptionalReady]=React.useState(false);
