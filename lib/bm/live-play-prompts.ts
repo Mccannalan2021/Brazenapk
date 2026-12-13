@@ -1,5 +1,5 @@
 export type Partner = "wife" | "husband" | "both";
-export type LivePrompt = { id: string; text: string; seconds: number; partner: Partner; narrator: string; category: string };
+export type LivePrompt = { id: string; text: string; seconds: number; partner: Partner; narrator: string; category: string; countdownBeep?: 0|3|5|10 };
 export const partnerColors = { wife: { background: "#321725", border: "#b85f8d", accent: "#f2a9ce" }, husband: { background: "#14253a", border: "#518dc8", accent: "#a5ccff" }, both: { background: "#281d36", border: "#a58ac5", accent: "#d4b8ff" } };
 export const partnerLabels = { wife: "Wife", husband: "Husband", both: "Both" };
 const topics: Record<string,string[]> = {
@@ -241,7 +241,7 @@ export const builtInPrompts: LivePrompt[] = categories.flatMap((category, ci) =>
 export function validPrompt(p: unknown): p is LivePrompt {
   if (!p || typeof p !== "object") return false;
   const v = p as LivePrompt;
-  return typeof v.id === "string" && v.id.length <= 100 && typeof v.text === "string" && !!v.text.trim() && v.text.length <= 250 && Number.isInteger(v.seconds) && v.seconds >= 1 && v.seconds <= 10800 && ["wife","husband","both"].includes(v.partner) && typeof v.narrator === "string" && v.narrator.length <= 100 && typeof v.category === "string" && v.category.length <= 60;
+  return typeof v.id === "string" && v.id.length <= 100 && typeof v.text === "string" && !!v.text.trim() && v.text.length <= 250 && Number.isInteger(v.seconds) && v.seconds >= 1 && v.seconds <= 10800 && ["wife","husband","both"].includes(v.partner) && typeof v.narrator === "string" && v.narrator.length <= 100 && typeof v.category === "string" && v.category.length <= 60 && (v.countdownBeep===undefined||[0,3,5,10].includes(v.countdownBeep));
 }
 export function durationLabel(seconds: number) { return Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0"); }
 export function movePrompt<T>(items: T[], index: number, delta: number) {

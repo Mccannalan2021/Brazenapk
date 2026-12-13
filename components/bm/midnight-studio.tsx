@@ -38,6 +38,9 @@ function PromptEditor({prompt,onChange,voices}:{prompt:LivePrompt;onChange:(p:Li
     <Row>{(["wife","husband","both"] as Partner[]).map(partner=><Chip key={partner} label={partnerLabels[partner]} active={prompt.partner===partner} onPress={()=>onChange({...prompt,partner})}/>)}</Row>
     <Row><View className="flex-1 gap-1"><Text>Minutes</Text><TextInput accessibilityLabel="Minutes" keyboardType="number-pad" value={String(Math.floor(prompt.seconds/60))} onChangeText={v=>onChange({...prompt,seconds:Math.min(10800,(Number(v.replace(/[^0-9]/g,""))||0)*60+prompt.seconds%60)})} maxLength={3} style={inputStyle}/></View>
     <View className="flex-1 gap-1"><Text>Seconds</Text><TextInput accessibilityLabel="Seconds" keyboardType="number-pad" value={String(prompt.seconds%60)} onChangeText={v=>onChange({...prompt,seconds:Math.min(10800,Math.floor(prompt.seconds/60)*60+Math.min(59,Number(v.replace(/[^0-9]/g,""))||0))})} maxLength={2} style={inputStyle}/></View></Row>
+    <Text style={{color:gold}}>Countdown beeps</Text>
+    <Row>{([0,3,5,10] as const).map(n=><Chip key={n} label={n?n+" seconds":"Off"} active={(prompt.countdownBeep??0)===n} onPress={()=>onChange({...prompt,countdownBeep:n})}/>)}</Row>
+    <Hint>One short tone each second during the selected final countdown. No tones while paused.</Hint>
     <Text style={{color:gold}}>Narrator preference</Text>
     <Row>{[{voiceId:"silent",name:"Silent"},{voiceId:"female",name:"Female"},{voiceId:"male",name:"Male"},...voices].map(v=><Chip key={v.voiceId} label={v.name} active={prompt.narrator===v.voiceId} onPress={()=>onChange({...prompt,narrator:v.voiceId})}/>)}</Row>
     <Hint>Choose a narrator preference or attach your own recording below. AI voice generation is not connected to guided playback yet.</Hint>
@@ -63,6 +66,20 @@ const NarrationPlayer=memo(function NarrationPlayer({uri,playing,volume,onSpeaki
   useEffect(()=>{if(playing&&!ended.current)player.play();else player.pause();return()=>{player.pause();};},[player,playing]);
   return <VideoView player={player} nativeControls={false} style={{width:1,height:1,opacity:0}}/>;
 });
+function CountdownBeeps({remaining,window,active,version,volume}:{remaining:number;window:number;active:boolean;version:number;volume:number}){
+ const player=useVideoPlayer(require("../../assets/live-play/countdown.wav"),p=>{p.loop=false;p.audioMixingMode="mixWithOthers";});
+ const last=useRef("");
+ useEffect(()=>{player.volume=volume/100;},[player,volume]);
+ useEffect(()=>{
+   if(!active){player.pause();return;}
+   if(remaining<1||remaining>window)return;
+   const key=version+":"+remaining;
+   if(last.current===key)return;
+   last.current=key;player.currentTime=0;player.play();
+ },[remaining,window,active,version,player]);
+ useEffect(()=>()=>{player.pause();},[player]);
+ return <VideoView player={player} nativeControls={false} style={{width:1,height:1,opacity:0}}/>;
+}
 export function MidnightStudio({libraryOnly=false,onClose}:{libraryOnly?:boolean;onClose:()=>void}) {
   const {rid,uid}=useBMScope();
   return <ScopedStudio key={rid+":"+uid} rid={rid} uid={uid} libraryOnly={libraryOnly} onClose={onClose}/>;
@@ -115,6 +132,7 @@ function ScopedStudio({rid,uid,libraryOnly,onClose}:{rid:string;uid:string;libra
   const [music,setMusic]=useState<{uri:string|number;name:string}|null>(null);
   const [volume,setVolume]=useState(initial?.volume??60);
   const [voiceVolume,setVoiceVolume]=useState(initial?.voiceVolume??90);
+  const [beepVolume,setBeepVolume]=useState(60);
   const [duckMusic,setDuckMusic]=useState(initial?.duckMusic??true);
   const [speaking,setSpeaking]=useState(false);
   const [clipVersion,setClipVersion]=useState(0);
@@ -259,6 +277,7 @@ function ScopedStudio({rid,uid,libraryOnly,onClose}:{rid:string;uid:string;libra
     {!active&&<Action secondary label="Back" onPress={close}/>}
     {error?<Text accessibilityRole="alert" style={{color:"#f2a9ce"}}>{error}</Text>:null}
     {music&&<LocalMusic key={String(music.uri)} uri={music.uri} playing={phase==="active"||preview} volume={duckMusic&&speaking?Math.round(volume*.25):volume}/>}
+    {active&&current&&!!current.countdownBeep&&<CountdownBeeps remaining={remaining} window={current.countdownBeep} active={phase==="active"} version={clipVersion} volume={beepVolume}/>}
     {selectedClip&&<NarrationPlayer key={String(clipId)+":"+clipVersion} uri={selectedClip.uri} playing={phase==="active"||!!previewClip} volume={voiceVolume} onSpeaking={setSpeaking} onError={setError}/>} 
     {!libraryOnly&&phase==="setup"&&<>
       <Text style={{color:gold}}>{steps.length} prompts · {durationLabel(total)}</Text>
@@ -296,6 +315,7 @@ function ScopedStudio({rid,uid,libraryOnly,onClose}:{rid:string;uid:string;libra
       {music&&<><Text>{music.name}</Text><Row><Chip label={preview?"Stop preview":"Preview music"} active={preview} onPress={()=>setPreview(v=>!v)}/><Chip label="Remove music" onPress={()=>{setPreview(false);setMusic(null);resetReady();}}/></Row><Row><Chip label="−" disabled={volume===0} onPress={()=>setVolume(v=>Math.max(0,v-10))}/><Text>Music volume {volume}%</Text><Chip label="+" disabled={volume===100} onPress={()=>setVolume(v=>Math.min(100,v+10))}/></Row></>}
       <Hint>50 original ambient loops: five bundled, 45 prepared offline on selection and cached. You can also import music. Narration downloads are not yet available.</Hint>
       <Row><Chip label="−" disabled={voiceVolume===0} onPress={()=>setVoiceVolume(v=>Math.max(0,v-10))}/><Text>Narrator volume {voiceVolume}%</Text><Chip label="+" disabled={voiceVolume===100} onPress={()=>setVoiceVolume(v=>Math.min(100,v+10))}/><Chip label="Lower music during voice" active={duckMusic} onPress={()=>setDuckMusic(v=>!v)}/></Row>
+      <Row><Chip label="−" disabled={beepVolume===0} onPress={()=>setBeepVolume(v=>Math.max(0,v-10))}/><Text>Countdown beep volume {beepVolume}%</Text><Chip label="+" disabled={beepVolume===100} onPress={()=>setBeepVolume(v=>Math.min(100,v+10))}/></Row>
       <Action secondary label={showReview?"Hide session review":"Review full session"} onPress={()=>setShowReview(v=>!v)}/>
       {showReview&&<View className="gap-2 rounded-xl border p-3" style={{borderColor:"#654054"}}><Text style={{color:gold}}>Session review · {durationLabel(total)}</Text>{steps.map((p,i)=><Text key={p.id}>{i+1}. {partnerLabels[p.partner]} · {durationLabel(p.seconds)} · {p.text||"Empty prompt"}</Text>)}<Hint>All activities are optional. Either participant may pause or end the session.</Hint></View>}
       {readiness}
