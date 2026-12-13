@@ -138,8 +138,15 @@ export async function reviewDemand(args: {
   occurrenceId: string;
   approve: boolean;
   feedback?: string;
+  remove?: boolean;
   penance?: { title: string; instructions?: string; tier: string };
 }) {
+  if (args.remove) {
+    if (!args.approve) throw new Error("Removal requires approval.");
+    const r = await supabase.rpc("bm_remove_unfinished_occurrence", { occurrence_id: args.occurrenceId, feedback: args.feedback?.trim() || undefined });
+    if (r.error) throw rpcError(r.error);
+    return r.data;
+  }
   const r = await supabase.rpc("bm_demand_review", {
     occurrence_id: args.occurrenceId,
     approve: args.approve,

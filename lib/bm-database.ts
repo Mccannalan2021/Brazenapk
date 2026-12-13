@@ -5035,6 +5035,10 @@ export type Database = {
           isSetofReturn: false;
         };
       };
+      bm_remove_unfinished_occurrence: {
+        Args: { occurrence_id: string; feedback?: string };
+        Returns: undefined;
+      };
       bm_demand_review: {
         Args: {
           approve: boolean;
