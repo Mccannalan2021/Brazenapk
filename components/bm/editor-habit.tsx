@@ -1,6 +1,7 @@
 import React, { useRef, useState } from "react";
 import { randomUUID } from "expo-crypto";
 import { useData } from "~/lib/bm/data";
+import {matchesSavedFields} from "~/lib/bm/editor-conflict";
 import { Choice, Field, Hint, Text, Toggle } from "./ui";
 import { View } from "react-native";
 import { TextDraftControls } from "./text-draft";
@@ -36,6 +37,7 @@ export function HabitEditor() {
   // Already read by the /editor dispatcher before this form mounts.
   const d = useData("tasks");
   const item = d.habits.find((x) => x.id === id);
+  const baseline=useRef(item?.updated_at??null);
   const task = item ? !item.penance_title : prefill.task === true;
   const newId=useRef(randomUUID());
   const schedule = useSchedule(item?.due_at, item?.reminder_minutes);
@@ -98,19 +100,23 @@ export function HabitEditor() {
     };
     if (!task && !penanceTitle.trim())
       throw new Error("Every demand needs its penance — name what she serves if she doesn’t.");
+    if(editId&&!baseline.current)throw new Error("Reopen this task before saving.");
     const result=editId
-      ? await supabase.from("bm_habits").update(value).eq("id",editId).select().single()
+      ? await supabase.from("bm_habits").update(value).eq("id",editId).eq("relationship_id",relationship.relationship_id).eq("updated_at",baseline.current!).select().maybeSingle()
       : await supabase.from("bm_habits").insert({id:newId.current,relationship_id:relationship.relationship_id,created_by:uid,...value}).select().single();
     let row;
     if(!editId&&result.error?.code==="23505"){
       const existing=assertResult(await supabase.from("bm_habits").select("*").eq("id",newId.current).eq("relationship_id",relationship.relationship_id).eq("created_by",uid).maybeSingle());
-      if(!existing||Object.entries(value).some(([key,expected])=>{
-        const actual=(existing as Record<string,unknown>)[key];
-        return key==="due_at"?Date.parse(String(actual))!==Date.parse(String(expected)):actual!==expected;
-      }))throw new Error("This task may already have saved with different details. Reopen it before retrying.");
+      if(!existing||!matchesSavedFields(existing,value))throw new Error("This task may already have saved with different details. Reopen it before retrying.");
       row=existing;
     }else row=assertResult(result);
-    const savedId = row?.id ?? "";
+    if(!row&&editId){
+      const current=assertResult(await supabase.from("bm_habits").select("*").eq("id",editId).eq("relationship_id",relationship.relationship_id).maybeSingle());
+      if(current&&matchesSavedFields(current,value))row=current;
+    }
+    if(!row)throw new Error("This task changed elsewhere. Your draft is still here; reopen the latest version before saving.");
+    baseline.current=row.updated_at;
+    const savedId = row.id;
     if(!id && task) await clearTextDraft("task",uid,relationship.relationship_id).catch(()=>undefined);
     await finish(savedId, () =>
       saveHouseExtras(

@@ -13,6 +13,7 @@ export function NoteEditor() {
   // Already read by the /editor dispatcher before this form mounts.
   const d = useData("records");
   const item = d.loveNotes.find((x) => x.id === id);
+  const baseline=useRef(item?.updated_at??null);
   const [title, setTitle] = useState(item?.title || "");
   const [description, setDescription] = useState(item?.body || "");
   const allowed = !item || item.author_id === uid;
@@ -21,7 +22,15 @@ export function NoteEditor() {
     const { relationship, uid: author, editId, clean } = begin(allowed, !!item, title);
     if (!description.trim()) throw new Error("A blank love note? Write something.");
     const value = { title: clean, body: description.trim() };
-    if(editId) assertResult(await supabase.from("bm_notes").update(value).eq("id",editId).select().single());
+    if(editId){
+      if(!baseline.current)throw new Error("Reopen this note before saving.");
+      const row=assertResult(await supabase.from("bm_notes").update(value).eq("id",editId).eq("relationship_id",relationship.relationship_id).eq("author_id",author).eq("updated_at",baseline.current).select().maybeSingle());
+      if(!row){
+        const current=assertResult(await supabase.from("bm_notes").select("title,body,updated_at").eq("id",editId).eq("relationship_id",relationship.relationship_id).eq("author_id",author).maybeSingle());
+        if(!current||current.title!==value.title||current.body!==value.body)throw new Error("This note changed elsewhere. Your draft is still here; copy it before reopening the latest version.");
+        baseline.current=current.updated_at;
+      }else baseline.current=row.updated_at;
+    }
     else {
       const intended={...value,id:newId.current,relationship_id:relationship.relationship_id,author_id:author};
       const result=await supabase.from("bm_notes").insert(intended).select().single();
