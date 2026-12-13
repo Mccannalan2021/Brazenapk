@@ -8,6 +8,7 @@ import Svg,{Circle} from "react-native-svg";
 import {Action,Card,Hint,Text} from "./ui";
 import {useBMScope} from "~/lib/bm/provider";
 import {openLivePlayDraft,writeLivePlayDraft} from "~/lib/bm/live-play-draft";
+import {saveOfflineStudio,loadOfflineStudio,eraseOfflineStudio} from "~/lib/bm/live-play-offline";
 import {ambientGroups,generatedMusic} from "~/lib/bm/live-play-music";
 import {prepareAmbient} from "~/lib/bm/live-play-music-cache";
 import {recordPerformance} from "~/lib/bm/performance";
@@ -89,6 +90,9 @@ function ScopedStudio({rid,uid,libraryOnly,onClose}:{rid:string;uid:string;libra
   const [restore]=useState(()=>libraryOnly?{ticket:-1,draft:null}:openLivePlayDraft(uid,rid));
   const initial=restore.draft;
   const [restored,setRestored]=useState(!!initial);
+  const [vaultBusy,setVaultBusy]=useState(false);
+  const [vaultNotice,setVaultNotice]=useState("");
+  const vaultLock=useRef(false);
   const [saved,setSaved]=useState<LivePrompt[]>([]);
   const [sequences,setSequences]=useState<LiveSequence[]>([]);
   const [sequenceName,setSequenceName]=useState(initial?.name??"");
@@ -167,6 +171,26 @@ function ScopedStudio({rid,uid,libraryOnly,onClose}:{rid:string;uid:string;libra
     refresh();const off=navigation.addListener("focus",refresh);
     return()=>{alive=false;off();};
   },[rid,uid,navigation,libraryRefresh]);
+  async function offlineAction(action:"save"|"load"|"erase"){
+    if(!rid||!uid||vaultLock.current)return;
+    vaultLock.current=true;setVaultBusy(true);setError("");setVaultNotice("");
+    const scope=uid+":"+rid;
+    try{
+      if(action==="save"){
+        if(!loaded)throw new Error("Load the private library before saving an offline copy.");
+        const draft=steps.some(p=>p.text.trim())?{steps,name:sequenceName,solo,confirmEach,vibrate,volume,voiceVolume,duckMusic,narratorDefault,performanceMode}:null;
+        await saveOfflineStudio(scope,{draft:libraryOnly?null:draft,prompts:saved,sequences,favourites});
+        setVaultNotice("Encrypted offline copy saved on this device.");
+      }else if(action==="load"){
+        const copy=await loadOfflineStudio(scope);if(!copy)throw new Error("No encrypted copy for this account and relationship.");
+        if(!loaded){setSaved(copy.prompts);setSequences(copy.sequences);setFavourites(copy.favourites);}
+        const d=copy.draft;
+        if(d&&!libraryOnly){setSteps(d.steps);setSequenceName(d.name);setSolo(d.solo);setConfirmEach(d.confirmEach);setVibrate(d.vibrate);setVolume(d.volume);setVoiceVolume(d.voiceVolume);setDuckMusic(d.duckMusic);setNarratorDefault(d.narratorDefault);setPerformanceMode(d.performanceMode);setClips({});setPreviewClip(null);setPreview(false);setRemoved(null);setExpanded(null);setShowReview(false);resetReady();}
+        setVaultNotice(loaded?"Encrypted draft restored. Current online library retained.":"Encrypted offline library restored for browsing and importing. Reconnect to save library edits.");
+      }else{await eraseOfflineStudio(scope);setVaultNotice("Encrypted offline copy cleared.");}
+    }catch(e){setError(e instanceof Error?e.message:"Encrypted storage operation failed.");}
+    finally{vaultLock.current=false;setVaultBusy(false);}
+  }
   async function persist(prompt:LivePrompt) {
     if(!validPrompt(prompt)||!loaded||!rid||!uid||saving.current)return;
     saving.current=true;++libraryRevision.current;
@@ -275,6 +299,12 @@ function ScopedStudio({rid,uid,libraryOnly,onClose}:{rid:string;uid:string;libra
   return <Card><View className="gap-4 rounded-3xl p-4" style={{backgroundColor:"#170d14"}}>
     <Text className="text-h3" style={{color:gold}}>{libraryOnly?"Live Play Prompts":"Custom Guided Play"}</Text>
     {!active&&<Action secondary label="Back" onPress={close}/>}
+    {!active&&phase==="setup"&&<View className="gap-2 rounded-xl border p-3" style={{borderColor:"#654054"}}>
+      <Text style={{color:gold}}>Encrypted offline copy</Text>
+      <Row><Chip label="Save on device" disabled={!loaded||!rid||!uid||vaultBusy||busy||refreshingLibrary} onPress={()=>void offlineAction("save")}/><Chip label="Restore copy" disabled={!rid||!uid||vaultBusy||busy||refreshingLibrary} onPress={()=>void offlineAction("load")}/><Chip label="Clear offline copy" disabled={!rid||!uid||vaultBusy} onPress={()=>void offlineAction("erase")}/></Row>
+      <Hint>Native devices only. An encrypted snapshot of prompts, sequences, favourites and the editor draft. No recordings, active timers or readiness are stored. Library edits require connection.</Hint>
+      {!!vaultNotice&&<Text style={{color:"#d4b8ff"}}>{vaultNotice}</Text>}
+    </View>}
     {error?<Text accessibilityRole="alert" style={{color:"#f2a9ce"}}>{error}</Text>:null}
     {music&&<LocalMusic key={String(music.uri)} uri={music.uri} playing={phase==="active"||preview} volume={duckMusic&&speaking?Math.round(volume*.25):volume}/>}
     {active&&current&&!!current.countdownBeep&&<CountdownBeeps remaining={remaining} window={current.countdownBeep} active={phase==="active"} version={clipVersion} volume={beepVolume}/>}
@@ -319,7 +349,7 @@ function ScopedStudio({rid,uid,libraryOnly,onClose}:{rid:string;uid:string;libra
       <Action secondary label={showReview?"Hide session review":"Review full session"} onPress={()=>setShowReview(v=>!v)}/>
       {showReview&&<View className="gap-2 rounded-xl border p-3" style={{borderColor:"#654054"}}><Text style={{color:gold}}>Session review · {durationLabel(total)}</Text>{steps.map((p,i)=><Text key={p.id}>{i+1}. {partnerLabels[p.partner]} · {durationLabel(p.seconds)} · {p.text||"Empty prompt"}</Text>)}<Hint>All activities are optional. Either participant may pause or end the session.</Hint></View>}
       {readiness}
-      <Action label="Begin experience" disabled={!ready||preparingMusic||!steps.length||!steps.every(validPrompt)} onPress={()=>{setPreview(false);setPreviewClip(null);resetReady();beginStep(0);setPhase("active");}}/>
+      <Action label="Begin experience" disabled={!ready||vaultBusy||preparingMusic||!steps.length||!steps.every(validPrompt)} onPress={()=>{setPreview(false);setPreviewClip(null);resetReady();beginStep(0);setPhase("active");}}/>
     </>}
     {showLibrary&&!active&&phase==="setup"&&<>
       <Text className="text-h5" style={{color:gold}}>Prompt Library · {builtInPrompts.length} built-in</Text>

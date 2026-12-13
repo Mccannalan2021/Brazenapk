@@ -11,10 +11,10 @@ let draft:StudioDraft|null=null;
 const clone=(value:StudioDraft):StudioDraft=>({...value,steps:value.steps.map(p=>({...p}))});
 export function setLivePlayDraftScope(uid:string,rid:string){
  const next=uid&&rid?uid+":"+rid:"";
- if(next!==scope){scope=next;generation++;draft=null;}
+ if(next!==scope){const old=scope;scope=next;generation++;draft=null;if(old)void import("./live-play-offline").then(m=>m.eraseOfflineStudio(old)).catch(()=>undefined);}
 }
 export function clearLivePlayDraftScope(){
- scope="";generation++;draft=null;
+ const old=scope;scope="";generation++;draft=null;if(old)void import("./live-play-offline").then(m=>m.eraseOfflineStudio(old)).catch(()=>undefined);
 }
 export function openLivePlayDraft(uid:string,rid:string){
  const key=uid&&rid?uid+":"+rid:"";

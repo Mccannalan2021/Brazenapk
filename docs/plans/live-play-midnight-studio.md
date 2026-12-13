@@ -20,3 +20,5 @@ Phase 5 adds account/relationship-scoped, memory-only editor draft recovery acro
 Phase 6 refreshes the private library on navigation focus (including return from Voice Studio) and on demand, coalesces overlapping reads, rejects stale reads during mutations, scopes Voice Labs state to account and relationship, and pauses voice previews on blur or background. No manual checks performed.
 
 Development migration 20261213042151 applied to the documented BrazenMalice BE project. The live function preserves its empty search path, server cleanup path and own-member restriction. Production remains pending review. The SQL proposal is superseded by the recorded migration.
+
+Phase 7 adds optional native-only AES-GCM encrypted studio snapshots with a device-keystore-protected key, bounded payload, two-slot commit, scope check and best-effort cleanup on signout or relationship transition. Offline browsing/import is read-only until the server is available. Manual save/restore only; not full app-wide offline storage. No private audio, timers, or readiness persisted. Native testing pending.
