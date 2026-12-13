@@ -82,19 +82,21 @@ export function DemandVerdict({
   const [title, setTitle] = useState("");
   const [tier, setTier] = useState("light");
   const [sent, setSent] = useState<"approve" | "deny" | null>(null);
+  const [remove, setRemove] = useState(false);
   const needsPenance = failed && !habit.penance_title;
   function decide(approve: boolean) {
     if (sent || a.busy) return;
     setSent(approve ? "approve" : "deny");
     void a.run(async () => {
       try {
-        if (approve && needsPenance && !title.trim())
+        if (approve && !remove && needsPenance && !title.trim())
           throw new Error("Name the penance she serves for this one.");
         await reviewDemand({
           occurrenceId: occurrence.id,
           approve,
           feedback: words,
-          penance: approve && needsPenance ? { title: title.trim(), tier } : undefined,
+          penance: approve && !remove && needsPenance ? { title: title.trim(), tier } : undefined,
+          remove: approve && failed && remove,
         });
       } catch (e) {
         setSent(null);
@@ -107,7 +109,13 @@ export function DemandVerdict({
     <View className="gap-3 rounded-2xl border border-primary/40 bg-secondary p-4">
       <Eyebrow>{failed ? her + " says: Not Completed" : her + " says: Done As I Was Told"}</Eyebrow>
       <SubmissionView occurrence={occurrence} title={habit.title} />
-      {failed &&
+      {failed && (
+        <Choice label="If approved" choices={["keep", "remove"]} value={remove ? "remove" : "keep"}
+          onChange={(v) => { if (!sent && !a.busy) setRemove(v === "remove"); }}
+          display={(v) => v === "remove" ? "Remove this task" : "Keep existing approval process"} />
+      )}
+      {failed && remove && <Hint>This occurrence will disappear from task lists and the other person will be notified. No points or new penance will be applied. Repeating tasks keep their future dates.</Hint>}
+      {failed && !remove &&
         (needsPenance ? (
           <View className="gap-3">
             <Hint>
@@ -152,7 +160,7 @@ export function DemandVerdict({
                   ? "Approving…"
                   : "Approved"
                 : failed
-                  ? "Approve · penance owed"
+                  ? remove ? "Approve & remove" : "Approve · penance owed"
                   : "Approve · +" + occurrence.points + " pts"
             }
             disabled={!!sent || a.busy}
