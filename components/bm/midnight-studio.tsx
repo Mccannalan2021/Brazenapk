@@ -38,14 +38,27 @@ function PromptEditor({prompt,onChange,voices}:{prompt:LivePrompt;onChange:(p:Li
     <View className="flex-1 gap-1"><Text>Seconds</Text><TextInput accessibilityLabel="Seconds" keyboardType="number-pad" value={String(prompt.seconds%60)} onChangeText={v=>onChange({...prompt,seconds:Math.min(10800,Math.floor(prompt.seconds/60)*60+Math.min(59,Number(v.replace(/[^0-9]/g,""))||0))})} maxLength={2} style={inputStyle}/></View></Row>
     <Text style={{color:gold}}>Narrator preference</Text>
     <Row>{[{voiceId:"silent",name:"Silent"},{voiceId:"female",name:"Female"},{voiceId:"male",name:"Male"},...voices].map(v=><Chip key={v.voiceId} label={v.name} active={prompt.narrator===v.voiceId} onPress={()=>onChange({...prompt,narrator:v.voiceId})}/>)}</Row>
-    <Hint>Voice preferences are saved; spoken narration is not connected yet.</Hint>
+    <Hint>Choose a narrator preference or attach your own recording below. AI voice generation is not connected to guided playback yet.</Hint>
     <Text style={{color:gold}}>Category</Text><Row>{categories.map(category=><Chip key={category} label={category} active={prompt.category===category} onPress={()=>onChange({...prompt,category})}/>)}</Row>
   </View>;
 }
 function LocalMusic({uri,playing,volume}:{uri:string|number;playing:boolean;volume:number}) {
-  const player=useVideoPlayer(uri,p=>{p.loop=true;});
+  const player=useVideoPlayer(uri,p=>{p.loop=true;p.audioMixingMode="mixWithOthers";});
   useEffect(()=>{player.volume=volume/100;},[player,volume]);
   useEffect(()=>{if(playing)player.play();else player.pause();return()=>{player.pause();};},[player,playing]);
+  return <VideoView player={player} nativeControls={false} style={{width:1,height:1,opacity:0}}/>;
+}
+function NarrationPlayer({uri,playing,volume,onSpeaking,onError}:{uri:string;playing:boolean;volume:number;onSpeaking:(v:boolean)=>void;onError:(v:string)=>void}) {
+  const player=useVideoPlayer(uri,p=>{p.loop=false;p.audioMixingMode="mixWithOthers";});
+  const ended=useRef(false);
+  useEffect(()=>{player.volume=volume/100;},[player,volume]);
+  useEffect(()=>{
+    const done=player.addListener("playToEnd",()=>{ended.current=true;onSpeaking(false);});
+    const change=player.addListener("playingChange",e=>onSpeaking(e.isPlaying));
+    const status=player.addListener("statusChange",e=>{if(e.status==="error"){ended.current=true;onSpeaking(false);onError("Narration audio could not play. The timer will continue.");}});
+    return()=>{done.remove();change.remove();status.remove();player.pause();onSpeaking(false);};
+  },[player,onSpeaking,onError]);
+  useEffect(()=>{if(playing&&!ended.current)player.play();else player.pause();return()=>{player.pause();};},[player,playing]);
   return <VideoView player={player} nativeControls={false} style={{width:1,height:1,opacity:0}}/>;
 }
 export function MidnightStudio({libraryOnly=false,onClose}:{libraryOnly?:boolean;onClose:()=>void}) {
@@ -86,6 +99,12 @@ function ScopedStudio({rid,uid,libraryOnly,onClose}:{rid:string;uid:string;libra
   const paused=useRef(0);
   const [music,setMusic]=useState<{uri:string|number;name:string}|null>(null);
   const [volume,setVolume]=useState(60);
+  const [voiceVolume,setVoiceVolume]=useState(90);
+  const [duckMusic,setDuckMusic]=useState(true);
+  const [speaking,setSpeaking]=useState(false);
+  const [clipVersion,setClipVersion]=useState(0);
+  const [clips,setClips]=useState<Record<string,{uri:string;name:string}>>({});
+  const [previewClip,setPreviewClip]=useState<string|null>(null);
   const [musicGroup,setMusicGroup]=useState("Midnight");
   const [preparingMusic,setPreparingMusic]=useState(false);
   const musicRequest=useRef(0);
@@ -158,11 +177,12 @@ function ScopedStudio({rid,uid,libraryOnly,onClose}:{rid:string;uid:string;libra
   const beginStep=useCallback((i:number)=>{
     const p=steps[i];
     if(!p){deadline.current=0;setPhase("ended");return;}
+    setSpeaking(false);setClipVersion(v=>v+1);
     if(vibrate&&i>0)Vibration.vibrate(100);
     setIndex(i);setSpan(p.seconds);setRemaining(p.seconds);deadline.current=Date.now()+p.seconds*1000;
   },[steps,vibrate]);
   const pause=useCallback(()=>{
-    setPreview(false);
+    setPreview(false);setPreviewClip(null);
     if(phase!=="active"||!deadline.current)return;
     Vibration.cancel();
     paused.current=Math.max(0,deadline.current-Date.now());
@@ -186,20 +206,28 @@ function ScopedStudio({rid,uid,libraryOnly,onClose}:{rid:string;uid:string;libra
     catch{if(request===musicRequest.current)setError("Could not prepare this offline ambient track.");}
     finally{if(request===musicRequest.current)setPreparingMusic(false);}
   }
+  async function pickNarration(id:string){
+    setPreviewClip(null);resetReady();
+    try{const result=await DocumentPicker.getDocumentAsync({type:"audio/*",copyToCacheDirectory:false});if(!result.canceled&&result.assets[0]){const asset=result.assets[0];setClips(old=>({...old,[id]:{uri:asset.uri,name:asset.name}}));}}
+    catch{setError("Could not select this narration recording.");}
+  }
   async function pickMusic(){
     ++musicRequest.current;setPreparingMusic(false);
     try{const result=await DocumentPicker.getDocumentAsync({type:"audio/*",copyToCacheDirectory:true});if(!result.canceled&&result.assets[0]){setPreview(false);setMusic({uri:result.assets[0].uri,name:result.assets[0].name});resetReady();}}
     catch{setError("Could not import this audio file.");}
   }
-  const close=()=>{deadline.current=0;setPreview(false);setPhase("ended");onClose();};
+  const close=()=>{deadline.current=0;setPreview(false);setPreviewClip(null);setPhase("ended");onClose();};
   const extend=(n:number)=>{if(phase!=="active")return;deadline.current+=n*1000;setSpan(v=>v+n);setRemaining(secondsRemaining(deadline.current,Date.now()));};
   const active=phase==="active"||phase==="paused";
+  const clipId=active?current?.id:previewClip;
+  const selectedClip=clipId?clips[clipId]:undefined;
   const readiness=<Row><Chip label={solo?"I am ready":"Partner 1 ready"} active={ready1} onPress={()=>setReady1(v=>!v)}/>{!solo&&<Chip label="Partner 2 ready" active={ready2} onPress={()=>setReady2(v=>!v)}/>}</Row>;
   return <Card><View className="gap-4 rounded-3xl p-4" style={{backgroundColor:"#170d14"}}>
     <Text className="text-h3" style={{color:gold}}>{libraryOnly?"Live Play Prompts":"Custom Guided Play"}</Text>
     {!active&&<Action secondary label="Back" onPress={close}/>}
     {error?<Text accessibilityRole="alert" style={{color:"#f2a9ce"}}>{error}</Text>:null}
-    {music&&<LocalMusic key={String(music.uri)} uri={music.uri} playing={phase==="active"||preview} volume={volume}/>}
+    {music&&<LocalMusic key={String(music.uri)} uri={music.uri} playing={phase==="active"||preview} volume={duckMusic&&speaking?Math.round(volume*.25):volume}/>}
+    {selectedClip&&<NarrationPlayer key={String(clipId)+":"+clipVersion} uri={selectedClip.uri} playing={phase==="active"||!!previewClip} volume={voiceVolume} onSpeaking={setSpeaking} onError={setError}/>} 
     {!libraryOnly&&phase==="setup"&&<>
       <Text style={{color:gold}}>{steps.length} prompts · {durationLabel(total)}</Text>
       <Row><Chip label="Session templates" active={showSequences} onPress={()=>setShowSequences(v=>!v)}/><Chip label="Random session" onPress={randomSequence}/><Chip label="Shuffle timeline" onPress={()=>{setSteps(old=>shuffled(old));resetReady();}}/><Chip label="Transition vibration" active={vibrate} onPress={()=>{setVibrate(v=>!v);resetReady();}}/></Row>
@@ -207,7 +235,9 @@ function ScopedStudio({rid,uid,libraryOnly,onClose}:{rid:string;uid:string;libra
       <TextInput accessibilityLabel="Sequence name" value={sequenceName} onChangeText={setSequenceName} placeholder="Name this reusable sequence" placeholderTextColor="#b894a5" maxLength={60} style={inputStyle}/>
       <Action secondary label="Save sequence" disabled={!loaded||!rid||!uid||busy||!sequenceName.trim()||!steps.length||!steps.every(validPrompt)} onPress={()=>void saveSequence()}/>
       <Row><Chip label="Together" active={!solo} onPress={()=>{setSolo(false);resetReady();}}/><Chip label="Solo" active={solo} onPress={()=>{setSolo(true);resetReady();}}/></Row>
-      {steps.map((p,i)=><View key={p.id} className="gap-2"><Row><Text style={{color:gold}}>PROMPT {i+1}</Text><Chip label="↑" disabled={i===0} onPress={()=>{setSteps(old=>movePrompt(old,i,-1));resetReady();}}/><Chip label="↓" disabled={i===steps.length-1} onPress={()=>{setSteps(old=>movePrompt(old,i,1));resetReady();}}/><Chip label="Duplicate" disabled={steps.length>=100} onPress={()=>add(p)}/><Chip label="Remove" onPress={()=>{setSteps(old=>old.filter(x=>x.id!==p.id));resetReady();}}/></Row><PromptEditor prompt={p} voices={voices} onChange={v=>change(p.id,v)}/><Action secondary disabled={!validPrompt(p)||!loaded||!rid||!uid||busy} label="Save to prompt library" onPress={()=>void persist(p)}/></View>)}
+      {steps.map((p,i)=><View key={p.id} className="gap-2"><Row><Text style={{color:gold}}>PROMPT {i+1}</Text><Chip label="↑" disabled={i===0} onPress={()=>{setSteps(old=>movePrompt(old,i,-1));resetReady();}}/><Chip label="↓" disabled={i===steps.length-1} onPress={()=>{setSteps(old=>movePrompt(old,i,1));resetReady();}}/><Chip label="Duplicate" disabled={steps.length>=100} onPress={()=>add(p)}/><Chip label="Remove" onPress={()=>{setSteps(old=>old.filter(x=>x.id!==p.id));resetReady();}}/></Row><PromptEditor prompt={p} voices={voices} onChange={v=>change(p.id,v)}/>
+      <Row><Chip label="Attach narration recording" onPress={()=>void pickNarration(p.id)}/>{clips[p.id]&&<><Chip label={previewClip===p.id?"Stop voice preview":"Preview voice recording"} active={previewClip===p.id} onPress={()=>{setPreviewClip(v=>v===p.id?null:p.id);setClipVersion(v=>v+1);}}/><Chip label="Detach recording" onPress={()=>{setPreviewClip(null);setClips(old=>{const next={...old};delete next[p.id];return next;});resetReady();}}/></>}</Row>
+      {clips[p.id]&&<Hint>{clips[p.id].name} · this session only; not uploaded or saved to the library.</Hint>}<Action secondary disabled={!validPrompt(p)||!loaded||!rid||!uid||busy} label="Save to prompt library" onPress={()=>void persist(p)}/></View>)}
       <Action secondary label="Add custom prompt" disabled={steps.length>=100} onPress={()=>{setSteps(old=>[...old,blank()]);resetReady();}}/>
       <Action secondary label={showLibrary?"Hide prompt library":"Import from prompt library"} onPress={()=>setShowLibrary(v=>!v)}/>
       <Action secondary label="Open Custom Voice Studio" onPress={()=>{setPreview(false);resetReady();router.push("/voice-labs");}}/>
@@ -218,8 +248,9 @@ function ScopedStudio({rid,uid,libraryOnly,onClose}:{rid:string;uid:string;libra
       <Action secondary label="Import music from this device" onPress={()=>void pickMusic()}/>
       {music&&<><Text>{music.name}</Text><Row><Chip label={preview?"Stop preview":"Preview music"} active={preview} onPress={()=>setPreview(v=>!v)}/><Chip label="Remove music" onPress={()=>{setPreview(false);setMusic(null);resetReady();}}/></Row><Row><Chip label="−" disabled={volume===0} onPress={()=>setVolume(v=>Math.max(0,v-10))}/><Text>Music volume {volume}%</Text><Chip label="+" disabled={volume===100} onPress={()=>setVolume(v=>Math.min(100,v+10))}/></Row></>}
       <Hint>50 original ambient loops: five bundled, 45 prepared offline on selection and cached. You can also import music. Narration downloads are not yet available.</Hint>
+      <Row><Chip label="−" disabled={voiceVolume===0} onPress={()=>setVoiceVolume(v=>Math.max(0,v-10))}/><Text>Narrator volume {voiceVolume}%</Text><Chip label="+" disabled={voiceVolume===100} onPress={()=>setVoiceVolume(v=>Math.min(100,v+10))}/><Chip label="Lower music during voice" active={duckMusic} onPress={()=>setDuckMusic(v=>!v)}/></Row>
       {readiness}
-      <Action label="Begin experience" disabled={!ready||preparingMusic||!steps.length||!steps.every(validPrompt)} onPress={()=>{setPreview(false);resetReady();beginStep(0);setPhase("active");}}/>
+      <Action label="Begin experience" disabled={!ready||preparingMusic||!steps.length||!steps.every(validPrompt)} onPress={()=>{setPreview(false);setPreviewClip(null);resetReady();beginStep(0);setPhase("active");}}/>
     </>}
     {showLibrary&&!active&&phase==="setup"&&<>
       <Text className="text-h5" style={{color:gold}}>Prompt Library · {builtInPrompts.length} built-in</Text>
