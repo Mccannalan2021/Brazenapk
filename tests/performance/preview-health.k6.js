@@ -1,3 +1,4 @@
+/* global __ENV:readonly */
 import http from "k6/http";
 import {check,sleep} from "k6";
 if (__ENV.BRAZEN_SYNTHETIC_QA !== "1") throw Error("Explicit synthetic QA confirmation required");
