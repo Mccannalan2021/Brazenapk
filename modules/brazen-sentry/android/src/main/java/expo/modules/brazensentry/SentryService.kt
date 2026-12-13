@@ -49,6 +49,7 @@ class SentryService : Service(), SensorEventListener {
   private var resync = false
   @Volatile private var stopping = false
   private var armedAt = 0L
+  private var monitoringExpiresAt = 0L
   private var latched: Incident? = null
   private var alarmAt = 0L
   private var owner: String? = null
@@ -122,6 +123,7 @@ class SentryService : Service(), SensorEventListener {
     armedAt = 0
     baseline = null
     monitoring = true
+    monitoringExpiresAt = SystemClock.elapsedRealtime() + OVERNIGHT_LIMIT
     val wake = wakeSensor(sensors)
     var motion = wake ?: sensors.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
     var registered = motion != null && sensors.registerListener(this, motion, SensorManager.SENSOR_DELAY_GAME, 0)
@@ -155,6 +157,7 @@ class SentryService : Service(), SensorEventListener {
 
   private fun trigger(reason: String) {
     if (!monitoring || latched != null || active.isNotEmpty()) return
+    if (SystemClock.elapsedRealtime() >= monitoringExpiresAt) { overnightExpiry.run(); return }
     latched = Incident(UUID.randomUUID().toString(), reason, test = false, remote = false)
     alarmAt = SystemClock.elapsedRealtime() + TRIGGER_DELAY
     alarmLock.acquire(15_000)
@@ -247,6 +250,7 @@ class SentryService : Service(), SensorEventListener {
 
   private fun syncRelay() {
     if (stopping || instance !== this) return
+    if (monitoring && SystemClock.elapsedRealtime() >= monitoringExpiresAt) { overnightExpiry.run(); return }
     handler.removeCallbacks(poll)
     if (store.pairing() == null) {
       if (!engaged()) stopSelf()
@@ -260,7 +264,7 @@ class SentryService : Service(), SensorEventListener {
     val pendingOutbox = store.prefs.getString("outbox", null)
     val outbox = pendingOutbox?.takeIf {
       val age = System.currentTimeMillis() - runCatching { JSONObject(it).getLong("startedAt") }.getOrDefault(0)
-      age in 0..45_000
+      age in 0L..45_000L
     }
     if (pendingOutbox != null && outbox == null) {
       store.prefs.edit().remove("outbox").putString("partnerStatus", "Partner delivery window expired").apply()
@@ -349,6 +353,7 @@ class SentryService : Service(), SensorEventListener {
 
   private fun stopSensing() {
     monitoring = false
+    monitoringExpiresAt = 0L
     handler.removeCallbacks(overnightExpiry)
     if (receiverRegistered) {
       unregisterReceiver(powerEvents)

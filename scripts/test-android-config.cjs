@@ -129,7 +129,9 @@ assert.match(sentryActivity,/store.savePin\(owner, pin, confirm\)/);
 assert.match(sentryActivity,/SentryService.stopFromPin\(store, owner, stopBoth\)/);
 assert.match(sentryStore,/fun clearInterrupted\(expectedOwner: String\?\)/);
 assert.match(sentryService,/else store.clearInterrupted\(expectedOwner\)/);
-assert.match(sentryService,/age in 0\.\.45_000/);
+assert.match(sentryService,/age in 0L\.\.45_000L/);
 assert.match(sentryService,/listOf\(STATUS_CHANNEL, ALARM_CHANNEL\).all/);
 assert.match(sentryService,/handler.removeCallbacks\(overnightExpiry\)/);
 console.log("Sentry scoped recovery, stale delivery and notification readiness contracts passed.");
+
+assert.match(sentryService,/SystemClock.elapsedRealtime\(\) >= monitoringExpiresAt/);
