@@ -9,6 +9,7 @@ import {Action,Card,Hint,Text} from "./ui";
 import {useBMScope} from "~/lib/bm/provider";
 import {openLivePlayDraft,writeLivePlayDraft} from "~/lib/bm/live-play-draft";
 import {saveOfflineStudio,loadOfflineStudio,eraseOfflineStudio} from "~/lib/bm/live-play-offline";
+import {SharedTimer} from "./shared-live-timer";
 import {ambientGroups,generatedMusic} from "~/lib/bm/live-play-music";
 import {prepareAmbient} from "~/lib/bm/live-play-music-cache";
 import {recordPerformance} from "~/lib/bm/performance";
@@ -91,6 +92,7 @@ function ScopedStudio({rid,uid,libraryOnly,onClose}:{rid:string;uid:string;libra
   const initial=restore.draft;
   const [restored,setRestored]=useState(!!initial);
   const [vaultBusy,setVaultBusy]=useState(false);
+  const [sharedOpen,setSharedOpen]=useState(false);
   const [vaultNotice,setVaultNotice]=useState("");
   const vaultLock=useRef(false);
   const [saved,setSaved]=useState<LivePrompt[]>([]);
@@ -241,6 +243,7 @@ function ScopedStudio({rid,uid,libraryOnly,onClose}:{rid:string;uid:string;libra
   function loadSequence(seq:LiveSequence){setRemoved(null);setShowReview(false);setSteps(seq.steps.map(p=>({...p,id:randomUUID()})));setExpanded(null);setClips({});setPreviewClip(null);resetReady();}
   function randomSequence(){const pool=builtInPrompts.filter(p=>p.partner==="both"&&!["Check-ins","Aftercare"].includes(p.category));const start=builtInPrompts.find(p=>p.category==="Check-ins"&&p.partner==="both")!;const end=builtInPrompts.find(p=>p.category==="Aftercare"&&p.partner==="both")!;loadSequence({id:"random",name:"Random",steps:[start,...shuffled(pool).slice(0,8),end]});}
   const total=useMemo(()=>steps.reduce((n,p)=>n+p.seconds,0),[steps]);
+  const syncDurations=useMemo(()=>steps.every(validPrompt)?steps.map(p=>p.seconds):[],[steps]);
   const futureSeconds=useMemo(()=>remainingTimeline(steps,index,0),[steps,index]);
   const beginStep=useCallback((i:number)=>{
     const p=steps[i];
@@ -296,6 +299,7 @@ function ScopedStudio({rid,uid,libraryOnly,onClose}:{rid:string;uid:string;libra
   const clipId=active?current?.id:previewClip;
   const selectedClip=clipId&&phase!=="between"?clips[clipId]:undefined;
   const readiness=<Row><Chip label={solo?"I am ready":"Partner 1 ready"} active={ready1} onPress={()=>setReady1(v=>!v)}/>{!solo&&<Chip label="Partner 2 ready" active={ready2} onPress={()=>setReady2(v=>!v)}/>}</Row>;
+  if(sharedOpen)return <SharedTimer rid={rid} uid={uid} durations={syncDurations} onClose={()=>{setSharedOpen(false);resetReady();}}/>;
   return <Card><View className="gap-4 rounded-3xl p-4" style={{backgroundColor:"#170d14"}}>
     <Text className="text-h3" style={{color:gold}}>{libraryOnly?"Live Play Prompts":"Custom Guided Play"}</Text>
     {!active&&<Action secondary label="Back" onPress={close}/>}
@@ -346,6 +350,7 @@ function ScopedStudio({rid,uid,libraryOnly,onClose}:{rid:string;uid:string;libra
       <Hint>50 original ambient loops: five bundled, 45 prepared offline on selection and cached. You can also import music. Narration downloads are not yet available.</Hint>
       <Row><Chip label="−" disabled={voiceVolume===0} onPress={()=>setVoiceVolume(v=>Math.max(0,v-10))}/><Text>Narrator volume {voiceVolume}%</Text><Chip label="+" disabled={voiceVolume===100} onPress={()=>setVoiceVolume(v=>Math.min(100,v+10))}/><Chip label="Lower music during voice" active={duckMusic} onPress={()=>setDuckMusic(v=>!v)}/></Row>
       <Row><Chip label="−" disabled={beepVolume===0} onPress={()=>setBeepVolume(v=>Math.max(0,v-10))}/><Text>Countdown beep volume {beepVolume}%</Text><Chip label="+" disabled={beepVolume===100} onPress={()=>setBeepVolume(v=>Math.min(100,v+10))}/></Row>
+      <Action secondary label="Open two-phone shared timer" disabled={!rid||!uid||vaultBusy} onPress={()=>{setPreview(false);setPreviewClip(null);resetReady();setSharedOpen(true);}}/>
       <Action secondary label={showReview?"Hide session review":"Review full session"} onPress={()=>setShowReview(v=>!v)}/>
       {showReview&&<View className="gap-2 rounded-xl border p-3" style={{borderColor:"#654054"}}><Text style={{color:gold}}>Session review · {durationLabel(total)}</Text>{steps.map((p,i)=><Text key={p.id}>{i+1}. {partnerLabels[p.partner]} · {durationLabel(p.seconds)} · {p.text||"Empty prompt"}</Text>)}<Hint>All activities are optional. Either participant may pause or end the session.</Hint></View>}
       {readiness}

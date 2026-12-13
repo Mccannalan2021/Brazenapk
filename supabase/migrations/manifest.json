@@ -523,6 +523,10 @@
     {
       "version": "20261213042151",
       "name": "live_play_private_prompt_preferences"
+    },
+    {
+      "version": "20261213042347",
+      "name": "live_play_shared_timer"
     }
   ],
   "production_applied_versions": [
@@ -790,6 +794,10 @@
     {
       "version": "20261213042151",
       "name": "live_play_private_prompt_preferences"
+    },
+    {
+      "version": "20261213042347",
+      "name": "live_play_shared_timer"
     }
   ],
   "production_only_hotfixes": [
@@ -887,21 +895,25 @@
     {
       "version": "20261213042151",
       "reason": "Validate private prompt, sequence and favourites access, account isolation and payload limits before production."
+    },
+    {
+      "version": "20261213042347",
+      "reason": "Test two-account membership and timer concurrency, disconnect and readiness lifecycle, account deletion and RLS before production."
     }
   ],
   "migration_counts": {
-    "development": 130,
+    "development": 131,
     "production": 91,
-    "development_missing_in_production": 43,
+    "development_missing_in_production": 44,
     "production_only_hotfixes": 4,
-    "active_files": 134
+    "active_files": 135
   },
   "security_definer_inventory": {
     "development": {
-      "total": 187,
+      "total": 188,
       "anon_executable": 0,
-      "authenticated_executable": 171,
-      "empty_search_path": 187
+      "authenticated_executable": 172,
+      "empty_search_path": 188
     },
     "production": {
       "total": 169,

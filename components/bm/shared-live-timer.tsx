@@ -1,0 +1,93 @@
+import React,{useCallback,useEffect,useRef,useState} from "react";
+import {AppState,View} from "react-native";
+import {useNavigation} from "expo-router";
+import {supabase} from "~/lib/bm/client";
+import {sharedCommand,sharedRemaining,type SharedAction,type SharedTimerRow} from "~/lib/bm/live-play-sync";
+import {durationLabel} from "~/lib/bm/live-play-prompts";
+import {Action,Card,Hint,Text} from "./ui";
+
+type Snapshot={row:SharedTimerRow|null;received:number};
+export function SharedTimer({rid,uid,durations,onClose}:{rid:string;uid:string;durations:number[];onClose:()=>void}){
+ const navigation=useNavigation();
+ const [snapshot,setSnapshot]=useState<Snapshot>({row:null,received:0});
+ const latest=useRef(snapshot);
+ const [now,setNow]=useState(()=>Date.now());
+ const [busy,setBusy]=useState(false);
+ const [error,setError]=useState("");
+ const [hold,setHold]=useState(false);
+ const [connected,setConnected]=useState(false);
+ const alive=useRef(true);
+ const pending=useRef(false);
+ const queued=useRef(false);
+ const foreground=useRef(true);
+ const install=useCallback((row:SharedTimerRow|null)=>{
+  if(!alive.current)return;
+  const old=latest.current.row;
+  if(row&&old&&row.session_id===old.session_id&&row.revision<old.revision)return;
+  const next={row,received:Date.now()};latest.current=next;setSnapshot(next);setNow(next.received);
+ },[]);
+ const run=useCallback(async(action:SharedAction)=>{
+  if(!rid||!uid||!alive.current)return;
+  if(pending.current){if(action==="read")queued.current=true;return;}
+  pending.current=true;
+  if(action!=="read"){setBusy(true);setError("");}
+  try{
+    const row=await sharedCommand(rid,action,action==="read"||action==="create"?undefined:latest.current.row?.session_id,action==="create"?durations:undefined);
+    install(row);
+    if(alive.current){setConnected(true);setError("");}
+  }catch(e){if(alive.current){setConnected(false);setError(e instanceof Error?e.message:"Shared timer could not be reached.");if(action==="stop"||action==="pause")setHold(true);}}
+  finally{
+   pending.current=false;
+   if(alive.current){setBusy(false);if(queued.current&&foreground.current){queued.current=false;void run("read");}}
+  }
+ },[rid,uid,durations,install]);
+ const leaveSafely=useCallback(()=>{
+   foreground.current=false;setHold(true);
+   const r=latest.current.row;if(!r||r.state==="ended")return;
+   const action=r.state==="running"?"pause":"unready";
+   // Send immediately, even if a read is outstanding. The database serializes commands.
+   void sharedCommand(rid,action,r.session_id).then(install).catch(()=>undefined);
+ },[rid,install]);
+ useEffect(()=>{
+   alive.current=true;foreground.current=AppState.currentState==="active"&&navigation.isFocused();
+   void run("read");
+   const channel=supabase.channel("bm-shared-timer:"+rid+":"+uid).on("postgres_changes",{event:"*",schema:"public",table:"bm_live_play_sync",filter:"relationship_id=eq."+rid},()=>{if(foreground.current)void run("read");}).subscribe();
+   const poll=setInterval(()=>{if(foreground.current)void run("read");},5000);
+   const tick=setInterval(()=>{if(foreground.current)setNow(Date.now());},250);
+   const offBlur=navigation.addListener("blur",leaveSafely);
+   const offFocus=navigation.addListener("focus",()=>{foreground.current=true;void run("read");});
+   const app=AppState.addEventListener("change",state=>{if(state!=="active")leaveSafely();else if(navigation.isFocused()){foreground.current=true;void run("read");}});
+   return()=>{alive.current=false;clearInterval(poll);clearInterval(tick);offBlur();offFocus();app.remove();void supabase.removeChannel(channel);};
+ },[rid,uid,navigation,run,leaveSafely]);
+ const row=snapshot.row;
+ const fresh=connected&&now-snapshot.received<12000;
+ const mine=row&&(row.host_id===uid?row.host_ready:row.guest_ready);
+ const partner=row&&(row.host_id===uid?row.guest_ready:row.host_ready);
+ const remain=row?sharedRemaining(row,snapshot.received,now):0;
+ const canCreate=durations.length>0&&durations.length<=100&&durations.every(n=>Number.isInteger(n)&&n>0)&&durations.reduce((a,b)=>a+b,0)<=10800;
+ const open=!!row&&row.state!=="ended";
+ return <Card><View className="gap-3 rounded-2xl p-3" style={{backgroundColor:"#170d14"}}>
+   <Text className="text-h3" style={{color:"#e8bd91"}}>Two-phone shared timer</Text>
+   <Hint>Open this panel on both phones. Only step durations and timer status are shared. Private prompt wording, narration and music stay local. No remote device control.</Hint>
+   {!!error&&<Text accessibilityRole="alert">{error}</Text>}
+   <Text style={{color:fresh?"#a5ccff":"#f2a9ce"}}>{fresh?"Connected":"Not synchronized. Reconnect before continuing."}</Text>
+   {!open&&<Action label="Create shared timer from timeline" disabled={busy||!fresh||!canCreate} onPress={()=>{setHold(false);void run("create");}}/>}
+   {row&&open&&<>
+     <Text>Step {row.step_index} of {row.durations.length} · {row.state}</Text>
+     <Text className="text-h1" style={{color:"#e8bd91",textAlign:"center"}}>{fresh&&!hold?durationLabel(remain):"—"}</Text>
+     {(hold||!fresh)&&<><Hint>This device is paused locally. If disconnected, the other phone might not yet have received the pause.</Hint><Action secondary label="Reconnect / view shared state" disabled={busy} onPress={()=>{setHold(false);void run("read");}}/></>}
+     {!hold&&fresh&&(row.state==="waiting"||row.state==="paused")&&remain>0&&<>
+       <Text>Your readiness: {mine?"Ready":"Not ready"} · Partner: {partner?"Ready":"Not ready"}</Text>
+       <Action secondary label={mine?"Withdraw my readiness":"I am ready"} disabled={busy} onPress={()=>void run(mine?"unready":"ready")}/>
+       <Action label="Start / resume together" disabled={busy||!mine||!partner} onPress={()=>void run("start")}/>
+     </>}
+     {!hold&&fresh&&row.state==="running"&&<Action secondary label="Pause both timers" disabled={busy} onPress={()=>{setHold(true);void run("pause");}}/>}
+     {!hold&&fresh&&((row.state==="running"&&remain===0)||(row.state==="paused"&&remain===0))&&<Action label="Finish step / prepare next" disabled={busy} onPress={()=>void run("advance")}/>}
+     {!hold&&fresh&&(row.state==="running"||row.state==="paused")&&remain>0&&<Action secondary label="Skip step (new readiness required)" disabled={busy} onPress={()=>void run("skip")}/>}
+     <Action danger label="Stop shared timer" disabled={busy} onPress={()=>{setHold(true);void run("stop");}}/>
+   </>}
+   {row?.state==="ended"&&<Hint>Shared timer ended. Start a new one only when both participants choose to.</Hint>}
+   <Action secondary label="Refresh shared state" disabled={busy} onPress={()=>void run("read")}/>
+   <Action secondary label="Leave shared timer" onPress={()=>{leaveSafely();onClose();}}/>
+ </View></Card>;
+}
