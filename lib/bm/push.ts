@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { Platform } from "react-native";
+import { AppState, Platform } from "react-native";
 import Constants from "expo-constants";
 import * as Device from "expo-device";
 import * as Notifications from "expo-notifications";
@@ -186,12 +186,30 @@ export function setUnreadBadge(count: number) {
   if (isNativePhone) void Notifications.setBadgeCountAsync(count).catch(() => false);
 }
 
+// Expire ordinary delivered inbox banners independently of the retained inbox history.
+// Do not dismiss active Sentry alerts, scheduled alarms, or unrelated notifications.
+export async function expireDeliveredInboxNotifications(now = Date.now()) {
+  if (Platform.OS === "web") return;
+  const notifications = await Notifications.getPresentedNotificationsAsync();
+  await Promise.allSettled(notifications.filter(n =>
+    n.request.content.data?.url === "/notifications" &&
+    Number.isFinite(n.date) && n.date <= now - 48 * 60 * 60 * 1000
+  ).map(n => Notifications.dismissNotificationAsync(n.request.identifier)));
+}
+
 type PushScope = { ready: boolean; uid?: string; rid?: string };
 function usePushTapsNative({ ready, uid, rid }: PushScope) {
   const response = Notifications.useLastNotificationResponse();
   const navigation = useRootNavigationState();
   const qc = useQueryClient();
   const handled = useRef("");
+  useEffect(() => {
+    const sweep = () => { void expireDeliveredInboxNotifications().catch(() => undefined); };
+    sweep();
+    const subscription = AppState.addEventListener("change", state => { if (state === "active") sweep(); });
+    const timer = setInterval(() => { if (AppState.currentState === "active") sweep(); }, 60_000);
+    return () => { subscription.remove(); clearInterval(timer); };
+  }, []);
   useEffect(() => {
     if (!uid || !rid) return;
     const refresh = () => {

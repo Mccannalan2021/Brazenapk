@@ -66,3 +66,12 @@ assert.match(sentryEdge,/if \(size > 4096\)/);
 assert.doesNotMatch(sentryEdge,/await request.text\(\)/);
 assert.match(sentryEdge,/Array.isArray\(result.data\)/);
 console.log("Sentry request-size and response-shape hardening contracts passed.");
+
+assert.match(inbox, /clock - 3\*24\*60\*60\*1000/);
+assert.match(inbox, /!pending\.has\(n\.id\)/);
+assert.match(inbox, /filter==="Archive"\?archived\.has\(row\.notice\.id\):!archived\.has/);
+assert.match(push, /now - 48 \* 60 \* 60 \* 1000/);
+assert.match(push, /getPresentedNotificationsAsync/);
+assert.match(push, /dismissNotificationAsync/);
+assert.match(push, /n\.request\.content\.data\?\.url === "\/notifications"/);
+console.log("Inbox archive and delivered notification expiry contracts passed.");
