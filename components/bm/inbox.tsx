@@ -52,6 +52,8 @@ export function InboxScreen() {
 function ScopedInbox(){
   const bm = useBM();
   const [filter,setFilter]=useState("All");
+  const [clock,setClock]=useState(Date.now);
+  useEffect(()=>{ const timer=setInterval(()=>setClock(Date.now()),60_000); return ()=>clearInterval(timer); },[]);
   const [search,setSearch]=useState("");
   const d = useData("notifications", "tasks", "penance", "rewards", "initiations");
   const invalidate = useInvalidate();
@@ -102,6 +104,7 @@ function ScopedInbox(){
   // Keep optimistic UI local to the current scope; failure removes the overlay.
   const feed = useMemo(()=>showNotices ? d.notifications.filter(n=>!isThreadNotice(n)).map(n=>pending.has(n.id)&&!n.read_at?{...n,read_at:n.created_at}:n) : [],[showNotices,d.notifications,pending]);
   const unread = useMemo(()=>feed.filter(n=>!n.read_at),[feed]);
+  const archived = useMemo(()=>new Set(feed.filter(n=>!!n.read_at && !pending.has(n.id) && Date.parse(n.read_at) <= clock - 3*24*60*60*1000).map(n=>n.id)),[feed,pending,clock]);
   const husband = bm.relationship?.role === "husband";
   const title = "Your inbox";
   const data: FeedItem[] = useMemo(()=>feed
@@ -114,7 +117,7 @@ function ScopedInbox(){
     }))
     // What still needs you comes first: unread items, then the newest.
     .sort((x, y) => Number(y.unread) - Number(x.unread) || y.at.localeCompare(x.at)),[feed]);
-  const visible=useMemo(()=>data.filter(row=>(filter==="All"||(filter==="Unread"?row.unread:!row.unread))&&archiveMatches(search,row.notice.title,row.notice.body)),[data,filter,search]);
+  const visible=useMemo(()=>data.filter(row=>(filter==="Archive"?archived.has(row.notice.id):!archived.has(row.notice.id)&&(filter==="All"||(filter==="Unread"?row.unread:!row.unread)))&&archiveMatches(search,row.notice.title,row.notice.body)),[data,filter,search,archived]);
   const subtitle = husband
     ? "What she’s done and what’s waiting on your verdict. Tap one to deal with it."
     : "New orders and reminders. Read them, then obey them.";
@@ -154,8 +157,8 @@ function ScopedInbox(){
         <>
           <Heading title={title} subtitle={subtitle} />
           <WidgetDeck id="inbox-tools" title="Inbox tools" widgets={[
-            {id:"inbox-filter",title:"Find notifications",fixed:true,content:<Card><Choice label="Show" choices={["All","Unread","Seen"]} value={filter} onChange={setFilter}/><Field label="Search notifications" value={search} onChange={setSearch} maxLength={100}/><Hint>{visible.length} of {data.length} loaded notifications · {unread.length} unread in the full inbox</Hint>{(filter!=="All"||!!search)&&<Action secondary label="Show all notifications" onPress={()=>{setFilter("All");setSearch("");}}/>}</Card>},
-            {id:"inbox-summary",title:"Inbox overview",halfSafe:true,content:<Card><Text className="text-h5">{unread.length} unread</Text><Text>{feed.length-unread.length} seen</Text><Hint>Counts include all loaded inbox notifications, not only search results.</Hint></Card>}
+            {id:"inbox-filter",title:"Find notifications",fixed:true,content:<Card><Choice label="Show" choices={["All","Unread","Seen","Archive"]} value={filter} onChange={setFilter}/><Field label="Search notifications" value={search} onChange={setSearch} maxLength={100}/><Hint>{visible.length} shown · {unread.length} unread · {archived.size} archived</Hint>{(filter!=="All"||!!search)&&<Action secondary label="Show all notifications" onPress={()=>{setFilter("All");setSearch("");}}/>}</Card>},
+            {id:"inbox-summary",title:"Inbox overview",halfSafe:true,content:<Card><Text className="text-h5">{unread.length} unread</Text><Text>{feed.length-unread.length-archived.size} seen · {archived.size} archived</Text><Hint>Read items automatically move to Archive 72 hours after being seen. Unread items remain in your inbox.</Hint></Card>}
           ]}/>
           {!!a.message && <Hint>{a.message}</Hint>}
           {unread.length > 1 && (
@@ -176,7 +179,7 @@ function ScopedInbox(){
           <ErrorBox message={d.error || bm.error || a.error} />
         </>
       }
-      empty={filter!=="All"||!!search.trim()?"No matching notifications. Clear filters to view the full inbox.":"All caught up. Suspiciously well-behaved."}
+      empty={filter==="Archive"?"No archived messages match your search.":filter!=="All"||!!search.trim()?"No matching notifications. Clear filters to view the full inbox.":"All caught up. Suspiciously well-behaved."}
       footer={null}
       renderItem={({ item: row }) => {
         const item = row.notice;
