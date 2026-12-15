@@ -40,6 +40,7 @@ export type HisTask = {
   time: string;
   repeat: Repeat;
   points: number;
+  currency?: "points" | "tokens";
   auto?: string;
   link?: string;
   active: boolean;
@@ -80,7 +81,7 @@ export type HisClaim = {
   feedback: string;
   claim: Claim;
 };
-export type FavoursDraft = Pick<HisTask, "title" | "details" | "time" | "repeat" | "points"> & {
+export type FavoursDraft = Pick<HisTask, "title" | "details" | "time" | "repeat" | "points" | "currency"> & {
   auto?: string;
   link?: string;
 };
@@ -140,6 +141,7 @@ export function useFavours(opts: { totals?: boolean } = {}) {
     time: h.deadline_enabled === false ? "" : clockOf(h.due_at),
     repeat: toRepeat(h.frequency),
     points: h.points,
+    currency: h.reward_currency === "tokens" ? "tokens" : "points",
     auto: h.auto_rule ?? undefined,
     link: isAppLink(h.link) ? h.link : undefined,
     active: h.active,
@@ -258,7 +260,7 @@ export function useFavours(opts: { totals?: boolean } = {}) {
     if (draft.time && !validTime(draft.time))
       throw new Error("Use a time like 21:30, or pick one above.");
     if (!Number.isFinite(draft.points) || draft.points < 0 || draft.points > POINTS_MAX)
-      throw new Error("Pick between 0 and " + POINTS_MAX + " points.");
+      throw new Error("Pick between 0 and " + POINTS_MAX + (draft.currency === "tokens" ? " Pet Tokens." : " points."));
     const before = id ? tasks.find((t) => t.id === id) : undefined;
     const start = before && draft.repeat !== "once" ? before.date : today;
     const value = {
@@ -269,6 +271,7 @@ export function useFavours(opts: { totals?: boolean } = {}) {
       frequency: draft.repeat,
       interval_days: null,
       points: Math.trunc(draft.points),
+      reward_currency: draft.currency ?? "points",
       auto_rule: draft.auto ?? null,
       link: draft.link ?? null,
       // "Any time" has no deadline: never overdue.
@@ -406,6 +409,7 @@ export function useFavours(opts: { totals?: boolean } = {}) {
     earned,
     spent,
     balance,
+    petTokens: ed.balances?.husband?.petTokens ?? 0,
     saveTask,
     archiveTask,
     complete,

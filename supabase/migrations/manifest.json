@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-13",
+  "generated_at": "2026-12-15",
   "source": "Development Supabase migration ledger; SQL recovered from schema_migrations.statements",
   "development_project_name": "BrazenMalice BE",
   "production_project_name": "Brazen malice",
@@ -559,6 +559,14 @@
     {
       "version": "20261215230631",
       "name": "task_reward_currency"
+    },
+    {
+      "version": "20261215230639",
+      "name": "brazen_pet_world"
+    },
+    {
+      "version": "20261215231913",
+      "name": "both_partners_task_tokens"
     }
   ],
   "production_applied_versions": [
@@ -862,6 +870,14 @@
     {
       "version": "20261215230631",
       "name": "task_reward_currency"
+    },
+    {
+      "version": "20261215230639",
+      "name": "brazen_pet_world"
+    },
+    {
+      "version": "20261215231913",
+      "name": "both_partners_task_tokens"
     }
   ],
   "production_only_hotfixes": [
@@ -991,11 +1007,11 @@
     }
   ],
   "migration_counts": {
-    "development": 139,
+    "development": 141,
     "production": 91,
-    "development_missing_in_production": 52,
+    "development_missing_in_production": 54,
     "production_only_hotfixes": 4,
-    "active_files": 143
+    "active_files": 145
   },
   "security_definer_inventory": {
     "development": {

@@ -1,3 +1,4 @@
+import { taskRewardLabel } from "~/lib/bm/task-reward";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, View } from "react-native";
 import { randomUUID } from "expo-crypto";
@@ -25,7 +26,7 @@ import {
   useAction,
 } from "./ui";
 import LucideIcon from "~/lib/icons/LucideIcon";
-import { Dropdown, DropItem, PointsPicker, QUICK_TIMES, TaskBoxView } from "./reminders";
+import { Dropdown, DropItem, QUICK_TIMES, TaskBoxView } from "./reminders";
 import {
   REMINDER_DETAILS_MAX,
   REMINDER_TITLE_MAX,
@@ -121,6 +122,7 @@ export function FavoursScreen() {
           ...blankTask,
           title,
           details,
+          currency: x.reward_currency === "tokens" ? "tokens" : "points",
           points: Math.max(0, typeof x.points === "number" ? x.points : 10),
           ...(x.frequency === "daily" || x.frequency === "once" ? { repeat: x.frequency } : {}),
         },
@@ -152,6 +154,7 @@ export function FavoursScreen() {
               time: t.time,
               repeat: t.repeat,
               points: t.points,
+              currency: t.currency,
               auto: t.auto,
               link: t.link,
             },
@@ -180,19 +183,20 @@ export function FavoursScreen() {
           f.isWife
             ? "Little favours, appreciation and rewards for " + his + ". Agree on tasks together, then approve the ones he completes."
             : hers +
-              " sets your tasks. Each one done earns points once she approves it" +
-              " — spend them on the rewards she offers."
+              " sets your tasks and approves your work. Each task can earn Points or Pet Tokens" +
+              ". The balances are separate."
         }
       />
       <Card glow>
-        <Eyebrow>{f.isWife ? his + "’s points" : "Your points"}</Eyebrow>
+        <Eyebrow>{f.isWife ? his + "’s balances" : "Your balances"}</Eyebrow>
         <View className="flex-row items-end gap-2">
           <Figure value={f.balance} size={44} className="text-foreground" />
           <Text className="pb-2 text-body text-muted-foreground">points</Text>
         </View>
+        <Text className="text-h4 text-tertiary">{f.petTokens} Pet Tokens</Text>
         {f.earned !== null && f.spent !== null && (
           <Text className="text-caption text-muted-foreground">
-            {f.earned + " earned · " + f.spent + " spent on rewards"}
+            {f.earned + " points earned · " + f.spent + " spent on rewards"}
           </Text>
         )}
       </Card>
@@ -303,7 +307,7 @@ export function FavoursScreen() {
                     <View className="flex-1 gap-0.5">
                       <Text className="text-h6">{t.title}</Text>
                       <Text className="text-caption text-muted-foreground">
-                        {repeatLabel(t.repeat) + " · " + timeLabel(t.time) + " · " + t.points + " pts"}
+                        {repeatLabel(t.repeat) + " · " + timeLabel(t.time) + " · " + taskRewardLabel(t.points, t.currency)}
                       </Text>
                     </View>
                     <LucideIcon name="Pencil" className="h-4 w-4 text-muted-foreground" />
@@ -405,7 +409,7 @@ function HisTaskBox({
         }
         chip={{
           icon: t.done ? "Coins" : "Gem",
-          text: (t.done ? "+" : "") + t.points + " pts",
+          text: taskRewardLabel(t.occurrence?.points ?? t.points, t.occurrence?.reward_currency ?? t.currency, t.done ? "+" : ""),
         }}
         onToggle={onToggle}
         onEdit={onEdit}
@@ -806,6 +810,7 @@ function TaskSheet({
 }) {
   const [draft, setDraft] = useState<FavoursDraft>(blankTask);
   const [points, setPoints] = useState("10");
+  const [rewardType, setRewardType] = useState<"points" | "tokens" | "none">("points");
   const [open, setOpen] = useState(false);
   const [ideas, setIdeas] = useState(false);
   const act = useAction();
@@ -818,6 +823,7 @@ function TaskSheet({
       ...(idea.repeat === "daily" || idea.repeat === "once" ? { repeat: idea.repeat } : {}),
     });
     if (idea.points != null) setPoints(String(idea.points));
+    setRewardType(idea.points === 0 ? "none" : idea.reward_currency ?? "points");
     setOpen(false);
     setIdeas(false);
   };
@@ -825,6 +831,7 @@ function TaskSheet({
     if (editing) {
       setDraft(editing.draft);
       setPoints(String(editing.draft.points));
+      setRewardType(editing.draft.points === 0 ? "none" : editing.draft.currency ?? "points");
       setOpen(!editing.id && !editing.draft.title);
     }
     act.clear();
@@ -938,14 +945,35 @@ function TaskSheet({
         onChange={(v) => set({ repeat: v as Repeat })}
         display={(v) => repeatLabel(v as Repeat)}
       />
-      <PointsPicker value={points} onChange={setPoints} label="Points each time he does it" />
+      <Choice
+        label="Reward type"
+        choices={["points", "tokens", "none"]}
+        value={rewardType}
+        display={(v) => v === "tokens" ? "Pet Tokens" : v === "none" ? "No reward" : "Points"}
+        onChange={(v) => {
+          if (v === "points" || v === "tokens" || v === "none") {
+            if (rewardType === "none" && Number(points) === 0) setPoints("10");
+            setRewardType(v);
+          }
+        }}
+      />
+      <Hint>Approval credits his selected balance once. Pet Tokens and Points are separate.</Hint>
+      {rewardType !== "none" && (
+        <Field
+          label={rewardType === "tokens" ? "Pet Tokens he earns" : "Points he earns"}
+          value={points}
+          onChange={(v) => setPoints(v.replace(/\D/g, ""))}
+          keyboard="numeric"
+          maxLength={7}
+        />
+      )}
       <ErrorBox message={act.error} />
       <Action
         icon="Check"
         label={act.busy ? "Saving…" : editing?.id ? "Save task" : "Give it to " + his}
-        disabled={act.busy || points === ""}
+        disabled={act.busy || (rewardType !== "none" && points === "")}
         onPress={() =>
-          act.run(() => onSave(editing?.id ?? null, { ...draft, points: Number(points) }))
+          act.run(() => onSave(editing?.id ?? null, { ...draft, points: rewardType === "none" ? 0 : Number(points), currency: rewardType === "tokens" ? "tokens" : "points" }))
         }
       />
       {!!editing?.id && (
