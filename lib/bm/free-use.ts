@@ -1,5 +1,37 @@
 import { checkInKey } from "./check-in";
-import { patchDesireAnswers } from "./desire";
+import { patchDesireAnswers, readOwnDesire } from "./desire";
+import { advanceSwitchStats, beginSwitchStats, decodeSwitchStats } from "./switch-stats";
+
+const statsKey = (rid: string) => checkInKey(rid) + "/switch_stats_v1";
+export function parseSwitchStats(answers: Record<string, string> | undefined, rid: string) {
+  return rid ? decodeSwitchStats(answers?.[statsKey(rid)]) : null;
+}
+
+// Serializes local status changes; read the latest persisted map before writing the
+// status and its compact summary together through the existing atomic key patch.
+let statusQueue: Promise<unknown> = Promise.resolve();
+function withStatusWrite<T>(write: () => Promise<T>): Promise<T> {
+  const next = statusQueue.then(write, write);
+  statusQueue = next.catch(() => undefined);
+  return next;
+}
+
+export function saveSwitchTracking(me: string, rid: string, enabled: boolean) {
+  return withStatusWrite(async () => {
+    if (!me || !rid) throw new Error("Sign in again to change statistics sharing.");
+    const { answers } = await readOwnDesire(me);
+    if (enabled && parseSwitchStats(answers, rid)) return;
+    const value = enabled
+      ? JSON.stringify(beginSwitchStats(parseFreeUse(answers, rid).on, parseNoSex(answers, rid).on, Date.now()))
+      : null;
+    await patchDesireAnswers(me, { [statsKey(rid)]: value });
+  });
+}
+
+function statsPatch(answers: Record<string, string>, rid: string, free: boolean, noSex: boolean, at: number): Record<string, string> {
+  const stats = parseSwitchStats(answers, rid);
+  return stats ? { [statsKey(rid)]: JSON.stringify(advanceSwitchStats(stats, free, noSex, at)) } : {};
+}
 
 /**
  * The Wife's free use status lives on HER partner-readable desire_map.answers under the
@@ -15,12 +47,20 @@ export function parseFreeUse(answers: Record<string, string> | undefined, rid: s
     updated: typeof updated === "string" ? updated : "",
   };
 }
-export async function saveFreeUse(me: string, rid: string, on: boolean) {
-  if (!me || !rid) throw new Error("Sign in again to change your free use status.");
-  const key = checkInKey(rid);
-  await patchDesireAnswers(me, {
-    [key + "/free_use"]: on ? "on" : "off",
-    [key + "/free_use_updated"]: new Date().toISOString(),
+export function saveFreeUse(me: string, rid: string, on: boolean) {
+  return withStatusWrite(async () => {
+    if (!me || !rid) throw new Error("Sign in again to change your free use status.");
+    const { answers } = await readOwnDesire(me);
+    if (on && parseNoSex(answers, rid).on)
+      throw new Error("Turn off NO SEX yourself before enabling Free use.");
+    if (parseFreeUse(answers, rid).on === on) return;
+    const key = checkInKey(rid);
+    const at = Date.now();
+    await patchDesireAnswers(me, {
+      [key + "/free_use"]: on ? "on" : "off",
+      [key + "/free_use_updated"]: new Date(at).toISOString(),
+      ...statsPatch(answers, rid, on, parseNoSex(answers, rid).on, at),
+    });
   });
 }
 
@@ -33,18 +73,23 @@ export function parseNoSex(answers: Record<string, string> | undefined, rid: str
     updated: typeof updated === "string" ? updated : "",
   };
 }
-export async function saveNoSex(me: string, rid: string, on: boolean) {
-  if (!me || !rid) throw new Error("Sign in again to change your no-sex status.");
-  const key = checkInKey(rid);
-  const now = new Date().toISOString();
-  // One atomic patch: no-sex always clears free use, even when removing the boundary.
-  // Removing the boundary is not the same as opting back in.
-  await patchDesireAnswers(me, {
-    [key + "/no_sex"]: on ? "on" : "off",
-    [key + "/no_sex_updated"]: now,
-    [key + "/no_sex_recommended_for"]: null,
-    [key + "/free_use"]: "off",
-    [key + "/free_use_updated"]: now,
+export function saveNoSex(me: string, rid: string, on: boolean) {
+  return withStatusWrite(async () => {
+    if (!me || !rid) throw new Error("Sign in again to change your no-sex status.");
+    const { answers } = await readOwnDesire(me);
+    if (parseNoSex(answers, rid).on === on) return;
+    const key = checkInKey(rid);
+    const at = Date.now();
+    const now = new Date(at).toISOString();
+    // One patch closes the Free use interval when NO SEX is enabled.
+    await patchDesireAnswers(me, {
+      [key + "/no_sex"]: on ? "on" : "off",
+      [key + "/no_sex_updated"]: now,
+      [key + "/no_sex_recommended_for"]: null,
+      [key + "/free_use"]: "off",
+      [key + "/free_use_updated"]: now,
+      ...statsPatch(answers, rid, false, on, at),
+    });
   });
 }
 
