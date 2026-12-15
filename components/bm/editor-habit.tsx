@@ -74,7 +74,10 @@ export function HabitEditor() {
   const pickIdea = (idea: Idea) => {
     setTitle(idea.title);
     setDescription(idea.description);
-    if (idea.points != null) setPoints(String(idea.points));
+    if (idea.points != null) {
+      setPoints(String(idea.points));
+      setRewardType(idea.points === 0 ? "none" : idea.reward_currency === "tokens" ? "tokens" : "points");
+    }
     if (idea.repeat) setFrequency(idea.repeat);
     // A picked idea replaces any library link (and its chip) the editor opened with.
     setLibraryId(idea.library_entry_id ?? "");
