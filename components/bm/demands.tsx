@@ -1,3 +1,4 @@
+import { taskRewardLabel } from "~/lib/bm/task-reward";
 import React, { useState } from "react";
 import { View } from "react-native";
 import {
@@ -105,7 +106,7 @@ export function DemandVerdict({
         throw e;
       }
       if (approve && failed && deleteSeries) void refreshLibrary();
-      void invalidate("tasks", "penance", "balances", "ledger", "needs", "activity", "pet");
+      void invalidate("tasks", "penance", "balances", "ledger", "tokens", "needs", "activity", "pet", "rewardStatus");
     });
   }
   return (
@@ -151,7 +152,7 @@ export function DemandVerdict({
       {!remove && (
         <Action
           icon="Check"
-          label={sent === "approve" ? (a.busy ? "Approving…" : "Approved") : failed ? "Approve normally" : "Approve · +" + occurrence.points + " pts"}
+          label={sent === "approve" ? (a.busy ? "Approving…" : "Approved") : failed ? "Approve normally" : "Approve · " + taskRewardLabel(occurrence.points, occurrence.reward_currency, "+")}
           disabled={!!sent || a.busy}
           onPress={() => decide(true)}
         />
@@ -166,7 +167,7 @@ export function DemandVerdict({
             onPress={() => setRemove(true)}
           />
           {remove && <>
-            <Hint>All unfinished dates and future repeats will be removed. The task will be saved in the library and the recipient notified. Completed history and earned points stay intact. No new penance or deduction.</Hint>
+            <Hint>All unfinished dates and future repeats will be removed. The task will be saved in the library and the recipient notified. Completed history and earned Points or Pet Tokens stay intact. No new penance or deduction.</Hint>
             <Action danger icon="Check" label="Confirm deletion & save" disabled={!!sent || a.busy} onPress={() => decide(true, true)} />
             <SmallButton icon="X" label="Cancel" disabled={!!sent || a.busy} onPress={() => setRemove(false)} />
           </>}

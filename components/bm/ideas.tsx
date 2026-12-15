@@ -12,6 +12,7 @@ export type Idea = {
   description: string;
   /** Points earned (tasks) or the cost (rewards). */
   points?: number;
+  reward_currency?: "points" | "tokens";
   repeat?: string;
   tier?: string;
   library_entry_id?: string;
@@ -35,6 +36,7 @@ function toIdea(x: Record<string, unknown>, card: Card): Idea {
     title: str(x.title) ?? card.name,
     description: str(x.description) ?? str(x.instructions) ?? card.description,
     points: num(x.points) ?? num(x.cost),
+    reward_currency: x.reward_currency === "tokens" ? "tokens" : "points",
     repeat: str(x.frequency),
     tier: str(x.tier),
     library_entry_id: str(x.library_entry_id),

@@ -547,6 +547,18 @@
     {
       "version": "20261213044418",
       "name": "live_play_matching_audio_and_favourite_queue"
+    },
+    {
+      "version": "20261213091259",
+      "name": "account_dormancy_24h_reactivation_5m"
+    },
+    {
+      "version": "20261213093953",
+      "name": "retire_unfinished_task_series_to_library"
+    },
+    {
+      "version": "20261215230631",
+      "name": "task_reward_currency"
     }
   ],
   "production_applied_versions": [
@@ -838,6 +850,18 @@
     {
       "version": "20261213044418",
       "name": "live_play_matching_audio_and_favourite_queue"
+    },
+    {
+      "version": "20261213091259",
+      "name": "account_dormancy_24h_reactivation_5m"
+    },
+    {
+      "version": "20261213093953",
+      "name": "retire_unfinished_task_series_to_library"
+    },
+    {
+      "version": "20261215230631",
+      "name": "task_reward_currency"
     }
   ],
   "production_only_hotfixes": [
@@ -967,11 +991,11 @@
     }
   ],
   "migration_counts": {
-    "development": 136,
+    "development": 139,
     "production": 91,
-    "development_missing_in_production": 49,
+    "development_missing_in_production": 52,
     "production_only_hotfixes": 4,
-    "active_files": 140
+    "active_files": 143
   },
   "security_definer_inventory": {
     "development": {

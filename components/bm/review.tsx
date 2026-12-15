@@ -1,3 +1,4 @@
+import { taskRewardLabel } from "~/lib/bm/task-reward";
 import React, { useState } from "react";
 import { Pressable, View } from "react-native";
 import {
@@ -11,7 +12,6 @@ import {
   SmallButton,
   Text,
   formatWhen,
-  plural,
   useAction,
 } from "./ui";
 import { PhotoView } from "./photo";
@@ -224,7 +224,7 @@ function GenericReview({
         throw e;
       }
       // Points, the queue and every balance come from the server again.
-      await invalidate("tasks", "balances", "ledger", "needs", "activity");
+      await invalidate("tasks", "balances", "ledger", "tokens", "pet", "needs", "activity", "rewardStatus");
     });
   }
   return (
@@ -266,7 +266,7 @@ function GenericReview({
                 ? a.busy
                   ? "Awarding…"
                   : "Approved"
-                : "Approve & award " + plural(points, "point")
+                : points === 0 ? "Approve (no reward)" : "Approve & award " + taskRewardLabel(points, occurrence.reward_currency)
             }
             icon="Check"
             disabled={!!sent || a.busy}
@@ -350,7 +350,7 @@ export function ReviewCard({
             </Text>
           )}
         </View>
-        <PointsPill text={"+" + occurrence.points + " pts"} />
+        <PointsPill text={taskRewardLabel(occurrence.points, occurrence.reward_currency, "+")} />
       </View>
       <ReviewPanel occurrence={occurrence} title={title} compact />
     </Card>
