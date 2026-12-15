@@ -3,7 +3,8 @@ import { View } from "react-native";
 import { ErrorBox, Eyebrow, Sheet, SmallButton, Text, Toggle, useAction } from "./ui";
 import { useBM } from "~/lib/bm/provider";
 import { useDesire } from "~/lib/bm/desire";
-import { parseFreeUse, saveFreeUse, parseNoSex, saveNoSex, hasPlayRecommendation, recommendPlay } from "~/lib/bm/free-use";
+import { parseFreeUse, saveFreeUse, parseNoSex, saveNoSex, hasPlayRecommendation, recommendPlay, parseSwitchStats, saveSwitchTracking } from "~/lib/bm/free-use";
+import { formatSwitchDuration, summarizeSwitch, type SwitchCount } from "~/lib/bm/switch-stats";
 import { husbandTitle, wifeTitle } from "~/lib/bm/titles";
 import LucideIcon from "~/lib/icons/LucideIcon";
 
@@ -33,6 +34,17 @@ export function FreeUseCard({
   const status = parseFreeUse(answers, rid);
   const noSex = parseNoSex(answers, rid);
   const noSexOn = joined && noSex.on;
+  const stats = parseSwitchStats(answers, rid);
+  const [now, setNow] = React.useState(Date.now);
+  const ticking = !!stats && (status.on || noSex.on);
+  React.useEffect(() => {
+    setNow(Date.now());
+    if (!ticking) return;
+    const timer = setInterval(() => setNow(Date.now()), 15000);
+    return () => clearInterval(timer);
+  }, [ticking, status.updated, noSex.updated, rid]);
+  const [statsSettingsOpen, setStatsSettingsOpen] = React.useState(false);
+  React.useEffect(() => setStatsSettingsOpen(false), [rid]);
   const recommended = hasPlayRecommendation(answers, rid);
   const menuAvailable = husband && noSexOn && desire.ready && !desire.unavailable && !desire.error;
   React.useEffect(() => {
@@ -70,6 +82,13 @@ export function FreeUseCard({
       a.setMessage("Recommendation sent. It is entirely optional.");
     });
   const canSwitch = wife && !readOnly;
+  const changeTracking = (enabled: boolean) =>
+    void a.run(async () => {
+      if (!canSwitch || !desire.me || !rid) return;
+      await saveSwitchTracking(desire.me, rid, enabled);
+      await desire.reload();
+      setStatsSettingsOpen(false);
+    });
   const hint = noSexOn
     ? "NO SEX is on. Free use is unavailable while this boundary is active."
     : !joined
@@ -135,6 +154,9 @@ export function FreeUseCard({
           </Text>
         )}
       </Text>
+      {!readOnly && joined && stats && !desire.error && !desire.unavailable && (
+        <SwitchStatistics count={stats.free} now={now} active={status.on} />
+      )}
       {canSwitch && desire.unavailable && (
         <Text className="text-caption leading-5 text-muted-foreground">
           Free use is being connected. Saving is unavailable for now.
@@ -179,6 +201,40 @@ export function FreeUseCard({
           </Text>
         )}
       </Text>
+      {!readOnly && joined && stats && !desire.error && !desire.unavailable && (
+        <SwitchStatistics count={stats.noSex} now={now} active={noSex.on} />
+      )}
+      {!readOnly && canSwitch && joined && (
+        <View className="gap-2 rounded-2xl border border-border bg-card p-3">
+          <View className="flex-row items-center justify-between gap-2">
+            <View className="flex-1">
+              <Text className="text-h6">Share switch statistics</Text>
+              <Text className="text-caption text-muted-foreground">
+                Track switch duration and frequency in both Lairs. Optional; not a measure of consent or an obligation.
+              </Text>
+            </View>
+            <Toggle label="Share switch statistics" value={!!stats} disabled={disabled}
+              onPress={() => setStatsSettingsOpen(true)} />
+          </View>
+          {!!stats && (
+            <Text className="text-caption text-muted-foreground">
+              Tracking since {shortDate(new Date(stats.since).toISOString())}. Includes time tracked after enabling.
+            </Text>
+          )}
+          <Sheet open={statsSettingsOpen && canSwitch} onClose={() => setStatsSettingsOpen(false)}
+            title={stats ? "Stop sharing statistics?" : "Share switch statistics?"}>
+            <Text className="text-caption leading-5 text-muted-foreground">
+              {stats
+                ? "This stops tracking and clears the saved counters for both partners. Your switches stay unchanged."
+                : "Both partners will see how often each switch is on and for how long. Tracking starts now. You can stop sharing and clear the counters at any time. Both phones should use the updated app."}
+            </Text>
+            <View className="self-start">
+              <SmallButton icon="Check" label={stats ? "Stop and clear" : "Start tracking"}
+                disabled={disabled} onPress={() => changeTracking(!stats)} />
+            </View>
+          </Sheet>
+        </View>
+      )}
       {wife && noSexOn && (
         <View className="gap-2 rounded-2xl border border-border bg-card p-3">
           <Text className="text-h6">Your husband’s Gooner menu is open.</Text>
@@ -228,6 +284,38 @@ export function FreeUseCard({
         <Text className="text-caption leading-5 text-secondary-foreground">{a.message}</Text>
       )}
     </View>
+    </View>
+  );
+}
+
+function SwitchStatistics({ count, now, active }: { count: SwitchCount; now: number; active: boolean }) {
+  // Do not display a stale running interval if an older client changed the switch.
+  const consistent = (count.startedAt !== null) === active;
+  const summary = summarizeSwitch(count, now);
+  return (
+    <View className="gap-2 rounded-2xl border border-border bg-card p-3">
+      <Eyebrow>Switch statistics</Eyebrow>
+      {consistent ? (
+        <>
+          <Text className="text-h5">{active ? formatSwitchDuration(summary.currentMs) + " on now" : "Not active"}</Text>
+          <View className="flex-row flex-wrap gap-3">
+            <View className="flex-1">
+              <Text className="text-h6">{summary.count}</Text>
+              <Text className="text-caption text-muted-foreground">Times on</Text>
+            </View>
+            <View className="flex-1">
+              <Text className="text-h6">{formatSwitchDuration(summary.totalMs)}</Text>
+              <Text className="text-caption text-muted-foreground">Total on</Text>
+            </View>
+            <View className="flex-1">
+              <Text className="text-h6">{formatSwitchDuration(summary.averageMs)}</Text>
+              <Text className="text-caption text-muted-foreground">Average</Text>
+            </View>
+          </View>
+        </>
+      ) : (
+        <Text className="text-caption text-muted-foreground">Counters are out of sync. Use the updated app on both phones, or restart tracking.</Text>
+      )}
     </View>
   );
 }
