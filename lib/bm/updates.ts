@@ -10,6 +10,7 @@ export const UPDATES: Update[] = [
   {
     date: "2026-12-14",
     items: [
+      "Optional switch statistics in the Lair show activation counts, current duration, total time and average duration for Free use and NO SEX. The wife can enable sharing or clear the counters without changing her switches.",
       "A matching NO SEX switch appears below Free use. Only the wife changes her status; both partners can see it. Turning it on clears Free use.",
       "While NO SEX is active, the husband can open the Gooner menu, and the wife can send an optional recommendation. Turning NO SEX off closes the menu and clears the recommendation.",
     ],
