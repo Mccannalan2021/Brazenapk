@@ -1,8 +1,12 @@
 import { checkInKey } from "./check-in";
 import { patchDesireAnswers, readOwnDesire } from "./desire";
-import { advanceSwitchStats, beginSwitchStats, decodeSwitchStats } from "./switch-stats";
+import { advanceSwitchStats, beginSwitchStats, decodeSwitchStats, closedSwitchIntervals, decodeSwitchHistory, encodeSwitchHistory, SWITCH_HISTORY_CHUNKS } from "./switch-stats";
 
 const statsKey = (rid: string) => checkInKey(rid) + "/switch_stats_v1";
+const historyKeys = (rid: string) => Array.from({ length: SWITCH_HISTORY_CHUNKS }, (_, i) => checkInKey(rid) + "/switch_history_" + i);
+export function parseSwitchHistory(answers: Record<string, string> | undefined, rid: string) {
+  return rid ? decodeSwitchHistory(historyKeys(rid).map(key => answers?.[key])) : [];
+}
 export function parseSwitchStats(answers: Record<string, string> | undefined, rid: string) {
   return rid ? decodeSwitchStats(answers?.[statsKey(rid)]) : null;
 }
@@ -24,13 +28,23 @@ export function saveSwitchTracking(me: string, rid: string, enabled: boolean) {
     const value = enabled
       ? JSON.stringify(beginSwitchStats(parseFreeUse(answers, rid).on, parseNoSex(answers, rid).on, Date.now()))
       : null;
-    await patchDesireAnswers(me, { [statsKey(rid)]: value });
+    await patchDesireAnswers(me, { [statsKey(rid)]: value, ...Object.fromEntries(historyKeys(rid).map(key => [key, null])) });
   });
 }
 
-function statsPatch(answers: Record<string, string>, rid: string, free: boolean, noSex: boolean, at: number): Record<string, string> {
+function statsPatch(answers: Record<string, string>, rid: string, free: boolean, noSex: boolean, at: number): Record<string, string | null> {
   const stats = parseSwitchStats(answers, rid);
-  return stats ? { [statsKey(rid)]: JSON.stringify(advanceSwitchStats(stats, free, noSex, at)) } : {};
+  if (!stats) return {};
+  const next = advanceSwitchStats(stats, free, noSex, at);
+  const patch: Record<string, string | null> = { [statsKey(rid)]: JSON.stringify(next) };
+  const closed = closedSwitchIntervals(stats, next, at);
+  if (closed.length) {
+    const chunks = encodeSwitchHistory([...parseSwitchHistory(answers, rid), ...closed]);
+    historyKeys(rid).forEach((key, i) => {
+      if ((answers[key] ?? null) !== chunks[i]) patch[key] = chunks[i] ?? null;
+    });
+  }
+  return patch;
 }
 
 /**
