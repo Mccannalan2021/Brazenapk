@@ -21,7 +21,7 @@ export function HusbandCheckIn({ desire }: { desire: ReturnType<typeof useDesire
   React.useEffect(() => { setDraft(null); setHidden(false); }, [rid, desire.me]);
   const shown = husband ? draft ?? saved : saved;
   const value = shown ?? 1;
-  const face = value <= 20 ? "😊" : value <= 40 ? "🙂" : value <= 60 ? "😐" : value <= 80 ? "😕" : "😣";
+  const face = value <= 10 ? "😌" : value <= 25 ? "😐" : value <= 40 ? "😕" : value <= 55 ? "😟" : value <= 70 ? "😰" : value <= 85 ? "😣" : value <= 95 ? "😫" : "😩";
   const disabled = a.busy || desire.loading || desire.unavailable || !!desire.error;
   const save = (next: number | null) => void a.run(async () => {
     if (!husband || !desire.me || !rid || disabled) return;
@@ -53,7 +53,7 @@ export function HusbandCheckIn({ desire }: { desire: ReturnType<typeof useDesire
       ) : (
         <>
           {shown !== null && <View className="h-3 overflow-hidden rounded-full bg-muted" accessibilityRole="progressbar" accessibilityValue={{ min: 1, max: 100, now: value }}>
-            <View className="h-full rounded-full bg-tertiary" style={{ width: value + "%" as `${number}%` }} />
+            <View className="h-full rounded-full bg-tertiary" style={{ width: `${value}%` }} />
           </View>}
           <View className="self-start"><SmallButton icon="X" label="Hide for now" onPress={() => setHidden(true)} /></View>
         </>
