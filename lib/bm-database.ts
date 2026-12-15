@@ -2200,6 +2200,7 @@ export type Database = {
           softer: string;
           steps: string[];
           suggested_points: number | null;
+          suggested_currency: string;
           suggested_repeat: string | null;
           time_needed: string;
           updated_at: string;
@@ -2222,6 +2223,7 @@ export type Database = {
           softer?: string;
           steps?: string[];
           suggested_points?: number | null;
+          suggested_currency?: string;
           suggested_repeat?: string | null;
           time_needed?: string;
           updated_at?: string;
@@ -2244,6 +2246,7 @@ export type Database = {
           softer?: string;
           steps?: string[];
           suggested_points?: number | null;
+          suggested_currency?: string;
           suggested_repeat?: string | null;
           time_needed?: string;
           updated_at?: string;
