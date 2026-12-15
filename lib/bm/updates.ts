@@ -8,6 +8,13 @@ export type Update = { date: string; items: string[] };
 
 export const UPDATES: Update[] = [
   {
+    date: "2026-12-14",
+    items: [
+      "A matching NO SEX switch appears below Free use. Only the wife changes her status; both partners can see it. Turning it on clears Free use.",
+      "While NO SEX is active, the husband can open the Gooner menu, and the wife can send an optional recommendation. Turning NO SEX off closes the menu and clears the recommendation.",
+    ],
+  },
+  {
     date: "2026-12-13",
     items: [
       "When reviewing Not Completed, the task giver can choose to delete the entire recurring task and save it to the shared library. The recipient is notified; completed history and earned points stay intact.",
