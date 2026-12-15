@@ -14,7 +14,7 @@ assert.equal(label(1, "tokens"), "1 Pet Token");
 assert.equal(label(1, "points"), "1 Point");
 assert.equal(label(0, "tokens", "+"), "No reward");
 assert.equal(label(3), "3 Points");
-const sql = read("supabase/review/task_reward_currency.sql");
+const sql = read("supabase/migrations/20261215230631_task_reward_currency.sql");
 assert.match(sql, /reward_currency text not null default 'points'/);
 assert.match(sql, /if o.points > 0 then\s+if o.reward_currency='tokens' then/);
 assert.match(sql, /token_post\(rid,o.completed_by,o.points,'task_completed','award:'\|\|o.id/);
