@@ -55,6 +55,10 @@ export function HabitEditor() {
   const [points, setPoints] = useState(
     String(item?.points ?? (typeof prefill.points === "number" ? prefill.points : house.economy.basePoints)),
   );
+  const [rewardType, setRewardType] = useState<"points" | "tokens" | "none">(
+    item?.points === 0 || (!item && prefill.points === 0) ? "none"
+      : (item?.reward_currency ?? prefill.reward_currency) === "tokens" ? "tokens" : "points",
+  );
   const [active, setActive] = useState((item?.active ?? true) ? "active" : "inactive");
   const allowed = bm.relationship?.role === "husband";
   // Every demand carries its penance and an optional deadline (contract B3).
@@ -93,7 +97,8 @@ export function HabitEditor() {
       due_at: due,
       frequency,
       interval_days: intervalDays,
-      points: wholeNumber(points, "Points"),
+      points: rewardType === "none" ? 0 : wholeNumber(points, rewardType === "tokens" ? "Pet Tokens" : "Points"),
+      reward_currency: rewardType === "tokens" ? "tokens" : "points",
       reminder_minutes: remind,
       timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
       penance_title: task ? null : penanceTitle.trim() || null,
@@ -140,7 +145,7 @@ export function HabitEditor() {
       one={task ? "task" : one}
       allowed={allowed}
       editing={!!item}
-      subtitle={task ? "Something small and sweet. It pays points once you approve it." : preciseSubtitle(bm.relationship)}
+      subtitle={task ? "Choose whether it earns Points, Pet Tokens, or no reward." : preciseSubtitle(bm.relationship)}
       denied={"Only your " + husbandTitle(bm.relationship) + (task ? " sets tasks." : " sets Good Girl tasks.")}
       action={a}
       onSave={save}
@@ -186,25 +191,35 @@ export function HabitEditor() {
         onChange={(v) => {
           setDifficulty(v);
           // A suggestion only: he can still type any value below.
-          setPoints(String(suggestedPoints(house, v as Difficulty)));
+          if (rewardType === "points") setPoints(String(suggestedPoints(house, v as Difficulty)));
         }}
         display={(v) =>
           (DIFFICULTIES.find((d) => d.key === v)?.label ?? v) +
-          " · " +
-          suggestedPoints(house, v as Difficulty)
+          (rewardType === "points" ? " · " + suggestedPoints(house, v as Difficulty) + " Points" : "")
         }
       />
-      <Field
-        label="Points she earns"
-        value={points}
-        onChange={setPoints}
-        keyboard="numeric"
-        maxLength={7}
+      <Choice
+        label="Reward type"
+        choices={["points", "tokens", "none"]}
+        value={rewardType}
+        display={(v) => v === "tokens" ? "Pet Tokens" : v === "none" ? "No reward" : "Points"}
+        onChange={(v) => {
+          if (v === "points" || v === "tokens" || v === "none") setRewardType(v);
+        }}
       />
+      <Hint>Points are for point-priced rewards. Pet Tokens are a separate balance for pet care and token-priced rewards.</Hint>
+      {rewardType !== "none" && (
+        <Field
+          label={rewardType === "tokens" ? "Pet Tokens she earns" : "Points she earns"}
+          value={points}
+          onChange={setPoints}
+          keyboard="numeric"
+          maxLength={7}
+        />
+      )}
       <Hint>
-        Picking a difficulty suggests points from your house settings; the number is always yours to
-        set. Each repeat earns points once — after you approve it. Changing the schedule only
-        touches what’s still pending; what’s done stays done.
+        Each approved repeat pays only the selected reward once. No reward pays nothing.
+        Submitted and completed occurrences keep their original reward when you change a task.
       </Hint>
       <View className="flex-row items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3">
         <View className="flex-1 gap-0.5">
@@ -219,7 +234,7 @@ export function HabitEditor() {
       </View>
       {task ? (
         <Hint>
-          A task has no penance — it’s a sweet little thing she does for points. Want a penance
+          A task has no penance and can have either reward type or none. Want a penance
           attached? Set it as a Good Girl demand instead.
         </Hint>
       ) : (
