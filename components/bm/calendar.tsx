@@ -25,6 +25,9 @@ import { memberName, useBM } from "~/lib/bm/provider";
 import { useData } from "~/lib/bm/data";
 import { validPhotoPath } from "~/lib/bm/photos";
 import { calendarData, dayKey } from "~/lib/bm/calendar";
+import { useDesire } from "~/lib/bm/desire";
+import { parseFreeUse, parseNoSex, parseSwitchStats, parseSwitchHistory } from "~/lib/bm/free-use";
+import { calendarSwitchIntervals, switchDayStats, formatSwitchDuration } from "~/lib/bm/switch-stats";
 
 /** The intimate details, tucked behind "More details" so the form stays short. */
 const DETAIL_FIELDS: {
@@ -69,6 +72,9 @@ export function CalendarScreen({ header }: { header?: React.ReactNode } = {}) {
   const bm = useBM(),
     pull = useAction();
   const rec = useData("records");
+  const desire = useDesire();
+  const { reload: reloadDesire } = desire;
+  const [switchNow, setSwitchNow] = useState(Date.now);
   const today = dayKey(new Date());
   const [selected, setSelected] = useState(today),
     [month, setMonth] = useState(new Date(new Date().getFullYear(), new Date().getMonth(), 1));
@@ -77,11 +83,27 @@ export function CalendarScreen({ header }: { header?: React.ReactNode } = {}) {
   const [gridWidth, setGridWidth] = useState(0);
   const { refresh } = bm;
   const rid = bm.relationship?.relationship_id ?? "";
+  const answers = (bm.relationship?.role === "wife" ? desire.mine : desire.theirs)?.answers;
+  const switchStats = bm.relationship?.partner_joined && desire.ready && !desire.error && !desire.unavailable
+    ? parseSwitchStats(answers, rid) : null;
+  const freeOn = parseFreeUse(answers, rid).on;
+  const noSexOn = parseNoSex(answers, rid).on;
+  const switchIntervals = switchStats
+    ? calendarSwitchIntervals(parseSwitchHistory(answers, rid), switchStats, freeOn, noSexOn, switchNow)
+    : [];
+  const selectedSwitch = switchDayStats(switchIntervals, new Date(selected + "T12:00:00"));
   useFocusEffect(
     useCallback(() => {
       void refresh();
-    }, [refresh]),
+      void reloadDesire();
+      setSwitchNow(Date.now());
+    }, [refresh, reloadDesire]),
   );
+  useEffect(() => {
+    if (!switchStats || !(freeOn || noSexOn)) return;
+    const timer = setInterval(() => setSwitchNow(Date.now()), 15000);
+    return () => clearInterval(timer);
+  }, [!!switchStats, freeOn, noSexOn]);
   const entries = rec.notes
     .filter((n) => calendarData(n.body)?.date === selected)
     .sort((x, y) => x.created_at.localeCompare(y.created_at));
@@ -122,7 +144,10 @@ export function CalendarScreen({ header }: { header?: React.ReactNode } = {}) {
         data={rec.ready ? entries : []}
         keyExtractor={(n) => n.id}
         refreshing={pull.busy}
-        onRefresh={() => void pull.run(() => bm.refresh())}
+        onRefresh={() => void pull.run(async () => {
+          await Promise.all([bm.refresh(), reloadDesire()]);
+          setSwitchNow(Date.now());
+        })}
         contentContainerClassName="px-5 pt-6 pb-12 gap-4 w-full max-w-2xl self-center"
         ListHeaderComponent={
           <View className="gap-4">
@@ -175,6 +200,7 @@ export function CalendarScreen({ header }: { header?: React.ReactNode } = {}) {
                   {days.map((d) => {
                     const key = dayKey(d),
                       active = key === selected;
+                    const switchDay = switchDayStats(switchIntervals, d);
                     return (
                       <Pressable
                         key={key}
@@ -185,7 +211,7 @@ export function CalendarScreen({ header }: { header?: React.ReactNode } = {}) {
                             month: "long",
                             day: "numeric",
                             year: "numeric",
-                          }) + (marked.has(key) ? ", has entries" : "")
+                          }) + (marked.has(key) ? ", has entries" : "") + (switchDay.freeMs > 0 ? ", Free use recorded" : "") + (switchDay.noSexMs > 0 ? ", NO SEX recorded" : "")
                         }
                         accessibilityState={{ selected: active }}
                         onPress={() => setSelected(key)}
@@ -211,21 +237,35 @@ export function CalendarScreen({ header }: { header?: React.ReactNode } = {}) {
                         >
                           {d.getDate()}
                         </Text>
-                        {marked.has(key) && (
-                          <View
-                            className={
-                              active
-                                ? "h-1 w-1 rounded-full bg-primary-foreground"
-                                : "h-1 w-1 rounded-full bg-primary"
-                            }
-                          />
-                        )}
+                        <View className="flex-row items-center justify-center gap-1">
+                          {marked.has(key) && (
+                            <View className={active ? "h-1 w-1 rounded-full bg-primary-foreground" : "h-1 w-1 rounded-full bg-primary"} />
+                          )}
+                          {switchDay.freeMs > 0 && (
+                            <View style={{ backgroundColor: "#16a34a", width: 6, height: 6, borderRadius: 3 }} />
+                          )}
+                          {switchDay.noSexMs > 0 && (
+                            <View style={{ backgroundColor: "#dc2626", width: 6, height: 6, borderRadius: 3 }} />
+                          )}
+                        </View>
                       </Pressable>
                     );
                   })}
                 </View>
               </View>
               <Hint>A dot means someone wrote about that day.</Hint>
+              {!!switchStats && (
+                <View className="flex-row flex-wrap items-center gap-3">
+                  <View className="flex-row items-center gap-1">
+                    <View style={{ backgroundColor: "#16a34a", width: 8, height: 8, borderRadius: 4 }} />
+                    <Text className="text-caption text-muted-foreground">Free use</Text>
+                  </View>
+                  <View className="flex-row items-center gap-1">
+                    <View style={{ backgroundColor: "#dc2626", width: 8, height: 8, borderRadius: 4 }} />
+                    <Text className="text-caption text-muted-foreground">NO SEX</Text>
+                  </View>
+                </View>
+              )}
             </Card>
             <Section
               title={new Date(selected + "T12:00:00").toLocaleDateString(undefined, {
@@ -234,6 +274,14 @@ export function CalendarScreen({ header }: { header?: React.ReactNode } = {}) {
                 month: "long",
               })}
             >
+              {!!switchStats && (
+                <Card>
+                  <Text className="text-h6">Switch statistics for this day</Text>
+                  <Text className="text-body">Free use: {formatSwitchDuration(selectedSwitch.freeMs)} ({selectedSwitch.freeCount} intervals)</Text>
+                  <Text className="text-body">NO SEX: {formatSwitchDuration(selectedSwitch.noSexMs)} ({selectedSwitch.noSexCount} intervals)</Text>
+                  <Hint>Latest 120 completed intervals and current status, shown in your local timezone. Switch status does not record activity or imply consent.</Hint>
+                </Card>
+              )}
               <Action
                 label={own ? "Edit my entry" : "Add my entry"}
                 icon={own ? "Pencil" : "Plus"}
