@@ -30,6 +30,7 @@ import {
   useAssignmentList,
 } from "./assignments-shared";
 import { errorMessage } from "~/lib/bm/client";
+import { taskRewardLabel } from "~/lib/bm/task-reward";
 import { useData } from "~/lib/bm/data";
 import LucideIcon from "~/lib/icons/LucideIcon";
 import type { Photo } from "~/lib/bm/photos";
@@ -211,6 +212,7 @@ export function HabitsScreen({ variant = "demand" }: { variant?: "demand" | "tas
         due: deadline?.toISOString(),
         completed: o.completed_at,
         points: o.points,
+        currency: o.reward_currency,
         frequency:
           h.frequency === "custom" ? "Every " + plural(h.interval_days ?? 1, "day") : h.frequency,
         habit: h,
@@ -232,6 +234,7 @@ export function HabitsScreen({ variant = "demand" }: { variant?: "demand" | "tas
         active: false,
         assigned_to: h.assigned_to,
         points: h.points,
+        currency: h.reward_currency,
         frequency: h.frequency === "custom" ? "Every " + h.interval_days + " days" : h.frequency,
         habit: h,
         status: "Inactive",
@@ -245,6 +248,7 @@ export function HabitsScreen({ variant = "demand" }: { variant?: "demand" | "tas
         assigned_to: h.assigned_to,
         due: h.due_at,
         points: h.points,
+        currency: h.reward_currency,
         frequency: h.frequency,
         habit: h,
         status: h.assigned_to ? "Upcoming" : "Awaiting partner",
@@ -395,7 +399,7 @@ export function HabitsScreen({ variant = "demand" }: { variant?: "demand" | "tas
           <Text quote={where} className="flex-1 text-h4">
             {r.title}
           </Text>
-          {r.points !== undefined && <PointsPill text={"+" + r.points + " pts"} />}
+          {r.points !== undefined && <PointsPill text={taskRewardLabel(r.points, r.currency, "+")} />}
         </View>
         {!!r.description && (
           <Text quote={where} className="text-body leading-6 text-muted-foreground" numberOfLines={3}>
@@ -545,7 +549,7 @@ export function HabitsScreen({ variant = "demand" }: { variant?: "demand" | "tas
           <Text quote={where} className="flex-1 text-h4">
             {r.title}
           </Text>
-          {r.points !== undefined && <PointsPill text={"+" + r.points + " pts"} />}
+          {r.points !== undefined && <PointsPill text={taskRewardLabel(r.points, r.currency, "+")} />}
         </View>
         {!!r.description && (
           <Text
@@ -563,7 +567,7 @@ export function HabitsScreen({ variant = "demand" }: { variant?: "demand" | "tas
               text={DIFFICULTIES.find((d) => d.key === difficulty)?.label ?? cap(difficulty)}
             />
           )}
-          {r.review !== "approved" && r.points !== undefined && (
+          {r.review !== "approved" && (r.points ?? 0) > 0 && (
             <Meta icon="Sparkles" tone="gold" text="On approval" />
           )}
         </CardMeta>
@@ -611,8 +615,8 @@ export function HabitsScreen({ variant = "demand" }: { variant?: "demand" | "tas
       subtitle={
         task
           ? husband
-            ? "Little things for " + her + " — sweet, simple, and they pay points."
-            : "Little tasks from " + his + ". Tick them off, earn your points."
+            ? "Little things for " + her + " — choose Points, Pet Tokens or no reward."
+            : "Little tasks from " + his + ". Complete them to earn the reward shown."
           : husband
             ? "Your demands for " + her + ", each with its penance. Obedience pays."
             : "Demands from " + his + ". Done as you were told, or the penance underneath."
