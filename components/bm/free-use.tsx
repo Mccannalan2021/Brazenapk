@@ -1,9 +1,9 @@
 import React from "react";
 import { View } from "react-native";
-import { ErrorBox, Eyebrow, Text, Toggle, useAction } from "./ui";
+import { ErrorBox, Eyebrow, Sheet, SmallButton, Text, Toggle, useAction } from "./ui";
 import { useBM } from "~/lib/bm/provider";
 import { useDesire } from "~/lib/bm/desire";
-import { parseFreeUse, saveFreeUse, parseNoSex, saveNoSex } from "~/lib/bm/free-use";
+import { parseFreeUse, saveFreeUse, parseNoSex, saveNoSex, hasPlayRecommendation, recommendPlay } from "~/lib/bm/free-use";
 import { husbandTitle, wifeTitle } from "~/lib/bm/titles";
 import LucideIcon from "~/lib/icons/LucideIcon";
 
@@ -26,11 +26,18 @@ export function FreeUseCard({
     a = useAction();
   const rid = bm.relationship?.relationship_id ?? "";
   const wife = bm.relationship?.role === "wife";
+  const husband = bm.relationship?.role === "husband";
+  const [goonerOpen, setGoonerOpen] = React.useState(false);
   const joined = !!bm.relationship?.partner_joined;
   const answers = (wife ? desire.mine : desire.theirs)?.answers;
   const status = parseFreeUse(answers, rid);
   const noSex = parseNoSex(answers, rid);
   const noSexOn = joined && noSex.on;
+  const recommended = hasPlayRecommendation(answers, rid);
+  const menuAvailable = husband && noSexOn && desire.ready && !desire.unavailable && !desire.error;
+  React.useEffect(() => {
+    if (!menuAvailable) setGoonerOpen(false);
+  }, [menuAvailable, rid, noSex.updated]);
   const her = wifeTitle(bm.relationship),
     him = husbandTitle(bm.relationship);
   const on = joined && status.on;
@@ -53,7 +60,14 @@ export function FreeUseCard({
       if (!wife || readOnly || !desire.me || !rid) throw new Error("Only you can change your NO SEX status.");
       await saveNoSex(desire.me, rid, !noSex.on);
       await desire.reload();
-      a.setMessage(!noSex.on ? "NO SEX is on. Free use is off." : "NO SEX is off. Free use remains off.");
+      a.setMessage(!noSex.on ? "NO SEX is on. Your husband’s Gooner menu is open. You can recommend play if you want." : "NO SEX is off. Free use remains off.");
+    });
+  const sendRecommendation = () =>
+    void a.run(async () => {
+      if (!wife || readOnly || !desire.me || !noSexOn) return;
+      await recommendPlay(desire.me, rid, noSex);
+      await desire.reload();
+      a.setMessage("Recommendation sent. It is entirely optional.");
     });
   const canSwitch = wife && !readOnly;
   const hint = noSexOn
@@ -165,6 +179,50 @@ export function FreeUseCard({
           </Text>
         )}
       </Text>
+      {wife && noSexOn && (
+        <View className="gap-2 rounded-2xl border border-border bg-card p-3">
+          <Text className="text-h6">Your husband’s Gooner menu is open.</Text>
+          <Text className="text-caption text-muted-foreground">
+            You can recommend play if you want. Your NO SEX boundary remains in effect.
+          </Text>
+          {canSwitch && (
+            <View className="self-start">
+              <SmallButton
+                icon="Flame"
+                label={recommended ? "Play recommended" : "Recommend play"}
+                disabled={disabled || recommended}
+                onPress={sendRecommendation}
+              />
+            </View>
+          )}
+        </View>
+      )}
+      {menuAvailable && (
+        <View className="gap-2">
+          <View className="self-start">
+            <SmallButton icon="Flame" label="Gooner" onPress={() => setGoonerOpen(true)} />
+          </View>
+          <Sheet
+            open={goonerOpen && !!menuAvailable}
+            onClose={() => setGoonerOpen(false)}
+            title="Gooner"
+            eyebrow="NO SEX is active"
+          >
+            <Text className="text-caption leading-5 text-muted-foreground">
+              Her NO SEX boundary remains in effect. Any personal activity is optional and your own choice.
+            </Text>
+            <View className="gap-2 rounded-2xl border border-border bg-card p-4">
+              <Eyebrow>Recommendations</Eyebrow>
+              <Text className="text-h6">
+                {recommended ? "Your wife recommended play." : "No recommendation yet."}
+              </Text>
+              <Text className="text-caption text-muted-foreground">
+                A recommendation is not a requirement or a change to her boundary.
+              </Text>
+            </View>
+          </Sheet>
+        </View>
+      )}
       <ErrorBox message={a.error} />
       {!!a.message && (
         <Text className="text-caption leading-5 text-secondary-foreground">{a.message}</Text>
