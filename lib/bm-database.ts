@@ -1459,6 +1459,7 @@ export type Database = {
           outcome: string | null;
           penance_id: string | null;
           points: number;
+          reward_currency: string;
           relationship_id: string;
           review_feedback: string | null;
           review_status: string | null;
@@ -1477,6 +1478,7 @@ export type Database = {
           outcome?: string | null;
           penance_id?: string | null;
           points: number;
+          reward_currency?: string;
           relationship_id: string;
           review_feedback?: string | null;
           review_status?: string | null;
@@ -1495,6 +1497,7 @@ export type Database = {
           outcome?: string | null;
           penance_id?: string | null;
           points?: number;
+          reward_currency?: string;
           relationship_id?: string;
           review_feedback?: string | null;
           review_status?: string | null;
@@ -1545,6 +1548,7 @@ export type Database = {
           penance_tier: string | null;
           penance_title: string | null;
           points: number;
+          reward_currency: string;
           relationship_id: string;
           reminder_minutes: number | null;
           timezone: string;
@@ -1569,6 +1573,7 @@ export type Database = {
           penance_tier?: string | null;
           penance_title?: string | null;
           points?: number;
+          reward_currency?: string;
           relationship_id: string;
           reminder_minutes?: number | null;
           timezone?: string;
@@ -1593,6 +1598,7 @@ export type Database = {
           penance_tier?: string | null;
           penance_title?: string | null;
           points?: number;
+          reward_currency?: string;
           relationship_id?: string;
           reminder_minutes?: number | null;
           timezone?: string;
@@ -4888,6 +4894,7 @@ export type Database = {
           outcome: string | null;
           penance_id: string | null;
           points: number;
+          reward_currency: string;
           relationship_id: string;
           review_feedback: string | null;
           review_status: string | null;
@@ -5021,6 +5028,7 @@ export type Database = {
           outcome: string | null;
           penance_id: string | null;
           points: number;
+          reward_currency: string;
           relationship_id: string;
           review_feedback: string | null;
           review_status: string | null;
@@ -5057,6 +5065,7 @@ export type Database = {
           outcome: string | null;
           penance_id: string | null;
           points: number;
+          reward_currency: string;
           relationship_id: string;
           review_feedback: string | null;
           review_status: string | null;
@@ -6192,6 +6201,7 @@ export type Database = {
           outcome: string | null;
           penance_id: string | null;
           points: number;
+          reward_currency: string;
           relationship_id: string;
           review_feedback: string | null;
           review_status: string | null;
@@ -6557,6 +6567,7 @@ export type Database = {
           outcome: string | null;
           penance_id: string | null;
           points: number;
+          reward_currency: string;
           relationship_id: string;
           review_feedback: string | null;
           review_status: string | null;
@@ -6584,6 +6595,7 @@ export type Database = {
           outcome: string | null;
           penance_id: string | null;
           points: number;
+          reward_currency: string;
           relationship_id: string;
           review_feedback: string | null;
           review_status: string | null;
