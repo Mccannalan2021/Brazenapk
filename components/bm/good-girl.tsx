@@ -128,16 +128,20 @@ function LevelBar({ value }: { value: number }) {
 }
 
 /** His slider: drag or tap anywhere on the track; − / + nudge by 5 for precision. */
-function LevelSlider({
+export function LevelSlider({
   value,
   label,
   onDrag,
   onCommit,
+  min = 0,
+  step = 5,
 }: {
   value: number;
   label: string;
   onDrag: (v: number) => void;
   onCommit: (v: number) => void;
+  min?: number;
+  step?: number;
 }) {
   const track = useRef<View>(null);
   const geo = useRef({ left: 0, width: 1 });
@@ -150,7 +154,7 @@ function LevelSlider({
     });
   const responder = useMemo(() => {
     const at = (x: number) =>
-      Math.min(100, Math.max(0, Math.round(((x - geo.current.left) / geo.current.width) * 100)));
+      Math.min(100, Math.max(min, Math.round(((x - geo.current.left) / geo.current.width) * (100 - min) + min)));
     return PanResponder.create({
       onStartShouldSetPanResponder: () => true,
       onMoveShouldSetPanResponder: () => true,
@@ -171,11 +175,12 @@ function LevelSlider({
       onPanResponderRelease: () => handlers.current.onCommit(last.current),
       onPanResponderTerminate: () => handlers.current.onCommit(last.current),
     });
-  }, []);
-  const nudge = (d: number) => onCommit(Math.min(100, Math.max(0, Math.round(value) + d)));
+  }, [min]);
+  const nudge = (d: number) => onCommit(Math.min(100, Math.max(min, Math.round(value) + d)));
+  const percent = ((value - min) / (100 - min)) * 100;
   return (
     <View className="flex-row items-center gap-3">
-      <Nudge icon="Minus" label="Lower by 5" onPress={() => nudge(-5)} />
+      <Nudge icon="Minus" label={"Lower by " + step} onPress={() => nudge(-step)} />
       <View
         ref={track}
         onLayout={measure}
@@ -184,32 +189,32 @@ function LevelSlider({
         accessibilityRole="adjustable"
         accessibilityLabel={label}
         accessibilityValue={{
-          min: 0,
+          min,
           max: 100,
           now: Math.round(value),
           text: Math.round(value) + "%",
         }}
         role="slider"
-        aria-valuemin={0}
+        aria-valuemin={min}
         aria-valuemax={100}
         aria-valuenow={Math.round(value)}
         accessibilityActions={[{ name: "increment" }, { name: "decrement" }]}
-        onAccessibilityAction={(e) => nudge(e.nativeEvent.actionName === "increment" ? 5 : -5)}
+        onAccessibilityAction={(e) => nudge(e.nativeEvent.actionName === "increment" ? step : -step)}
         style={styles.track}
         className="flex-1 justify-center web:cursor-pointer"
       >
         <View className="h-4 overflow-hidden rounded-full bg-muted">
-          <View className="h-full rounded-full bg-tertiary" style={{ width: `${value}%` }} />
+          <View className="h-full rounded-full bg-tertiary" style={{ width: `${percent}%` }} />
         </View>
         <View
           pointerEvents="none"
-          style={[styles.thumb, { left: `${value}%` }]}
+          style={[styles.thumb, { left: `${percent}%` }]}
           className="items-center justify-center rounded-full border-2 border-tertiary bg-background"
         >
           <LucideIcon name="Heart" className="h-3.5 w-3.5 text-tertiary" />
         </View>
       </View>
-      <Nudge icon="Plus" label="Raise by 5" onPress={() => nudge(5)} />
+      <Nudge icon="Plus" label={"Raise by " + step} onPress={() => nudge(step)} />
     </View>
   );
 }
