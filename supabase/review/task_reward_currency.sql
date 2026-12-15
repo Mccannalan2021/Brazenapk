@@ -12,21 +12,62 @@ alter table public.bm_library_entries add column suggested_currency text not nul
 alter table public.bm_pet_token_ledger drop constraint bm_pet_token_ledger_reason_check,
   add constraint bm_pet_token_ledger_reason_check check (reason in ('reminder','paw_coins','pet_purchase','pet_reward','adjustment','task_completed'));
 
--- The existing assignment guard runs first and establishes authorization and assignee.
--- This private trigger restricts the new currency to the wife's task economy.
-create function bm_private.task_reward_currency_guard() returns trigger
-language plpgsql set search_path = '' as $guard$
+-- Reuse the existing authorized assignment guard; no extra privileges or exposed functions.
+CREATE OR REPLACE FUNCTION bm_private.assignment_guard()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare wife uuid; partner uuid;
 begin
-  if new.reward_currency='tokens' and new.assigned_to is not null
-    and new.assigned_to is distinct from bm_private.member_with_role(new.relationship_id,'wife') then
-    raise exception 'Pet Tokens are only available for tasks assigned to the wife' using errcode='42501';
+  if current_setting('bm.syncing', true) = 'on' then return new; end if;
+  if tg_op='UPDATE' and exists(select 1 from public.bm_relationships where id=old.relationship_id and closed_at is not null)
+    and (to_jsonb(new)-array['assigned_to','created_by'])=(to_jsonb(old)-array['assigned_to','created_by'])
+    and (new.assigned_to is not distinct from old.assigned_to or (new.assigned_to is null and not exists(select 1 from auth.users where id=old.assigned_to)))
+    and (new.created_by is not distinct from old.created_by or (new.created_by is null and not exists(select 1 from auth.users where id=old.created_by))) then return new; end if;
+  perform bm_private.lock_relationship(new.relationship_id);
+  if tg_table_name in ('bm_habits','bm_rewards') and bm_private.engine_of(new.relationship_id) = 2 then
+    if bm_private.role_in(new.relationship_id) is null then raise exception 'Not authorized for this relationship action' using errcode='42501'; end if;
+    if tg_op='UPDATE' then
+      if old.created_by is distinct from auth.uid() then raise exception 'Only the one who set it can change it' using errcode='42501'; end if;
+      if (new.id,new.relationship_id,new.created_by,new.created_at,new.assigned_to) is distinct from (old.id,old.relationship_id,old.created_by,old.created_at,old.assigned_to) then
+        raise exception 'Assignment identity is immutable' using errcode='42501';
+      end if;
+    else
+      new.created_by:=auth.uid(); new.created_at:=now();
+      partner:=bm_private.partner_of(new.relationship_id, auth.uid());
+      if partner is null then raise exception 'Your partner has not joined yet' using errcode='22023'; end if;
+      if new.assigned_to is null then new.assigned_to:=partner; end if;
+      if new.assigned_to is distinct from partner then raise exception 'Tasks and rewards are set for your partner' using errcode='42501'; end if;
+    end if;
+    if tg_table_name='bm_habits' and not exists(select 1 from pg_timezone_names where name=to_jsonb(new)->>'timezone') then raise exception 'Invalid IANA timezone' using errcode='22023'; end if;
+    if tg_table_name='bm_habits' and to_jsonb(new)->>'reward_currency'='tokens' and new.assigned_to is not null
+      and new.assigned_to is distinct from bm_private.member_with_role(new.relationship_id,'wife') then
+      raise exception 'Pet Tokens are only available for tasks assigned to the wife' using errcode='42501';
+    end if;
+    new.updated_at:=now(); return new;
   end if;
-  return new;
-end
-$guard$;
-revoke all on function bm_private.task_reward_currency_guard() from public, anon, authenticated;
-create trigger bm_task_currency_guard before insert or update of reward_currency, assigned_to
-  on public.bm_habits for each row execute function bm_private.task_reward_currency_guard();
+  if not (tg_op='UPDATE' and bm_private.role_in(new.relationship_id)='wife'
+    and old.assigned_to is null and new.assigned_to=auth.uid()
+    and (to_jsonb(new)-'assigned_to')=(to_jsonb(old)-'assigned_to')) then
+    perform bm_private.require_role(new.relationship_id,'husband');
+  end if;
+  if tg_op='UPDATE' then
+    if (new.id,new.relationship_id,new.created_by,new.created_at) is distinct from (old.id,old.relationship_id,old.created_by,old.created_at) then
+      raise exception 'Assignment identity is immutable' using errcode='42501';
+    end if;
+  else new.created_by:=auth.uid(); new.created_at:=now(); end if;
+  select user_id into wife from public.bm_members where relationship_id=new.relationship_id and role='wife';
+  if new.assigned_to is null then new.assigned_to:=wife; end if;
+  if new.assigned_to is not null and new.assigned_to is distinct from wife then raise exception 'Assignments must belong to the Wife' using errcode='42501'; end if;
+  if tg_table_name='bm_habits' and not exists(select 1 from pg_timezone_names where name=to_jsonb(new)->>'timezone') then raise exception 'Invalid IANA timezone' using errcode='22023'; end if;
+  if tg_table_name='bm_habits' and to_jsonb(new)->>'reward_currency'='tokens' and new.assigned_to is not null
+      and new.assigned_to is distinct from bm_private.member_with_role(new.relationship_id,'wife') then
+      raise exception 'Pet Tokens are only available for tasks assigned to the wife' using errcode='42501';
+    end if;
+    new.updated_at:=now(); return new;
+end $function$;
 
 CREATE OR REPLACE FUNCTION bm_private.materialize(hid uuid)
  RETURNS void
@@ -337,5 +378,41 @@ begin
   perform bm_private.notify_upsert(rid,o.assigned_to,'review_result','habit',o.id,'Not Completed approved: task deleted',h.title || ' and its future repeats were removed. A reusable copy is in your shared library.');
 end;
 $function$;
+
+CREATE OR REPLACE FUNCTION public.bm_library_prefill(entry_id uuid, target text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare c record; e public.bm_library_entries; body text;
+begin
+  select * into c from bm_private.library_caller();
+  if bm_library_prefill.target is null or bm_library_prefill.target not in ('demand','task','reward','favour','penance','fantasy') then
+    raise exception 'Choose Demand, Task, Reward, Favour, Penance or Fantasy.' using errcode = '22023';
+  end if;
+  select * into e from public.bm_library_entries x where x.id = bm_library_prefill.entry_id;
+  if not found or not bm_private.library_visible(e, c.rid) then raise exception 'That idea is gone.' using errcode = '22023'; end if;
+  body := concat_ws(E'\n\n', nullif(e.description, ''),
+    case when cardinality(e.steps) > 0 then (select string_agg(i || '. ' || s, E'\n' order by i) from unnest(e.steps) with ordinality as t(s, i)) end,
+    case when e.safety <> '' then 'Safety: ' || e.safety end);
+  return case bm_library_prefill.target
+    when 'demand' then jsonb_build_object('target', 'demand', 'set_by', 'husband', 'title', e.name, 'description', left(body, 2000),
+      'points', coalesce(e.suggested_points, e.intensity * 5), 'reward_currency', e.suggested_currency, 'frequency', coalesce(e.suggested_repeat, 'once'), 'library_entry_id', e.id)
+    when 'task' then jsonb_build_object('target', 'task', 'set_by', 'wife', 'title', e.name, 'description', left(body, 2000),
+      'points', coalesce(e.suggested_points, e.intensity * 5), 'reward_currency', e.suggested_currency, 'frequency', coalesce(e.suggested_repeat, 'once'), 'library_entry_id', e.id)
+    when 'reward' then jsonb_build_object('target', 'reward', 'set_by', 'either', 'title', e.name, 'description', left(body, 2000),
+      'cost', greatest(1, coalesce(e.suggested_points, e.intensity * 10)), 'stream', 'life')
+    when 'favour' then jsonb_build_object('target', 'favour', 'set_by', 'wife', 'title', e.name, 'description', left(body, 2000),
+      'cost', greatest(1, coalesce(e.suggested_points, e.intensity * 10)), 'stream', 'life')
+    when 'penance' then jsonb_build_object('target', 'penance', 'set_by', 'husband', 'title', e.name, 'instructions', left(body, 2000),
+      'tier', case when e.intensity <= 2 then 'light' when e.intensity = 3 then 'firm' else 'severe' end)
+    when 'fantasy' then jsonb_build_object('target', 'fantasy', 'set_by', 'either', 'title', e.name, 'body', left(body, 4000),
+      'location', null, 'people', '[]'::jsonb, 'words', '[]'::jsonb,
+      'acts', case when e.section in ('toys_gear', 'acts', 'dom_scenes', 'sub_plays') then jsonb_build_array(left(e.name, 60)) else '[]'::jsonb end,
+      'positions', case when e.section = 'positions' then jsonb_build_array(left(e.name, 60)) else '[]'::jsonb end)
+    else null end
+    || jsonb_build_object('source', jsonb_build_object('id', e.id, 'name', e.name, 'section', e.section));
+end $function$;
 
 commit;
