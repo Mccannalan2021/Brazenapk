@@ -1,9 +1,9 @@
 import React from "react";
 import { View } from "react-native";
-import { ErrorBox, Eyebrow, Text, Toggle, useAction } from "./ui";
+import { ErrorBox, Eyebrow, Sheet, SmallButton, Text, Toggle, useAction } from "./ui";
 import { useBM } from "~/lib/bm/provider";
 import { useDesire } from "~/lib/bm/desire";
-import { parseFreeUse, saveFreeUse } from "~/lib/bm/free-use";
+import { parseFreeUse, saveFreeUse, parseNoSex, saveNoSex, hasPlayRecommendation, recommendPlay } from "~/lib/bm/free-use";
 import { husbandTitle, wifeTitle } from "~/lib/bm/titles";
 import LucideIcon from "~/lib/icons/LucideIcon";
 
@@ -26,8 +26,18 @@ export function FreeUseCard({
     a = useAction();
   const rid = bm.relationship?.relationship_id ?? "";
   const wife = bm.relationship?.role === "wife";
+  const husband = bm.relationship?.role === "husband";
+  const [goonerOpen, setGoonerOpen] = React.useState(false);
   const joined = !!bm.relationship?.partner_joined;
-  const status = parseFreeUse((wife ? desire.mine : desire.theirs)?.answers, rid);
+  const answers = (wife ? desire.mine : desire.theirs)?.answers;
+  const status = parseFreeUse(answers, rid);
+  const noSex = parseNoSex(answers, rid);
+  const noSexOn = joined && noSex.on;
+  const recommended = hasPlayRecommendation(answers, rid);
+  const menuAvailable = husband && noSexOn && desire.ready && !desire.unavailable && !desire.error;
+  React.useEffect(() => {
+    if (!menuAvailable) setGoonerOpen(false);
+  }, [menuAvailable, rid, noSex.updated]);
   const her = wifeTitle(bm.relationship),
     him = husbandTitle(bm.relationship);
   const on = joined && status.on;
@@ -36,6 +46,7 @@ export function FreeUseCard({
   const toggle = () =>
     void a.run(async () => {
       if (!desire.me || !rid) throw new Error("Sign in again to change your free use status.");
+      if (noSex.on) throw new Error("Turn off NO SEX yourself before changing Free use.");
       await saveFreeUse(desire.me, rid, !status.on);
       await desire.reload();
       a.setMessage(
@@ -44,8 +55,24 @@ export function FreeUseCard({
           : "Free use is off. " + him + " can see that too.",
       );
     });
+  const toggleNoSex = () =>
+    void a.run(async () => {
+      if (!wife || readOnly || !desire.me || !rid) throw new Error("Only you can change your NO SEX status.");
+      await saveNoSex(desire.me, rid, !noSex.on);
+      await desire.reload();
+      a.setMessage(!noSex.on ? "NO SEX is on. Your husband’s Gooner menu is open. You can recommend play if you want." : "NO SEX is off. Free use remains off.");
+    });
+  const sendRecommendation = () =>
+    void a.run(async () => {
+      if (!wife || readOnly || !desire.me || !noSexOn) return;
+      await recommendPlay(desire.me, rid, noSex);
+      await desire.reload();
+      a.setMessage("Recommendation sent. It is entirely optional.");
+    });
   const canSwitch = wife && !readOnly;
-  const hint = !joined
+  const hint = noSexOn
+    ? "NO SEX is on. Free use is unavailable while this boundary is active."
+    : !joined
     ? "Once you’re linked, " +
       (wife ? him + " sees whenever you switch this on." : "you’ll see when she switches this on.")
     : wife && readOnly
@@ -58,8 +85,15 @@ export function FreeUseCard({
           ? "Only she controls this and can switch it off any time. Her hard nos and ask-first limits still stand — check in if you’re unsure."
           : "Only she can switch this on. Until she does, ask first.";
   // Until her saved status has loaded, hold the space instead of flashing "off".
-  if (!desire.ready) return <View className="h-20 rounded-2xl border border-border bg-card" />;
+  if (!desire.ready)
+    return (
+      <View className="gap-2">
+        <View className="h-20 rounded-2xl border border-border bg-card" />
+        <View className="h-20 rounded-2xl border border-border bg-card" />
+      </View>
+    );
   return (
+    <View className="gap-2">
     <View
       className={
         "gap-2 rounded-3xl border px-4 py-3 " +
@@ -90,7 +124,7 @@ export function FreeUseCard({
           </Text>
         </View>
         {canSwitch && (
-          <Toggle label="Free use" value={status.on} disabled={disabled} onPress={toggle} />
+          <Toggle label="Free use" value={status.on} disabled={disabled || noSexOn} onPress={toggle} />
         )}
       </View>
       <Text className="text-caption leading-5 text-muted-foreground">
@@ -106,10 +140,94 @@ export function FreeUseCard({
           Free use is being connected. Saving is unavailable for now.
         </Text>
       )}
+    </View>
+    <View
+      className={
+        "gap-2 rounded-3xl border px-4 py-3 " +
+        (noSexOn ? "border-primary/50 bg-secondary" : "border-border bg-card")
+      }
+    >
+      <View className="flex-row items-center gap-3">
+        <View
+          className={
+            "h-10 w-10 items-center justify-center rounded-full " + (noSexOn ? "bg-primary" : "bg-muted")
+          }
+        >
+          <LucideIcon
+            name="Flame"
+            className={noSexOn ? "h-5 w-5 text-primary-foreground" : "h-5 w-5 text-muted-foreground"}
+          />
+        </View>
+        <View className="flex-1 gap-0.5">
+          <Eyebrow>NO SEX</Eyebrow>
+          <Text className="text-h5">{noSexOn ? "NO SEX is on" : "NO SEX is off"}</Text>
+        </View>
+        {canSwitch && (
+          <Toggle label="NO SEX" value={noSex.on} disabled={disabled} onPress={toggleNoSex} />
+        )}
+      </View>
+      <Text className="text-caption leading-5 text-muted-foreground">
+        no 4 play no external or internal play
+      </Text>
+      <Text className="text-caption leading-5 text-muted-foreground">
+        {noSexOn
+          ? "Free use is off. This boundary must be respected."
+          : "Only she controls this status. Consent is always required."}
+        {joined && !!noSex.updated && (
+          <Text className="text-caption leading-5 text-secondary-foreground">
+            {(noSex.on ? " Switched on " : " Switched off ") + shortDate(noSex.updated) + "."}
+          </Text>
+        )}
+      </Text>
+      {wife && noSexOn && (
+        <View className="gap-2 rounded-2xl border border-border bg-card p-3">
+          <Text className="text-h6">Your husband’s Gooner menu is open.</Text>
+          <Text className="text-caption text-muted-foreground">
+            You can recommend play if you want. Your NO SEX boundary remains in effect.
+          </Text>
+          {canSwitch && (
+            <View className="self-start">
+              <SmallButton
+                icon="Flame"
+                label={recommended ? "Play recommended" : "Recommend play"}
+                disabled={disabled || recommended}
+                onPress={sendRecommendation}
+              />
+            </View>
+          )}
+        </View>
+      )}
+      {menuAvailable && (
+        <View className="gap-2">
+          <View className="self-start">
+            <SmallButton icon="Flame" label="Gooner" onPress={() => setGoonerOpen(true)} />
+          </View>
+          <Sheet
+            open={goonerOpen && !!menuAvailable}
+            onClose={() => setGoonerOpen(false)}
+            title="Gooner"
+            eyebrow="NO SEX is active"
+          >
+            <Text className="text-caption leading-5 text-muted-foreground">
+              Her NO SEX boundary remains in effect. Any personal activity is optional and your own choice.
+            </Text>
+            <View className="gap-2 rounded-2xl border border-border bg-card p-4">
+              <Eyebrow>Recommendations</Eyebrow>
+              <Text className="text-h6">
+                {recommended ? "Your wife recommended play." : "No recommendation yet."}
+              </Text>
+              <Text className="text-caption text-muted-foreground">
+                A recommendation is not a requirement or a change to her boundary.
+              </Text>
+            </View>
+          </Sheet>
+        </View>
+      )}
       <ErrorBox message={a.error} />
       {!!a.message && (
         <Text className="text-caption leading-5 text-secondary-foreground">{a.message}</Text>
       )}
+    </View>
     </View>
   );
 }
