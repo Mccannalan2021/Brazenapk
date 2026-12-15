@@ -3,7 +3,7 @@ import { View } from "react-native";
 import { ErrorBox, Eyebrow, Text, Toggle, useAction } from "./ui";
 import { useBM } from "~/lib/bm/provider";
 import { useDesire } from "~/lib/bm/desire";
-import { parseFreeUse, saveFreeUse } from "~/lib/bm/free-use";
+import { parseFreeUse, saveFreeUse, parseNoSex, saveNoSex } from "~/lib/bm/free-use";
 import { husbandTitle, wifeTitle } from "~/lib/bm/titles";
 import LucideIcon from "~/lib/icons/LucideIcon";
 
@@ -27,7 +27,10 @@ export function FreeUseCard({
   const rid = bm.relationship?.relationship_id ?? "";
   const wife = bm.relationship?.role === "wife";
   const joined = !!bm.relationship?.partner_joined;
-  const status = parseFreeUse((wife ? desire.mine : desire.theirs)?.answers, rid);
+  const answers = (wife ? desire.mine : desire.theirs)?.answers;
+  const status = parseFreeUse(answers, rid);
+  const noSex = parseNoSex(answers, rid);
+  const noSexOn = joined && noSex.on;
   const her = wifeTitle(bm.relationship),
     him = husbandTitle(bm.relationship);
   const on = joined && status.on;
@@ -36,6 +39,7 @@ export function FreeUseCard({
   const toggle = () =>
     void a.run(async () => {
       if (!desire.me || !rid) throw new Error("Sign in again to change your free use status.");
+      if (noSex.on) throw new Error("Turn off NO SEX yourself before changing Free use.");
       await saveFreeUse(desire.me, rid, !status.on);
       await desire.reload();
       a.setMessage(
@@ -44,8 +48,17 @@ export function FreeUseCard({
           : "Free use is off. " + him + " can see that too.",
       );
     });
+  const toggleNoSex = () =>
+    void a.run(async () => {
+      if (!wife || readOnly || !desire.me || !rid) throw new Error("Only you can change your NO SEX status.");
+      await saveNoSex(desire.me, rid, !noSex.on);
+      await desire.reload();
+      a.setMessage(!noSex.on ? "NO SEX is on. Free use is off." : "NO SEX is off. Free use remains off.");
+    });
   const canSwitch = wife && !readOnly;
-  const hint = !joined
+  const hint = noSexOn
+    ? "NO SEX is on. Free use is unavailable while this boundary is active."
+    : !joined
     ? "Once you’re linked, " +
       (wife ? him + " sees whenever you switch this on." : "you’ll see when she switches this on.")
     : wife && readOnly
@@ -58,8 +71,15 @@ export function FreeUseCard({
           ? "Only she controls this and can switch it off any time. Her hard nos and ask-first limits still stand — check in if you’re unsure."
           : "Only she can switch this on. Until she does, ask first.";
   // Until her saved status has loaded, hold the space instead of flashing "off".
-  if (!desire.ready) return <View className="h-20 rounded-2xl border border-border bg-card" />;
+  if (!desire.ready)
+    return (
+      <View className="gap-2">
+        <View className="h-20 rounded-2xl border border-border bg-card" />
+        <View className="h-20 rounded-2xl border border-border bg-card" />
+      </View>
+    );
   return (
+    <View className="gap-2">
     <View
       className={
         "gap-2 rounded-3xl border px-4 py-3 " +
@@ -90,7 +110,7 @@ export function FreeUseCard({
           </Text>
         </View>
         {canSwitch && (
-          <Toggle label="Free use" value={status.on} disabled={disabled} onPress={toggle} />
+          <Toggle label="Free use" value={status.on} disabled={disabled || noSexOn} onPress={toggle} />
         )}
       </View>
       <Text className="text-caption leading-5 text-muted-foreground">
@@ -106,10 +126,50 @@ export function FreeUseCard({
           Free use is being connected. Saving is unavailable for now.
         </Text>
       )}
+    </View>
+    <View
+      className={
+        "gap-2 rounded-3xl border px-4 py-3 " +
+        (noSexOn ? "border-primary/50 bg-secondary" : "border-border bg-card")
+      }
+    >
+      <View className="flex-row items-center gap-3">
+        <View
+          className={
+            "h-10 w-10 items-center justify-center rounded-full " + (noSexOn ? "bg-primary" : "bg-muted")
+          }
+        >
+          <LucideIcon
+            name="Flame"
+            className={noSexOn ? "h-5 w-5 text-primary-foreground" : "h-5 w-5 text-muted-foreground"}
+          />
+        </View>
+        <View className="flex-1 gap-0.5">
+          <Eyebrow>NO SEX</Eyebrow>
+          <Text className="text-h5">{noSexOn ? "NO SEX is on" : "NO SEX is off"}</Text>
+        </View>
+        {canSwitch && (
+          <Toggle label="NO SEX" value={noSex.on} disabled={disabled} onPress={toggleNoSex} />
+        )}
+      </View>
+      <Text className="text-caption leading-5 text-muted-foreground">
+        no 4 play no external or internal play
+      </Text>
+      <Text className="text-caption leading-5 text-muted-foreground">
+        {noSexOn
+          ? "Free use is off. This boundary must be respected."
+          : "Only she controls this status. Consent is always required."}
+        {joined && !!noSex.updated && (
+          <Text className="text-caption leading-5 text-secondary-foreground">
+            {(noSex.on ? " Switched on " : " Switched off ") + shortDate(noSex.updated) + "."}
+          </Text>
+        )}
+      </Text>
       <ErrorBox message={a.error} />
       {!!a.message && (
         <Text className="text-caption leading-5 text-secondary-foreground">{a.message}</Text>
       )}
+    </View>
     </View>
   );
 }
