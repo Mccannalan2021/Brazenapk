@@ -42,7 +42,23 @@ export async function saveNoSex(me: string, rid: string, on: boolean) {
   await patchDesireAnswers(me, {
     [key + "/no_sex"]: on ? "on" : "off",
     [key + "/no_sex_updated"]: now,
+    [key + "/no_sex_recommended_for"]: null,
     [key + "/free_use"]: "off",
     [key + "/free_use_updated"]: now,
+  });
+}
+
+/** Optional recommendation tied to the current NO SEX session, never a permission or obligation. */
+export function hasPlayRecommendation(answers: Record<string, string> | undefined, rid: string) {
+  const status = parseNoSex(answers, rid);
+  return status.on && !!status.updated &&
+    answers?.[checkInKey(rid) + "/no_sex_recommended_for"] === status.updated;
+}
+
+export async function recommendPlay(me: string, rid: string, status: FreeUse) {
+  if (!me || !rid || !status.on || !status.updated)
+    throw new Error("NO SEX must be active to send a recommendation.");
+  await patchDesireAnswers(me, {
+    [checkInKey(rid) + "/no_sex_recommended_for"]: status.updated,
   });
 }
