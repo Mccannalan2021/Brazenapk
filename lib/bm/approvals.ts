@@ -1,3 +1,4 @@
+import { taskRewardLabel } from "./task-reward";
 import { useCallback } from "react";
 import { type Href, router, useLocalSearchParams } from "expo-router";
 import type { IconName } from "../icons/LucideIcon";
@@ -139,7 +140,7 @@ export function useNeedsYou() {
       case "task_submission":
         return row.outcome === "not_completed"
           ? her + " says Not Completed"
-          : (husband ? her : his) + " sent it" + pts(row.points, "+");
+          : (husband ? her : his) + " sent it" + (row.points === undefined ? "" : " · " + taskRewardLabel(row.points, row.currency, "+"));
       case "permission":
         return (husband ? her : his) + " is waiting for your answer";
       case "permission_report":
