@@ -7,6 +7,7 @@ import { parseFreeUse, saveFreeUse, parseNoSex, saveNoSex, hasPlayRecommendation
 import { formatSwitchDuration, summarizeSwitch, type SwitchCount } from "~/lib/bm/switch-stats";
 import { husbandTitle, wifeTitle } from "~/lib/bm/titles";
 import LucideIcon from "~/lib/icons/LucideIcon";
+import { HusbandCheckIn } from "./husband-check-in";
 
 /**
  * Free use: only the Wife can switch it on or off (it's saved on her own profile row, which
@@ -284,6 +285,7 @@ export function FreeUseCard({
         <Text className="text-caption leading-5 text-secondary-foreground">{a.message}</Text>
       )}
     </View>
+    {!readOnly && joined && <HusbandCheckIn desire={desire} />}
     </View>
   );
 }
