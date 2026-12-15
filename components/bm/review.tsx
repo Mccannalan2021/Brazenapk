@@ -12,7 +12,6 @@ import {
   SmallButton,
   Text,
   formatWhen,
-  plural,
   useAction,
 } from "./ui";
 import { PhotoView } from "./photo";
