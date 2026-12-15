@@ -420,6 +420,91 @@ function ScottPowersSection() {
 }
 
 /** Notifications and appearance. Every switch saves the moment it flips. */
+const FAQ_ENTRIES: { id: string; category: string; question: string; answer: string; href?: Href; label?: string }[] = [
+  { id: "start", category: "Getting started", question: "Where do I find everything?", answer: "The Lair is your home dashboard. The bottom tabs lead to Good Girl, Tasks, Penance, Diary and Us. Use Us to manage your profile and Preferences.", href: R.home, label: "Open the Lair" },
+  { id: "partner", category: "Getting started", question: "How do I connect my partner?", answer: "Open Partner connection in Us. Follow the setup instructions together and make sure both accounts are linked before using shared features.", href: R.partner, label: "Partner connection" },
+  { id: "reminders", category: "Reminders & Pet Tokens", question: "Where are the reminders to earn Pet Tokens?", answer: "Open the Lair, find Today's reminders and choose See all, or open Daily reminders directly. The wife can add a custom reminder or select a linked app task. The husband can review her requests.", href: R.reminders, label: "Open Daily reminders" },
+  { id: "add", category: "Reminders & Pet Tokens", question: "How does the wife create a reminder?", answer: "Choose Add a reminder, enter a title, optional details, time and repeat schedule, then send it for approval. An approved reminder becomes locked and appears on its scheduled days.", href: R.reminders, label: "Create or view reminders" },
+  { id: "approval", category: "Reminders & Pet Tokens", question: "How does the husband approve a reminder and set tokens?", answer: "Open Daily reminders on the husband's account. Find the wife's requests, enter Pet Tokens each time she does it, then choose Approve & lock. Review existing reminders there too.", href: R.reminders, label: "Review reminders" },
+  { id: "earn", category: "Reminders & Pet Tokens", question: "How do I earn Pet Tokens?", answer: "Complete an approved reminder on its scheduled day. Custom reminders can be ticked off; linked activities may tick automatically when logged. Approved reminders pay the assigned amount once per day for that reminder. Check the Lair for your pet and balance.", href: R.reminders, label: "View earning reminders" },
+  { id: "missing", category: "Reminders & Pet Tokens", question: "Why is a reminder missing or unpaid?", answer: "Check whether it was approved, scheduled for today, archived or deleted during a reset. Check that the linked activity was logged and the app has finished loading. If it remains missing, use the Bug log. Do not repeatedly create duplicate reminders.", href: R.reminders, label: "Check reminders" },
+  { id: "tasks", category: "Tasks & rewards", question: "Where are my tasks and Good Girl duties?", answer: "Use the Good Girl and Tasks tabs for assigned activities. Read each item's instructions and use the completion or review actions shown on that item.", href: R.tasks, label: "Open Tasks" },
+  { id: "duties", category: "Tasks & rewards", question: "Where are Good Boy Duties?", answer: "Open Good Boy Duties to view the husband's assigned duties. Follow the item's displayed completion and review flow.", href: R.favours, label: "Open Good Boy Duties" },
+  { id: "rewards", category: "Tasks & rewards", question: "Where do I find my rewards?", answer: "Open Rewards to view available rewards and their requirements. Check the displayed balance and cost before requesting or redeeming anything.", href: R.rewards, label: "Open Rewards" },
+  { id: "review", category: "Tasks & rewards", question: "Where are requests waiting for approval?", answer: "Open Needs you to review pending requests. Check the details before approving or declining. The available actions depend on your role and the request type.", href: R.approvals, label: "Open Needs you" },
+  { id: "penance", category: "Tasks & rewards", question: "Where do I find Penance?", answer: "Open the Penance tab to view records and their status. Discuss and agree on any activity together; either partner can decline or stop an activity.", href: R.punishments, label: "Open Penance" },
+  { id: "calendar", category: "Shared life", question: "Where can I see dates and planned activities?", answer: "Use Calendar to review dates and shared plans. Open an item to check its details or make permitted changes.", href: R.calendar, label: "Open Calendar" },
+  { id: "family", category: "Shared life", question: "Where is Family planning?", answer: "Open Family planning for shared planning tools and related sections. Check the information shown there together.", href: R.familyPlanning, label: "Open Family planning" },
+  { id: "library", category: "Shared life", question: "Where is the Library?", answer: "Open Library to browse saved reference material and available categories. Use its own controls to add or locate entries.", href: R.library, label: "Open Library" },
+  { id: "accountability", category: "Shared life", question: "Where is Accountability?", answer: "Open Accountability to review its available tracking and check-in tools. Use the app's displayed controls to add or review records.", href: R.accountability, label: "Open Accountability" },
+  { id: "live", category: "Shared life", question: "Where is Live Play?", answer: "Open Live Play & controls for guided experiences and available controls. Features depend on the installed version and device. Agree on participation and stop whenever either partner wishes.", href: R.coupleExperience, label: "Open Live Play" },
+  { id: "notifications", category: "Settings & help", question: "Why am I not receiving notifications?", answer: "In Preferences, check Phone, Email, Inbox and topic switches. Check Android or iOS notification permissions and connectivity. Muted topics can still appear in the app inbox.", href: R.notifications, label: "Open Inbox" },
+  { id: "look", category: "Settings & help", question: "Can I change the app's appearance?", answer: "In Preferences, use Arcade interface to switch between Original and Arcade, and Mood lighting to change the theme. The interface choice is individual; shared data stays shared." },
+  { id: "updates", category: "Settings & help", question: "Where do I see new updates?", answer: "Open What's new in Preferences for release notes. An update may need an app restart or a new installed build; the notes do not guarantee that every device is up to date.", href: R.updates, label: "Open What's new" },
+  { id: "sync", category: "Settings & help", question: "What if the app is slow or data is missing?", answer: "Check your connection and account, allow sections to load, and use any Retry action shown. Review offline or performance diagnostics where available. Avoid deleting data just to troubleshoot.", href: R.bugs, label: "Open Bug log" },
+  { id: "bug", category: "Settings & help", question: "How do I report a problem?", answer: "Open the Bug log. Include the screen, what you expected, what actually happened and the steps to reproduce it. Do not include passwords or private media.", href: R.bugs, label: "Report a bug" },
+  { id: "privacy", category: "Settings & help", question: "Where are my account and privacy settings?", answer: "Open Account & security to review available account actions. Read confirmation prompts carefully before leaving a relationship or deleting an account.", href: R.account, label: "Account & security" },
+  { id: "sentry", category: "Settings & help", question: "Where is Sentry Mode?", answer: "On supported Android builds, find Sentry Mode under Preferences in Phone protection. Review its settings, permissions and safe use before arming it. Avoid loud alarms or flashing lights near sleeping children or anyone sensitive to them.", href: R.sentryMode, label: "Open Sentry Mode" },
+];
+
+function PreferencesFaq() {
+  const [visible, setVisible] = useState(false);
+  const [query, setQuery] = useState("");
+  const [expanded, setExpanded] = useState<string | null>(null);
+  const available = FAQ_ENTRIES.filter((item) => item.id !== "sentry" || Platform.OS === "android");
+  const terms = query.toLowerCase().trim().split(/\s+/).filter(Boolean);
+  const matches = available.filter((item) => terms.every((term) =>
+    (item.category + " " + item.question + " " + item.answer).toLowerCase().includes(term)
+  ));
+  return (
+    <Section title="Help & FAQ">
+      <Card>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ expanded: visible }}
+          onPress={() => setVisible((v) => !v)}
+          className="flex-row items-center gap-3 py-2"
+        >
+          <View className="flex-1 gap-1">
+            <Text className="text-h6">FAQ & app guide</Text>
+            <Hint>Find a feature, learn how it works, or jump straight to it.</Hint>
+          </View>
+          <LucideIcon name={visible ? "ChevronDown" : "ChevronRight"} className="h-5 w-5 text-muted-foreground" />
+        </Pressable>
+        {visible && (
+          <View className="gap-4">
+            <Field label="Search the guide" value={query} onChange={setQuery} placeholder="Try Pet Tokens, reminders or notifications" />
+            {matches.length === 0 && <Hint>No matching questions. Try a different search.</Hint>}
+            {Array.from(new Set(matches.map((item) => item.category))).map((category) => (
+              <View key={category} className="gap-2">
+                <Eyebrow>{category}</Eyebrow>
+                {matches.filter((item) => item.category === category).map((item) => {
+                  const open = expanded === item.id;
+                  return (
+                    <View key={item.id} className="gap-2 rounded-2xl border border-border p-3">
+                      <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }}
+                        onPress={() => setExpanded(open ? null : item.id)} className="min-h-12 flex-row items-center gap-2">
+                        <View className="flex-1"><Text className="text-h6">{item.question}</Text></View>
+                        <LucideIcon name={open ? "ChevronDown" : "ChevronRight"} className="h-4 w-4 text-muted-foreground" />
+                      </Pressable>
+                      {open && (
+                        <View className="gap-3">
+                          <Text className="text-body leading-6">{item.answer}</Text>
+                          {item.href && <Action secondary label={item.label ?? "Open feature"} onPress={() => { if (item.href) router.push(item.href); }} />}
+                        </View>
+                      )}
+                    </View>
+                  );
+                })}
+              </View>
+            ))}
+          </View>
+        )}
+      </Card>
+    </Section>
+  );
+}
+
 export function PreferencesScreen() {
   const bm = useBM();
   const { theme, setTheme } = useTheme();
@@ -505,6 +590,7 @@ export function PreferencesScreen() {
     <Page>
       <Heading title="Preferences" subtitle="Turn-ons & turn-offs. For the app, anyway." />
       <ErrorBox message={error} />
+      <PreferencesFaq />
 
       <Section title="Interface">
         <MenuGroup>
