@@ -76,3 +76,7 @@ The Supabase Backend repo's `docs/rebuild/` (README, REPORT, mobile-handoff, `co
 - Production web: https://brazenmalice.quest (and https://dbd48f6900.draftbit.dev); staging https://7e696bdd7e.draftbit.dev. Native builds/publishing come from Draftbit Publishing; iPhone push still needs a real bundle id, an APNs key and a new build.
 - The real couple's relationship is 1968c5cd… (engine 2 since 2026-10-23). Never leave it or delete its accounts.
 - Account deletion now works for every couple, favours included.
+
+## Our Little World
+
+The Lair and pet menu open /pet-world. BrazenMalice BE uses shared play. Other backends default to practice. See [pet world rollout and backend contract](docs/backend/pet-world.md) for the shared flag, staging checks and separate backend handoff.

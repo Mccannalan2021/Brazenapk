@@ -7,6 +7,7 @@
 export type Update = { date: string; items: string[] };
 
 export const UPDATES: Update[] = [
+  { date: "2026-12-15", items: ["Visit Our Little World from the Lair to play with your pet, try quick games and explore couple activities. Take turns together to unlock decorations and fill your shared scrapbook."] },
   {
     date: "2026-12-14",
     items: [

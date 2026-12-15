@@ -85,3 +85,7 @@ Read `docs/plans/wife-experience-accountability-widgets.md` for the implementati
 - **Brazenverse beta:** /brazenverse is visible only for linked development accounts. Galaxy stars are derived from authorized love-note IDs and member IDs; no bodies, point deductions, task penalties, new tables or shared game writes. Cosmetic companion selection and daily exploration acknowledgement are device-local scoped preferences. Optional feedback uses the existing Bug log queue, explicitly submitted with no diagnostics/photos. Testing only; cross-device cosmetic sync and persistent shared quests are not implemented.
 
 - **Widget layouts:** LairWidgets and WidgetDeck in `components/bm/lair-widgets.tsx` over `lib/bm/widget-layout.ts`. Opt in explicitly using stable developer IDs; never automatically hide or reparent arbitrary screen children, edit forms, safety controls, timers or lists. Fixed widgets cannot be hidden/resized; half width falls back on narrow screens. Scoped per-account/per-relationship/per-group preferences persist only cosmetic IDs, not record data. Preserve existing Lair layout keys and compact preferences. Additional screens must be converted and device-tested individually.
+
+## Our Little World
+
+The Lair and pet menu open /pet-world. BrazenMalice BE uses shared play. Other backends default to practice. See [pet world rollout and backend contract](docs/backend/pet-world.md) for the shared flag, staging checks and separate backend handoff.

@@ -74,6 +74,7 @@ export const R = {
   accountability: "/accountability",
   appCentre: "/app-centre",
   brazenverse: "/brazenverse",
+  petWorld: "/pet-world",
 } as const;
 
 export type RoutePath = (typeof R)[keyof typeof R];
@@ -160,6 +161,7 @@ export const ROUTES: RouteInfo[] = [
   { path: R.accountability, title: "Accountability", parent: R.home },
   { path: R.appCentre, title: "App centre", parent: R.home },
   { path: R.brazenverse, title: "Brazenverse", parent: R.home },
+  { path: R.petWorld, title: "Our Little World", parent: R.home },
 ];
 
 const BY_PATH = new Map<string, RouteInfo>(ROUTES.map((r) => [r.path, r]));

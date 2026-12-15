@@ -1,3 +1,4 @@
+import { worldEnabled } from "~/lib/bm/pet-world";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
@@ -559,6 +560,7 @@ export function HomeScreen() {
   const common = [
     { id: "accountability", title: "Accountability & Good Boy Duties", content: accountability },
     { id: "focus", title: "Focus", fixed:true, content: joined ? <><FocusPin /><HerFocusPin compact={husband || arcade} /></> : null },
+    { id:"pet-world", title:"Our Little World", halfSafe:true, content:joined && worldEnabled ? <MenuGroup><NavigationRow icon="Sparkles" title="Our Little World" onPress={()=>router.push(R.petWorld)}/></MenuGroup> : null },
     { id:"brazenverse",title:"Brazenverse",halfSafe:true,content:joined && VERSE_TESTING ?<MenuGroup><NavigationRow icon="Sparkles" title="Brazenverse · In testing" onPress={()=>router.push(R.brazenverse)}/></MenuGroup>:null },
     { id:"app-centre",title:"App centre",halfSafe:true,content:joined?<MenuGroup><NavigationRow icon="Search" title="App centre" onPress={()=>router.push(R.appCentre)}/></MenuGroup>:null },
     { id: "demands", title: "Today's demands", content: joined ? <TodayDemands /> : null },

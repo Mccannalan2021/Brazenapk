@@ -100,3 +100,7 @@ Consolidates the Draftbit dependency cleanup with Midnight Studio, shared timers
 ## December 13 release checkpoint
 
 See [release readiness and runtime matrix](docs/release-readiness-2026-12-13.md) for consolidated source, pending native acceptance and backend release gates. The previous Performance 3.0 APK does not contain the integrated Sentry/guidance native runtime; use the manual development APK workflow only after build approval and quality checks. Do not publish a newer native bundle to the standalone Sentry runtime. The archived audit describes historical source, not a completed device walkthrough.
+
+## Our Little World
+
+The Lair and pet menu open /pet-world. BrazenMalice BE uses shared play. Other backends default to practice. See [pet world rollout and backend contract](docs/backend/pet-world.md) for the shared flag, staging checks and separate backend handoff.

@@ -5822,6 +5822,10 @@ export type Database = {
           isSetofReturn: false;
         };
       };
+      bm_pet_world_move: {
+        Args: { rid: string; expected: number; op: string; n: number; v: number };
+        Returns: Json;
+      };
       bm_pet_save: {
         Args: { kind?: string; look?: Json; name?: string };
         Returns: {

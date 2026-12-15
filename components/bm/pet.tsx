@@ -1,3 +1,4 @@
+import { worldEnabled } from "~/lib/bm/pet-world";
 import React, { useState } from "react";
 import { Pressable, View } from "react-native";
 import { type Href, router } from "expo-router";
@@ -125,9 +126,11 @@ type SheetMode = "feed" | "style" | "wardrobe" | null;
 export function PetCard({
   desire,
   compact = false,
+  embedded = false,
 }: {
   desire: ReturnType<typeof useDesire>;
   compact?: boolean;
+  embedded?: boolean;
 }) {
   const bm = useBM();
   const wife = bm.relationship?.role === "wife";
@@ -334,6 +337,9 @@ export function PetCard({
   );
   // Fullness, level and what's in reach are only shown once the server has answered.
   if (!d.ready || !houseLoaded || !server.ready) return <Skeleton rows={1} />;
+  const worldLink = !embedded && worldEnabled && (
+    <Action label="Our Little World" onPress={() => router.push(R.petWorld)} />
+  );
   if (compact)
     return (
       <>
@@ -352,6 +358,7 @@ export function PetCard({
             {hungerLine}
           </Card>
         </Pressable>
+        {worldLink}
         {sheet}
       </>
     );
@@ -398,6 +405,7 @@ export function PetCard({
           )}
         </View>
       </View>
+      {worldLink}
       {sheet}
     </Card>
   );
