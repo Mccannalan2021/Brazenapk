@@ -10,6 +10,7 @@ export const UPDATES: Update[] = [
   {
     date: "2026-12-14",
     items: [
+      "The Lair includes an optional husband check-in slider from 1 to 100, with increasingly stressed faces. He can share or clear his self-reported level; his wife can view or hide it.",
       "With switch statistics enabled, the shared calendar marks Free use and NO SEX days and shows the time recorded for each selected day, including overnight intervals. The calendar retains the latest 120 completed intervals.",
       "Optional switch statistics in the Lair show activation counts, current duration, total time and average duration for Free use and NO SEX. The wife can enable sharing or clear the counters without changing her switches.",
       "A matching NO SEX switch appears below Free use. Only the wife changes her status; both partners can see it. Turning it on clears Free use.",
