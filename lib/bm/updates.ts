@@ -7,6 +7,12 @@
 export type Update = { date: string; items: string[] };
 
 export const UPDATES: Update[] = [
+  {
+    date: "2026-12-17",
+    items: [
+      "In BDSM Library → Live Play Prompts, share prompts under your name, build a timed template and import a copy of either partner’s ideas. Private saves stay private.",
+    ],
+  },
   { date: "2026-12-15", items: ["His tasks now offer Points, Pet Tokens or no reward. Approval adds the selected amount to his own balance.", "Visit Our Little World from the Lair to play with your pet, try quick games and explore couple activities. Take turns together to unlock decorations and fill your shared scrapbook."] },
   {
     date: "2026-12-14",

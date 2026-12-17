@@ -69,3 +69,4 @@
 - 2026-12-11: Discover ranks 10,000 spellings using U.S. Social Security name records for 1976–2025.
 
 - 2026-12-15 — Our Little World adds cooperative pet play with independent bond progress and preserves the existing pet economy.
+- 2026-12-17 Guided Play uses named shared BDSM Library entries and editable imports. Private prompts and templates remain opt-in to share.

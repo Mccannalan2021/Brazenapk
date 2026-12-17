@@ -93,3 +93,43 @@ assert.match(deviceCueSource,/when \(cue\)/);
 assert.match(fs.readFileSync("components/bm/midnight-studio.tsx","utf8"),/matchesConsent\(p,generateConfirm\)/);
 assert.match(fs.readFileSync("components/bm/shared-live-timer.tsx","utf8"),/latest.current.row\?\.session_id===session/);
 console.log("Narration consent, file matching and local guidance contracts passed.");
+
+// Shared library cards round-trip as readable steps without personal voice IDs or audio.
+const guided = {};
+const libraryJs = ts.transpileModule(fs.readFileSync("lib/bm/guided-library.ts","utf8"), {
+  compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022},
+}).outputText;
+vm.runInNewContext(libraryJs,{exports:guided,require:(name)=>{
+  assert.equal(name,"./live-play-prompts");
+  return e;
+}});
+const sharedSteps = ["wife","husband","both"].map((partner,i)=>({
+  ...prompt,partner,id:String(i),text:"Line one · keep\nLine two 🎵",
+  seconds:[1,75,10800][i],countdownBeep:[3,5,10][i],narrator:["female","male","private-id"][i],
+  recording:"private-file",
+}));
+const asCard = idea => ({...idea,id:idea.entry_id,custom:true,mine:false});
+for(const step of sharedSteps){
+  const card = asCard(guided.promptIdea(step,"shared-uuid"));
+  const imported = guided.readSharedPrompt(card);
+  assert.equal(imported.partner,step.partner);
+  assert.equal(imported.seconds,step.seconds);
+  assert.equal(imported.text,step.text);
+  assert.equal(imported.countdownBeep,step.countdownBeep);
+  assert.equal(imported.narrator,step.partner==="both"?"silent":step.narrator);
+  assert.doesNotMatch(JSON.stringify(card),/private-id|private-file/);
+  assert.equal(guided.readSharedPrompt({...card,custom:false}),null);
+  assert.equal(guided.readSharedPrompt({...card,time_needed:"2:65 · silent · 3s beep"}),null);
+}
+const sharedSeq = {id:"example",name:"Our steps",steps:sharedSteps};
+const templateCard = asCard(guided.templateIdea(sharedSeq));
+assert.doesNotMatch(JSON.stringify(templateCard),/private-id|private-file/);
+const restoredSteps = guided.readSharedTemplate(templateCard).steps;
+assert.ok(restoredSteps.every((step,i)=>step.text===sharedSteps[i].text &&
+  step.seconds===sharedSteps[i].seconds && step.partner===sharedSteps[i].partner &&
+  step.countdownBeep===sharedSteps[i].countdownBeep));
+assert.throws(()=>guided.readSharedTemplate({...templateCard,steps:["broken",...templateCard.steps]}));
+const fullSteps=Array.from({length:21},(_,i)=>({...prompt,id:String(i),text:"x".repeat(250)}));
+assert.equal(guided.templateIdea({...sharedSeq,steps:fullSteps.slice(0,20)}).steps.length,20);
+assert.throws(()=>guided.templateIdea({...sharedSeq,steps:fullSteps}));
+console.log("Guided library prompt and template imports verified.");

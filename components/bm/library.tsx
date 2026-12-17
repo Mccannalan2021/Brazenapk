@@ -206,6 +206,7 @@ export function LibraryScreen() {
         title="The library"
         subtitle="Toys, scenes, rituals and hundreds of ideas, each with how to do it, how to keep it safe, and a softer or harder way to play."
       />
+      <Hint>Build a Guided Play template or import prompts shared by either of you.</Hint>
       <Action label="Live Play Prompts" secondary onPress={() => setLivePromptsOpen(true)} />
       <View className="flex-row gap-1">
         <QuickTile

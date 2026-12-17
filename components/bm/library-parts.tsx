@@ -20,6 +20,7 @@ import {
 } from "./ui";
 import LucideIcon, { type IconName } from "~/lib/icons/LucideIcon";
 import { errorMessage } from "~/lib/bm/client";
+import { isGuidedCard } from "~/lib/bm/guided-library";
 import { useBM } from "~/lib/bm/provider";
 import { husbandTitle, wifeTitle } from "~/lib/bm/titles";
 import { R, to } from "~/lib/bm/routes";
@@ -39,6 +40,7 @@ import {
   roll,
   send,
   toyBoxSet,
+  useLibraryAuthors,
   useBrowse,
   useEntry,
   useGlossary,
@@ -155,6 +157,7 @@ export function LibraryCard({
   partnerTitle: string;
   onPress: () => void;
 }) {
+  const authors = useLibraryAuthors();
   const { theme } = useTheme();
   return (
     <Pressable
@@ -190,7 +193,7 @@ export function LibraryCard({
         {!!HEAT[card.intensity] && <Meta icon="Flame" text={HEAT[card.intensity]} />}
         {card.for_whom !== "both" && <Meta icon="User" text={FOR_WHOM[card.for_whom]} />}
         {card.in_toy_box && <Meta icon="Package" text="In our toy box" tone="gold" />}
-        {card.custom && <Meta icon="PenLine" text={card.mine ? "Yours" : "Ours"} tone="gold" />}
+        {card.custom && <Meta icon="PenLine" text={"By " + (card.mine ? authors.mine : authors.partner)} tone="gold" />}
         {card.partner_favourite && (
           <Meta icon="Heart" text={partnerTitle + "’s favourite"} tone="gold" />
         )}
@@ -284,6 +287,7 @@ export function EntryDetail({
   /** Edit one of your own entries (the library screen's form). */
   onEdit?: (e: Entry) => void;
 }) {
+  const authors = useLibraryAuthors();
   const q = useEntry(id);
   const pathname = usePathname();
   const who = useWho();
@@ -528,10 +532,9 @@ export function EntryDetail({
       {e.custom && (
         <View className="gap-2 border-t border-border pt-4">
           <Hint>
-            {e.mine
-              ? "Your own idea. " + who.partnerTitle + " can see it; only you can change it."
-              : who.partnerTitle + " wrote this one. Only they can change it."}
+            Added by {e.mine ? authors.mine : authors.partner}. Only the author can change it.
           </Hint>
+          {isGuidedCard(e) && <Hint>Open Live Play Prompts in the BDSM Library to import or customize a copy.</Hint>}
           {e.mine &&
             (removing ? (
               <View className="gap-2">
@@ -555,7 +558,7 @@ export function EntryDetail({
               </View>
             ) : (
               <View className="flex-row flex-wrap gap-2">
-                {!!onEdit && e.section !== "positions" && (
+                {!!onEdit && !isGuidedCard(e) && e.section !== "positions" && (
                   <SmallButton icon="Pencil" label="Edit" onPress={() => onEdit(e)} />
                 )}
                 {e.section !== "positions" && (

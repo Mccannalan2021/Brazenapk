@@ -2,7 +2,7 @@ import { useCallback, useEffect } from "react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabase } from "./client";
-import { useBM } from "./provider";
+import { memberName, useBM } from "./provider";
 import { queryClient } from "./query";
 
 /**
@@ -168,6 +168,35 @@ const CACHED = { staleTime: 5 * 60_000, refetchInterval: false as const };
 // "That idea is gone." / "Spin the wheel…" won't change on a retry.
 const retry = (n: number, e: Error) =>
   n < 2 && !/gone|spin the wheel|not authorized/i.test(e.message);
+
+/** Custom library cards expose server-computed ownership within a two-person space. */
+export function useLibraryAuthors() {
+  const { relationship, session } = useBM();
+  const uid = session?.user.id ?? "";
+  const partner = relationship?.members.find(m => m.user_id !== uid);
+  return {
+    mine: memberName(relationship, uid),
+    partner: partner ? memberName(relationship, partner.user_id) : "Partner",
+  };
+}
+
+export function useGuidedLibrary(browsing: boolean) {
+  const s = useScope();
+  return useQuery({
+    queryKey: [...s.key, "guided"],
+    enabled: s.enabled && browsing,
+    retry,
+    queryFn: async () => {
+      const cards: Card[] = [];
+      while (cards.length < 500) {
+        const page = await browse({ section: "rituals", show: "custom", search: "Guided Play" }, cards.length, 200);
+        cards.push(...page.entries);
+        if (!page.entries.length || cards.length >= page.total) break;
+      }
+      return cards;
+    },
+  });
+}
 
 export function useSections() {
   const s = useScope();
