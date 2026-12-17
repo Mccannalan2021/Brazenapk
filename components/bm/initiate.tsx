@@ -35,7 +35,9 @@ export function InitiateButton({
   type,
   itemId,
   title,
+  alertOnly = false,
 }: {
+  alertOnly?: boolean;
   type: InitiateType;
   itemId: string;
   title: string;
@@ -56,14 +58,15 @@ export function InitiateButton({
     const t = setTimeout(() => wake((x) => x + 1), restLeft + 500);
     return () => clearTimeout(t);
   }, [resting, last?.id]);
-  const label = a.busy ? "Sending…" : resting ? "Sent" : last ? "Initiate again" : "Initiate";
+  const readyLabel = alertOnly ? "Notify partner" : last ? "Initiate again" : "Initiate";
+  const label = a.busy ? "Sending…" : resting ? "Sent" : readyLabel;
   return (
     <View className="gap-2">
       <View className="flex-row flex-wrap items-center gap-x-3 gap-y-2">
         <SmallButton
           icon="Flame"
           label={label}
-          accessibilityLabel={"Initiate: tell " + partner + " you’re doing “" + title + "” now"}
+          accessibilityLabel={label + ": tell " + partner + " you’re doing “" + title + "” now"}
           disabled={a.busy || !d.ready || resting}
           onPress={() =>
             void a.run(async () => {

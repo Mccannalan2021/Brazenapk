@@ -15,6 +15,8 @@ import type { Tables } from "../bm-database";
  * server without it gets the instructions as an alert).
  */
 export type Claim = Tables<"bm_reward_claims"> & {
+  timer_due_at?: string | null;
+  timer_refunded_at?: string | null;
   done_at?: string | null;
   done_note?: string | null;
   feedback?: string | null;
@@ -52,7 +54,7 @@ export function nextStep(
   if (!me || !c.claimed_by) return null;
   const turn = turnOf(c, doneStep);
   const mine = c.claimed_by === me;
-  if (turn === "claimer") return mine ? (c.redeemed_at ? "mark_done" : "redeem") : null;
+  if (turn === "claimer") return mine ? (c.redeemed_at || c.timer_due_at ? "mark_done" : "redeem") : null;
   if (turn === "giver" && !mine)
     return c.status === "requested" ? "approve" : c.status === "done" ? "feedback" : "deliver";
   return null;
@@ -63,7 +65,12 @@ type RpcError = { code?: string; message: string } | null;
 const missing = (e: RpcError) =>
   !!e && (e.code === "PGRST202" || /could not find the function/i.test(e.message));
 async function call(
-  name: "bm_reward_mark_done" | "bm_reward_complete" | "bm_reward_decide" | "bm_reward_redeem",
+  name:
+    | "bm_reward_start_timer"
+    | "bm_reward_mark_done"
+    | "bm_reward_complete"
+    | "bm_reward_decide"
+    | "bm_reward_redeem",
   args: Record<string, unknown>,
 ) {
   const { error } = (await supabase.rpc(name as "bm_reward_deliver", args as never)) as {
@@ -84,6 +91,10 @@ async function call(
   if (/not redeemable|already marked done/i.test(error.message))
     throw new Error("It’s already marked done, so there’s nothing left to redeem.");
   throw new Error(error.message);
+}
+
+export async function startRewardTimer(claimId: string, minutes: number) {
+  await call("bm_reward_start_timer", { claim_id: claimId, duration_minutes: minutes });
 }
 
 /** The claimer: had it — mark it done, with an optional note. Repeats change nothing. */

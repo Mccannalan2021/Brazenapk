@@ -13,7 +13,7 @@ import {
   SmallButton,
   Text,
 } from "./ui";
-import { InitiateButton } from "./initiate";
+import { RewardTimer } from "./reward-timer";
 import { PointsPill } from "./review";
 import { PetitionLine, PetitionSheet, type PetitionTarget, PetitionVerdict } from "./demands";
 import {
@@ -307,6 +307,7 @@ export function RewardsScreen() {
       return husband
         ? "Marked done — leave your feedback and it’s complete."
         : "Marked done — waiting for " + his + "’s feedback.";
+    if (c?.timer_due_at) return "Timer started. Only the claimant can mark it done.";
     if (doneStep && c?.redeemed_at)
       return husband
         ? "Redeemed — " + her + " sent how she wants it. Make it happen."
@@ -442,6 +443,7 @@ export function RewardsScreen() {
                   <Text className="text-caption text-muted-foreground">{claimWhen(c)}</Text>
                   {stepButton(c, r.title)}
                 </View>
+                {focused?.state === "one" && <RewardTimer claim={c} title={r.title} mine={mine} />}
                 {c.status === "done" && (
                   <ClaimWords
                     label={mine ? "Your note" : "In " + her + "’s words"}
@@ -594,10 +596,10 @@ export function RewardsScreen() {
                     ? doneStep
                       ? "Claimed by " +
                         her +
-                        " and paid for. She redeems each with her instructions; once she marks one done, leave your feedback and mark it complete."
+                        ". Once she marks one done, leave your feedback and mark it complete."
                       : "Claimed by " + her + " and paid for. Yours to deliver."
                     : doneStep
-                      ? "Claimed and paid for. Redeem one to tell " + his + " how you want it, then mark it done."
+                      ? "Send instructions to " + his + " if you like. Mark it done once you’ve had it."
                       : "Claimed and paid for. Waiting for " + his + " to deliver."}
                 </Text>
               </View>
@@ -627,10 +629,7 @@ export function RewardsScreen() {
                       />
                     )}
                     {!!button && <View className="flex-row">{button}</View>}
-                    {/* Pending completion and hers: one tap tells him she's having it now. */}
-                    {mine && c.status === "claimed" && (
-                      <InitiateButton type="claim" itemId={c.id} title={title} />
-                    )}
+                    <RewardTimer claim={c} title={title} mine={mine} />
                   </View>
                 );
               })}

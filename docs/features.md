@@ -176,3 +176,7 @@ Us → Together → Date night, two tabs. **Date night:** "What's in tonight" ch
 ## Our Little World
 
 Play eight timed games, practice ten turn-based games and six campaigns, or explore ten rooms with the existing pet. Shared mode adds partner invitations, cooperative care, saved turns, optional quests, a chapter map, decor and a scrapbook. See [rollout and testing](backend/pet-world.md).
+
+## Timed reward claims
+
+Once the [timer backend](backend/contract-reward-timers.md) is installed, either partner can select **Initiate** under their own pending reward. Pick a preset or enter days, hours and minutes, then select **Start timer**. **Notify partner** still sends a separate alert. Both partners see the countdown. Only the claimant can mark the reward done. If time runs out, the claimant keeps a full refund even if they mark it done during the next 24 hours. Once grace ends, the claim closes and the giver receives full penance.

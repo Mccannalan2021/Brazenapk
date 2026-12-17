@@ -10,6 +10,7 @@ export const UPDATES: Update[] = [
   {
     date: "2026-12-17",
     items: [
+      "When timers are available, either of you can tap Initiate on your own claimed reward. Miss the timer and you get a refund, then 24 hours to mark it done before full penance.",
       "In BDSM Library → Live Play Prompts, share prompts under your name, build a timed template and import a copy of either partner’s ideas. Private saves stay private.",
     ],
   },

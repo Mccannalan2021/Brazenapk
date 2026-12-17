@@ -74,5 +74,7 @@ export function withRunningBalance(rows: LedgerRow[]) {
 }
 
 export function entryLabel(row: LedgerRow) {
+  if (row.reason === "correction" && row.idempotency_key?.startsWith("reward-refund:"))
+    return "Reward refund";
   return ENTRY_LABEL[row.kind || row.reason] ?? ENTRY_LABEL[row.reason] ?? "Entry";
 }

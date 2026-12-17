@@ -131,6 +131,7 @@ function ScopedInbox(){
       if (husbandId && habit?.assigned_to === husbandId)
         return occ && pending ? to(R.favours, { item: occ.id }) : R.favours;
     }
+    if (n.kind === "reward_expired") return R.punishments;
     if (n.item_type === "reward") {
       const reward = d.rewards.find((r) => r.id === n.item_id);
       if (husbandId && reward?.assigned_to === husbandId) return to(R.favours, { tab: "favours" });

@@ -4,6 +4,8 @@ Private relationship app for exactly one Husband and one Wife per relationship. 
 
 ## What it does
 
+- **Reward timers** on both pending reward screens use server timestamps and the claimant-only start and done actions. See [the backend handoff](docs/backend/contract-reward-timers.md) for activation, refunds and penance.
+
 - **Accounts and pairing:** Supabase email accounts, 18+ attestation, single-use partner codes (Husband creates, Wife joins), fixed roles, titles the Wife chooses for both of you. Either partner can leave, which closes the shared space and logs both out.
 - **Tasks, rewards, penance:** Good Girl tasks with His review and points, rewards that are requested, approved by the giver, marked done by the claimer and completed with the giver's feedback, penance with His verdict, a points history, archive/delete that keeps history, and a "Needs you" queue.
 - **Daily life:** daily reminders He approves and locks, linked tasks that tick themselves, His rewards (tasks She sets Him and rewards She offers; for couples moved over, She approves his tasks and his points live in the same ledger), her pet with a wardrobe, Check in, free use, the Good Girl level and partner last active.

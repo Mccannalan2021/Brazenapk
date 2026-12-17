@@ -50,6 +50,7 @@ import type { Idea } from "./ideas";
 import { useItemParam } from "~/lib/bm/approvals";
 import { FocusBar } from "./assignments-shared";
 import { ReviewNote, ReviewPanel } from "./review";
+import { RewardTimer } from "./reward-timer";
 import { ClaimSheet, type ClaimTarget, claimLine } from "./reward-claims";
 import { ProposalSection, ProposalSheet, ProposeSheet } from "./reward-proposals";
 import { useData } from "~/lib/bm/data";
@@ -507,7 +508,7 @@ function FavoursTab({
               : f.doneStep
                 ? "What you asked for. Once " +
                   hers +
-                  " approves, redeem it with how you want it, then mark it done."
+                  " approves, you can send instructions. Mark it done once you’ve had it."
                 : "Claimed and paid for. Waiting for " + hers + " to give them to you."}
           </Hint>
           <View className="gap-2">
@@ -516,86 +517,92 @@ function FavoursTab({
               const step = nextStep(c.claim, f.doneStep, me);
               const todo = !!step;
               return (
-                <View
-                  key={c.id}
-                  className={
-                    "flex-row items-center gap-3 rounded-2xl px-4 py-3 " +
-                    (todo ? "bg-taskOpen" : "border border-tertiary/40 bg-card")
-                  }
-                >
-                  <LucideIcon
-                    name={todo ? "Gem" : "Hourglass"}
-                    className={"h-5 w-5 " + (todo ? "text-taskOpen-foreground" : "text-tertiary")}
-                  />
-                  <View className="flex-1">
-                    <Text className={"text-h6 " + (todo ? "text-taskOpen-foreground" : "")}>
-                      {c.title}
-                    </Text>
-                    <Text
-                      className={
-                        "text-caption " +
-                        (todo ? "text-taskOpen-foreground opacity-90" : "text-muted-foreground")
-                      }
-                    >
-                      {c.cost +
-                        " pts · " +
-                        claimLine(c.claim, f.doneStep, !f.isWife, f.isWife ? his : hers)}
-                    </Text>
-                    {c.claim.status === "claimed" && !!c.claim.redeem_note && (
+                <View key={c.id} className="gap-2">
+                  <View
+                    className={
+                      "flex-row items-center gap-3 rounded-2xl px-4 py-3 " +
+                      (todo ? "bg-taskOpen" : "border border-tertiary/40 bg-card")
+                    }
+                  >
+                    <LucideIcon
+                      name={todo ? "Gem" : "Hourglass"}
+                      className={"h-5 w-5 " + (todo ? "text-taskOpen-foreground" : "text-tertiary")}
+                    />
+                    <View className="flex-1">
+                      <Text className={"text-h6 " + (todo ? "text-taskOpen-foreground" : "")}>
+                        {c.title}
+                      </Text>
                       <Text
-                        quote={"His rewards › " + c.title}
                         className={
-                          "mt-1 text-caption italic leading-5 " +
-                          (todo ? "text-taskOpen-foreground" : "text-foreground")
+                          "text-caption " +
+                          (todo ? "text-taskOpen-foreground opacity-90" : "text-muted-foreground")
                         }
                       >
-                        {(f.isWife ? "How " + his + " wants it: “" : "Your instructions: “") +
-                          c.claim.redeem_note +
-                          "”"}
+                        {taskRewardLabel(c.cost, c.claim.currency) +
+                          " · " +
+                          claimLine(c.claim, f.doneStep, !f.isWife, f.isWife ? his : hers)}
                       </Text>
+                      {c.claim.status === "claimed" && !!c.claim.redeem_note && (
+                        <Text
+                          quote={"His rewards › " + c.title}
+                          className={
+                            "mt-1 text-caption italic leading-5 " +
+                            (todo ? "text-taskOpen-foreground" : "text-foreground")
+                          }
+                        >
+                          {(f.isWife ? "How " + his + " wants it: “" : "Your instructions: “") +
+                            c.claim.redeem_note +
+                            "”"}
+                        </Text>
+                      )}
+                    </View>
+                    {!!step && (
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={
+                          (step === "approve"
+                            ? "Approve or decline: "
+                            : step === "redeem"
+                              ? "Mark it done: "
+                              : step === "mark_done"
+                            ? "Mark it done: "
+                            : step === "feedback"
+                              ? "Give feedback: "
+                              : "Mark done: ") + c.title
+                        }
+                        disabled={act.busy}
+                        onPress={() => {
+                          act.clear();
+                          if (step === "deliver") void act.run(() => f.give(c));
+                          else setSheet({ claim: c.claim, title: c.title });
+                        }}
+                        className="h-9 flex-row items-center gap-1 rounded-full bg-black/25 px-3"
+                      >
+                        <LucideIcon
+                          name={
+                            step === "approve"
+                              ? "HandHeart"
+                              : step === "feedback"
+                                ? "MessageSquareHeart"
+                                : "Check"
+                          }
+                          className="h-4 w-4 text-taskOpen-foreground"
+                        />
+                        <Text className="text-caption text-taskOpen-foreground">
+                          {step === "approve"
+                            ? "Decide"
+                            : step === "feedback"
+                                ? "Feedback"
+                                : "Done"}
+                        </Text>
+                      </Pressable>
                     )}
                   </View>
-                  {!!step && (
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel={
-                        (step === "approve"
-                          ? "Approve or decline: "
-                          : step === "redeem"
-                            ? "Mark it done: "
-                            : step === "mark_done"
-                          ? "Mark it done: "
-                          : step === "feedback"
-                            ? "Give feedback: "
-                            : "Mark done: ") + c.title
-                      }
-                      disabled={act.busy}
-                      onPress={() => {
-                        act.clear();
-                        if (step === "deliver") void act.run(() => f.give(c));
-                        else setSheet({ claim: c.claim, title: c.title });
-                      }}
-                      className="h-9 flex-row items-center gap-1 rounded-full bg-black/25 px-3"
-                    >
-                      <LucideIcon
-                        name={
-                          step === "approve"
-                            ? "HandHeart"
-                            : step === "feedback"
-                              ? "MessageSquareHeart"
-                              : "Check"
-                        }
-                        className="h-4 w-4 text-taskOpen-foreground"
-                      />
-                      <Text className="text-caption text-taskOpen-foreground">
-                        {step === "approve"
-                          ? "Decide"
-                          : step === "feedback"
-                              ? "Feedback"
-                              : "Done"}
-                      </Text>
-                    </Pressable>
-                  )}
+                  <RewardTimer
+                    claim={c.claim}
+                    title={c.title}
+                    mine={!!me && me === c.claim.claimed_by}
+                  />
                 </View>
               );
             })}

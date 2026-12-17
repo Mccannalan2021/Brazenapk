@@ -51,6 +51,8 @@ export function claimLine(c: Claim, doneStep: boolean, mine: boolean, partner: s
       ? "Marked done " + at + " · waiting for " + partner + "’s feedback"
       : partner + " marked it done " + at + " · your feedback";
   }
+  if (c.timer_due_at)
+    return mine ? "Mark it done once you’ve had it" : partner + " will mark it done";
   if (!doneStep) return "Pending · claimed " + lower(c.claimed_at);
   if (c.redeemed_at)
     return mine
@@ -130,7 +132,7 @@ export function ClaimSheet({
     : claim.status === "requested" && !names.mine
       ? "decide"
       : claim.status === "claimed" && names.mine
-        ? (swap ?? (claim.redeemed_at ? "done" : "redeem"))
+        ? (swap ?? (claim.redeemed_at || claim.timer_due_at ? "done" : "redeem"))
         : claim.status === "done" && !names.mine
           ? "feedback"
           : "waiting";
@@ -190,7 +192,7 @@ export function ClaimSheet({
         await completeClaim(claim.id, text);
       } else await markClaimDone(claim.id, text);
       // The lists, the queue and the history come from the server again before the sheet closes.
-      await invalidate("rewards", "needs", "activity", "rewardStatus");
+      await invalidate("rewards", "needs", "activity", "rewardStatus", "balances", "ledger", "tokens");
       onDone(
         mode === "feedback"
           ? "Complete. Your words are on their way to " + names.claimer + "."
@@ -257,7 +259,7 @@ export function ClaimSheet({
               lower(claim.decided_at ?? claim.claimed_at) +
               " · " +
               priceOf(claim) +
-              " paid · pending completion"}
+              (claim.timer_refunded_at ? " refunded" : " paid · pending completion")}
           </Text>
           <Hint>
             {"Tell " +
@@ -352,7 +354,7 @@ export function ClaimSheet({
           <Text className="text-caption text-muted-foreground">
             {mode === "feedback"
               ? names.claimer + " marked it done " + lower(claim.done_at ?? claim.claimed_at)
-              : "Claimed " + lower(claim.decided_at ?? claim.claimed_at) + " · " + priceOf(claim) + " paid"}
+              : "Claimed " + lower(claim.decided_at ?? claim.claimed_at) + " · " + priceOf(claim) + (claim.timer_refunded_at ? " refunded" : " paid")}
           </Text>
           {mode === "feedback" ? (
             <ClaimWords label={"In " + names.claimer + "’s words"} text={claim.done_note ?? ""} />
