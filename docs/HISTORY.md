@@ -70,4 +70,4 @@
 
 - 2026-12-15 — Our Little World adds cooperative pet play with independent bond progress and preserves the existing pet economy.
 - 2026-12-17 Guided Play uses named shared BDSM Library entries and editable imports. Private prompts and templates remain opt-in to share.
-- 2026-12-17 Both partners can opt into a custom claim timer with a refund at expiry and 24 hours of grace before full penance. Backend activation pending.
+- 2026-12-17 Both partners can opt into a custom claim timer with a refund at expiry and 24 hours of grace before full penance. Enabled on BrazenMalice BE.

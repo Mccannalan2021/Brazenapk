@@ -1,6 +1,6 @@
 # Backend task for timed reward claims
 
-**Pending deployment.** The Supabase Backend project owns rollout. Review [the SQL](reward-claim-timers.sql) as one atomic migration against the App schema, including pg_cron, both penance tables, the points and Pet Token ledgers, and the existing claim RPCs. Keep the applied migration inventory unchanged until deployment. Older backends retain the original alert action.
+Applied to BrazenMalice BE as [migration 20261217173835](../../supabase/migrations/20261217173835_reward_claim_timers.sql) on December 17, 2026. The worker runs every 15 seconds. Older backends retain the original alert action. The separate production project still requires release review.
 
 ## Behavior
 

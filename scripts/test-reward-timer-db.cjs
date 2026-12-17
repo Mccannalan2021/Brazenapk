@@ -52,7 +52,7 @@ async function main() {
     insert into auth.users values ('${h}'), ('${w}');
     insert into bm_relationships(id) values ('${rid}');
     insert into bm_members(relationship_id,user_id,role) values ('${rid}','${h}','husband'), ('${rid}','${w}','wife');
-    ${fs.readFileSync("docs/backend/reward-claim-timers.sql", "utf8")}
+    ${migration("20261217173835")}
   `);
   const tick = async () => {
     await login("");
